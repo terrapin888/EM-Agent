@@ -26,13 +26,13 @@ E.M.Pilot는 Gmail 계정과 연동하여 이메일을 자동으로 분류, 요�
 
 ## 팀 구성원
 
-| 이름   | 이메일                     | 퀄컴ID                     |
-|--------|----------------------------|----------------------------|
-| REDACTED | redacted@example.com        | redacted@example.com        |
-| REDACTED | redacted@example.com    | redacted@example.com    |
-| REDACTED | redacted@example.com        | redacted@example.com        |
-| REDACTED | redacted@example.com    | redacted@example.com    |
-| REDACTED | redacted@example.com         | redacted@example.com         |
+| 이름   | 영문 이름    |  이메일                     | 퀄컴ID                     |
+|--------|--------------|------------------------------|----------------------------|
+| REDACTED | REDACTED    | redacted@example.com        | redacted@example.com        |
+| REDACTED | REDACTED    | redacted@example.com    | redacted@example.com    |
+| REDACTED | REDACTED | redacted@example.com        | redacted@example.com        |
+| REDACTED | REDACTED   | redacted@example.com    | redacted@example.com    |
+| REDACTED | REDACTED   | redacted@example.com         | redacted@example.com         |
 
 ---
 
