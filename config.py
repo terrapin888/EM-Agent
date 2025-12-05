@@ -17,14 +17,14 @@ class Config:
     QWEN_MODEL = "Qwen/Qwen2-1.5B-Instruct"
     
     # API 토큰 (환경변수에서 가져오기)
-    NOMIC_TOKEN = os.getenv('NOMIC_TOKEN', 'REDACTED_SECRET')  # 실제 토큰으로 교체
+    NOMIC_TOKEN = os.getenv('NOMIC_TOKEN', 'token here')  # 실제 토큰으로 교체
     
     # 이메일 설정
     GMAIL_IMAP_SERVER = "imap.gmail.com"
     GMAIL_SMTP_SERVER = "smtp.gmail.com"
     SMTP_PORT = 465
 
-    SQLALCHEMY_DATABASE_URI = 'mysql+pymysql://root:1234@localhost/mailpilot'
+    SQLALCHEMY_DATABASE_URI = 'mysql+pymysql://root:비밀번호@localhost/mailpilot'
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     
     # 캐시 설정
