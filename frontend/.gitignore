@@ -1,2 +1,6 @@
 # Installed by npm ci from package-lock.json
 node_modules/
+
+# Test output
+test-results/
+playwright-report/
