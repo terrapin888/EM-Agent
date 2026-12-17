@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+
+# OS
+.DS_Store
+
+# Backend runtime data (user sessions, local DB)
+backend/user_sessions/
+backend/instance/
+
+# ONNX models — see README for how to download
+backend/models/onnx_model/
+
+# Frontend build output / dependencies
+frontend/mailpilot-ai-dev/dist/
+node_modules/
+
+# Local Claude Code settings
+.claude/settings.local.json
+
+# Local agent instructions
+CLAUDE.md
