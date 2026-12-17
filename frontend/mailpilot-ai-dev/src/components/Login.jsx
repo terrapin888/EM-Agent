@@ -6,8 +6,8 @@ const Login = ({ onLogin, setEmail, setAppPassword, setIsLoggedIn }) => {
   const [inputPassword, setInputPassword] = useState("");
   const [isLogging, setIsLogging] = useState(false);
 
-  // ✅ Props 디버깅
-  console.log("[🔍 Login Props 확인]", {
+  // ✅ Props debugging
+  console.log("[🔍 Login props check]", {
     onLogin: typeof onLogin,
     setEmail: typeof setEmail,
     setAppPassword: typeof setAppPassword,
@@ -18,47 +18,47 @@ const Login = ({ onLogin, setEmail, setAppPassword, setIsLoggedIn }) => {
     e.preventDefault();
 
     if (!inputEmail || !inputPassword) {
-      alert("이메일과 비밀번호를 입력해주세요.");
+      alert("Please enter your email and password.");
       return;
     }
 
     setIsLogging(true);
 
     try {
-      console.log("[🔑 로그인 시도]", inputEmail);
+      console.log("[🔑 Login attempt]", inputEmail);
 
-      // ✅ 새로운 방식 (onLogin이 있을 때)
+      // ✅ New approach (when onLogin exists)
       if (onLogin && typeof onLogin === "function") {
-        console.log("[🆕 새로운 방식] onLogin 함수 사용");
+        console.log("[🆕 New approach] using onLogin function");
         const success = await onLogin(inputEmail, inputPassword);
 
         if (success) {
-          console.log("[✅ 로그인 성공]");
+          console.log("[✅ Login successful]");
         } else {
-          console.log("[❗로그인 실패]");
+          console.log("[❗Login failed]");
         }
       }
-      // ✅ 기존 방식 (fallback)
+      // ✅ Legacy approach (fallback)
       else if (setEmail && setAppPassword && setIsLoggedIn) {
-        console.log("[🔄 기존 방식] 개별 setter 사용");
+        console.log("[🔄 Legacy approach] using individual setters");
         setEmail(inputEmail);
         setAppPassword(inputPassword);
 
-        // setState는 batching되므로, delay를 두고 실행
+        // setState is batched, so run after a delay
         setTimeout(() => {
           setIsLoggedIn(true);
         }, 10);
       }
-      // ❌ 둘 다 없는 경우
+      // ❌ When neither exists
       else {
-        console.error("[❗Props 오류] onLogin 또는 개별 setter가 필요합니다");
+        console.error("[❗Props error] onLogin or individual setters are required");
         alert(
-          "로그인 함수가 제대로 연결되지 않았습니다. 개발자에게 문의하세요."
+          "The login function is not wired up correctly. Please contact the developer."
         );
       }
     } catch (error) {
-      console.error("[❗로그인 오류]", error);
-      alert("로그인 중 오류가 발생했습니다.");
+      console.error("[❗Login error]", error);
+      alert("An error occurred while logging in.");
     } finally {
       setIsLogging(false);
     }
@@ -71,14 +71,14 @@ const Login = ({ onLogin, setEmail, setAppPassword, setIsLoggedIn }) => {
       <form className="login-form" onSubmit={handleSubmit}>
         <input
           type="email"
-          placeholder="이메일 주소"
+          placeholder="Email address"
           value={inputEmail}
           onChange={(e) => setInputEmail(e.target.value)}
           disabled={isLogging}
         />
         <input
           type="password"
-          placeholder="앱 비밀번호"
+          placeholder="App password"
           value={inputPassword}
           onChange={(e) => setInputPassword(e.target.value)}
           disabled={isLogging}
@@ -92,7 +92,7 @@ const Login = ({ onLogin, setEmail, setAppPassword, setIsLoggedIn }) => {
             cursor: isLogging ? "not-allowed" : "pointer",
           }}
         >
-          {isLogging ? "🔄 로그인 중..." : "🔑 로그인"}
+          {isLogging ? "🔄 Logging in..." : "🔑 Log in"}
         </button>
       </form>
 
@@ -105,10 +105,10 @@ const Login = ({ onLogin, setEmail, setAppPassword, setIsLoggedIn }) => {
             color: "#666",
           }}
         >
-          처리 중입니다... ⏳
+          Processing... ⏳
         </div>
       )}
-      {/* ✅ 도움말 섹션 */}
+      {/* ✅ Help section */}
       <div
         style={{
           marginTop: "30px",
@@ -118,19 +118,19 @@ const Login = ({ onLogin, setEmail, setAppPassword, setIsLoggedIn }) => {
         }}
       >
         <div style={{ marginBottom: "10px" }}>
-          <strong>📧 Gmail 앱 비밀번호 설정 방법:</strong>
+          <strong>📧 How to set up a Gmail app password:</strong>
         </div>
         <div style={{ textAlign: "left", maxWidth: "300px", margin: "0 auto" }}>
-          1. Gmail 계정 → 보안 설정
+          1. Gmail account → Security settings
           <br />
-          2. 2단계 인증 활성화
+          2. Enable 2-Step Verification
           <br />
-          3. 앱 비밀번호 생성
+          3. Create an app password
           <br />
-          4. 생성된 16자리 비밀번호 사용
+          4. Use the generated 16-character password
         </div>
         <div style={{ marginTop: "15px", fontSize: "11px", color: "#999" }}>
-          🔒 개인정보는 안전하게 보호됩니다
+          🔒 Your personal information is kept safe
         </div>
       </div>
     </div>

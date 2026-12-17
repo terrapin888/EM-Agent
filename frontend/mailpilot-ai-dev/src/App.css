@@ -1,4 +1,4 @@
-/* 전역 스타일 */
+/* Global styles */
 * {
   box-sizing: border-box;
 }
@@ -12,7 +12,7 @@ body {
   line-height: 1.6;
 }
 
-/* 메인 컨테이너 */
+/* Main container */
 .app-container {
   display: flex;
   height: 100vh;
@@ -20,7 +20,7 @@ body {
   overflow: hidden;
 }
 
-/* 사이드바 */
+/* Sidebar */
 .sidebar {
   width: 240px;
   background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
@@ -82,9 +82,9 @@ body {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
-/* 메인 패널 */
+/* Main panel */
 .main-panel {
-  flex: 1.5; /* 원래대로 복구 */
+  flex: 1.5; /* restored to original */
   display: flex;
   flex-direction: column;
   background: #ffffff;
@@ -94,7 +94,7 @@ body {
   overflow: hidden;
 }
 
-/* 검색바 */
+/* Search bar */
 .search-bar {
   padding: 20px 24px;
   background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
@@ -125,7 +125,7 @@ body {
   font-style: italic;
 }
 
-/* 메일 리스트 */
+/* Mail list */
 .mail-list {
   flex: 1;
   overflow-y: auto;
@@ -151,7 +151,7 @@ body {
   background: linear-gradient(135deg, #a0aec0, #718096);
 }
 
-/* 메일 아이템 */
+/* Mail item */
 .mail-item {
   background: rgba(255, 255, 255, 0.9);
   border: 1px solid #e2e8f0;
@@ -162,7 +162,7 @@ body {
   transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
   position: relative;
   overflow: hidden;
-  /* backdrop-filter: blur(10px); */ /* 제거: 텍스트 흐림 현상 방지 */
+  /* backdrop-filter: blur(10px); */ /* removed: prevents blurry text */
 }
 
 .mail-item::before {
@@ -224,7 +224,7 @@ body {
   font-weight: 500;
 }
 
-/* 메일 디테일 */
+/* Mail detail */
 .mail-detail {
   width: 350px;
   border-left: 1px solid #e2e8f0;
@@ -267,7 +267,7 @@ body {
   opacity: 0.5;
 }
 
-/* AI 요약 박스 */
+/* AI summary box */
 .ai-summary-box {
   background: linear-gradient(135deg, #fff3cd 0%, #ffeaa7 100%);
   border-left: 6px solid #f39c12;
@@ -297,7 +297,7 @@ body {
   margin-bottom: 8px;
 }
 
-/* 버튼 스타일 */
+/* Button styles */
 .setting-button {
   padding: 12px 24px;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -359,7 +359,7 @@ body {
   box-shadow: 0 8px 25px rgba(229, 62, 62, 0.4);
 }
 
-/* 메일 컨텐츠 */
+/* Mail content */
 .mail-content {
   padding: 32px;
   background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
@@ -393,7 +393,7 @@ body {
   font-family: "Monaco", "Menlo", monospace;
 }
 
-/* 입력 필드 */
+/* Input fields */
 .mail-input,
 .mail-textarea {
   width: 100%;
@@ -423,7 +423,7 @@ body {
   line-height: 1.6;
 }
 
-/* 체크박스 스타일 */
+/* Checkbox styles */
 input[type="checkbox"] {
   width: 18px;
   height: 18px;
@@ -431,7 +431,7 @@ input[type="checkbox"] {
   cursor: pointer;
 }
 
-/* 반응형 디자인 */
+/* Responsive design */
 @media (max-width: 768px) {
   .app-container {
     flex-direction: column;
@@ -462,7 +462,7 @@ input[type="checkbox"] {
   }
 }
 
-/* 애니메이션 */
+/* Animations */
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -494,7 +494,7 @@ input[type="checkbox"] {
   animation-delay: 0.5s;
 }
 
-/* 로딩 애니메이션 */
+/* Loading animation */
 @keyframes pulse {
   0%,
   100% {
@@ -509,7 +509,7 @@ input[type="checkbox"] {
   animation: pulse 1.5s ease-in-out infinite;
 }
 
-/* 스크롤 애니메이션 */
+/* Scroll animation */
 @keyframes slideIn {
   from {
     transform: translateX(-100%);
@@ -525,14 +525,14 @@ input[type="checkbox"] {
   animation: slideIn 0.5s ease forwards;
 }
 
-/* 호버 효과 강화 */
+/* Enhanced hover effect */
 .mail-item,
 .setting-button,
 .sidebar li {
   will-change: transform;
 }
 
-/* 다크모드 지원 준비 */
+/* Dark mode support prep */
 @media (prefers-color-scheme: dark) {
   body {
     background: linear-gradient(135deg, #1a202c 0%, #2d3748 100%);
@@ -552,10 +552,10 @@ input[type="checkbox"] {
 }
 
 /* ========================================= */
-/* 첨부파일 관련 스타일 (기존 CSS 아래에 추가) */
+/* Attachment styles (added below existing CSS) */
 /* ========================================= */
 
-/* 첨부파일 태그 컨테이너 */
+/* Attachment tag container */
 .attachment-tags {
   display: flex;
   flex-wrap: wrap;
@@ -564,7 +564,7 @@ input[type="checkbox"] {
   margin-top: 6px;
 }
 
-/* 첨부파일 개수 라벨 */
+/* Attachment count label */
 .attachment-count-label {
   font-size: 11px;
   background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
@@ -577,7 +577,7 @@ input[type="checkbox"] {
   white-space: nowrap;
 }
 
-/* YOLO 객체 태그 */
+/* YOLO object tags */
 .yolo-object-tag {
   font-size: 10px;
   color: white;
@@ -597,7 +597,7 @@ input[type="checkbox"] {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
 }
 
-/* 첨부파일이 있는 메일 아이템 강조 */
+/* Highlight mail items with attachments */
 .mail-item.has-attachments {
   border-left: 4px solid #2196F3;
   background: linear-gradient(135deg, #fafafa 0%, #ffffff 100%);
@@ -612,12 +612,12 @@ input[type="checkbox"] {
   opacity: 0.6;
 }
 
-/* 호버 효과 개선 */
+/* Improved hover effect */
 .mail-item:hover .attachment-tags span {
   transform: scale(1.02);
 }
 
-/* 반응형 첨부파일 태그 */
+/* Responsive attachment tags */
 @media (max-width: 768px) {
   .attachment-tags {
     gap: 2px;
@@ -634,7 +634,7 @@ input[type="checkbox"] {
   }
 }
 
-/* 첨부파일 애니메이션 */
+/* Attachment animation */
 @keyframes attachmentSlideIn {
   from {
     opacity: 0;
@@ -650,12 +650,12 @@ input[type="checkbox"] {
   animation: attachmentSlideIn 0.3s ease-out;
 }
 
-/* 첨부파일 툴팁 효과 */
+/* Attachment tooltip effect */
 .mail-item [title]:hover {
   position: relative;
 }
 
-/* 객체별 특별 스타일 (선택적) */
+/* Special styles per object (optional) */
 .yolo-tag-person { 
   background: linear-gradient(135deg, #4CAF50, #388E3C) !important; 
 }
@@ -676,13 +676,13 @@ input[type="checkbox"] {
   background: linear-gradient(135deg, #795548, #5D4037) !important; 
 }
 
-/* 기존 App.css 하단에 추가할 스타일들 */
+/* Styles added at the bottom of the existing App.css */
 
 /* ========================================= */
-/* 향상된 첨부파일 관련 스타일 */
+/* Enhanced attachment styles */
 /* ========================================= */
 
-/* 첨부파일 태그 컨테이너 - 개선된 버전 */
+/* Attachment tag container - improved version */
 .attachment-tags {
   display: flex;
   flex-wrap: wrap;
@@ -692,7 +692,7 @@ input[type="checkbox"] {
   animation: attachmentSlideIn 0.4s ease-out;
 }
 
-/* 첨부파일 개수 라벨 - 개선된 버전 */
+/* Attachment count label - improved version */
 .attachment-count-label {
   font-size: 11px;
   background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
@@ -711,7 +711,7 @@ input[type="checkbox"] {
   box-shadow: 0 4px 12px rgba(25, 118, 210, 0.3);
 }
 
-/* 문서 파일 태그 스타일 */
+/* Document file tag styles */
 .document-file-tag {
   font-size: 10px;
   color: white;
@@ -751,7 +751,7 @@ input[type="checkbox"] {
   transform: scale(0.95) translateY(0px);
 }
 
-/* 파일 타입별 특별 스타일 */
+/* Special styles per file type */
 .document-pdf {
   background: linear-gradient(135deg, #d32f2f, #b71c1c);
 }
@@ -772,7 +772,7 @@ input[type="checkbox"] {
   background: linear-gradient(135deg, #7b1fa2, #4a148c);
 }
 
-/* YOLO 객체 태그 - 개선된 버전 */
+/* YOLO object tags - improved version */
 .yolo-object-tag {
   font-size: 10px;
   color: white;
@@ -794,7 +794,7 @@ input[type="checkbox"] {
   z-index: 10;
 }
 
-/* 첨부파일이 있는 메일 아이템 개선 */
+/* Improved mail items with attachments */
 .mail-item.has-attachments {
   border-left: 4px solid #2196F3;
   background: linear-gradient(135deg, #fafafa 0%, #ffffff 100%);
@@ -816,7 +816,7 @@ input[type="checkbox"] {
   50% { transform: translateY(-3px); }
 }
 
-/* 문서 모달 스타일 */
+/* Document modal styles */
 .document-modal-overlay {
   position: fixed;
   top: 0;
@@ -1001,7 +1001,7 @@ input[type="checkbox"] {
   box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
 }
 
-/* 반응형 개선 */
+/* Responsive improvements */
 @media (max-width: 768px) {
   .attachment-tags {
     gap: 4px;
@@ -1029,7 +1029,7 @@ input[type="checkbox"] {
   }
 }
 
-/* 다크모드 지원 */
+/* Dark mode support */
 @media (prefers-color-scheme: dark) {
   .document-modal-content {
     background: linear-gradient(135deg, #2d3748 0%, #1a202c 100%);
@@ -1049,7 +1049,7 @@ input[type="checkbox"] {
   }
 }
 
-/* 특별 효과: 성공적으로 처리된 문서 표시 */
+/* Special effect: successfully processed document indicator */
 .document-processed-successfully {
   position: relative;
 }
@@ -1074,7 +1074,7 @@ input[type="checkbox"] {
   }
 }
 
-/* 로딩 효과 */
+/* Loading effect */
 .document-loading {
   background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
   background-size: 200% 100%;
@@ -1090,7 +1090,7 @@ input[type="checkbox"] {
   }
 }
 
-/* ==================== 다크모드 스타일 (기존 CSS는 건드리지 않음) ==================== */
+/* ==================== Dark mode styles (existing CSS untouched) ==================== */
 .dark-theme body {
   background: linear-gradient(135deg, #1a202c 0%, #2d3748 100%);
   color: #f7fafc;
@@ -1106,7 +1106,7 @@ input[type="checkbox"] {
 }
 
 .dark-theme .sidebar li {
-  color: #f7fafc !important; /* 사이드바 메뉴 글씨를 더 밝은 흰색으로 */
+  color: #f7fafc !important; /* brighter white for sidebar menu text */
 }
 
 .dark-theme .sidebar li:hover:not(.active) {
@@ -1114,7 +1114,7 @@ input[type="checkbox"] {
 }
 
 .dark-theme .sidebar li.active {
-  color: #f7fafc !important; /* 활성 메뉴 글씨를 밝게 (그라데이션 배경이라 잘 보임) */
+  color: #f7fafc !important; /* bright active menu text (visible on gradient background) */
 }
 
 .dark-theme .main-panel {
@@ -1158,19 +1158,19 @@ input[type="checkbox"] {
 
 .dark-theme .mail-item.active {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: #f7fafc !important; /* 활성 메일 아이템 글씨를 밝게 */
+  color: #f7fafc !important; /* bright text for active mail item */
 }
 
 .dark-theme .mail-item.active .mail-subject {
-  color: #f7fafc !important; /* 활성 상태 제목 글씨 밝게 */
+  color: #f7fafc !important; /* bright active subject text */
 }
 
 .dark-theme .mail-item.active .mail-from {
-  color: #e2e8f0 !important; /* 활성 상태 발신자 글씨 밝게 */
+  color: #e2e8f0 !important; /* bright active sender text */
 }
 
 .dark-theme .mail-item.active .mail-date {
-  color: #cbd5e0 !important; /* 활성 상태 날짜 글씨 밝게 */
+  color: #cbd5e0 !important; /* bright active date text */
 }
 
 .dark-theme .mail-subject {
@@ -1196,20 +1196,20 @@ input[type="checkbox"] {
 
 .dark-theme .setting-button {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: #f7fafc !important; /* 버튼 텍스트를 밝게 */
+  color: #f7fafc !important; /* bright button text */
 }
 
 .dark-theme .setting-button:disabled {
   background: linear-gradient(135deg, #4a5568 0%, #2d3748 100%);
-  color: #a0aec0 !important; /* 비활성 버튼 텍스트는 회색 */
+  color: #a0aec0 !important; /* gray text for disabled buttons */
 }
 
 .dark-theme .back-button {
   background: linear-gradient(135deg, #e53e3e 0%, #c53030 100%);
-  color: #f7fafc !important; /* 뒤로가기 버튼 텍스트 밝게 */
+  color: #f7fafc !important; /* bright back button text */
 }
 
-/* 페이지네이션 기본 스타일 */
+/* Pagination base styles */
 .pagination-container {
   display: flex;
   justify-content: center;
@@ -1240,13 +1240,13 @@ input[type="checkbox"] {
   color: #666;
 }
 
-/* 페이지네이션 다크모드 스타일 */
+/* Pagination dark mode styles */
 .dark-theme .pagination-container {
   border-top: 1px solid #4a5568;
 }
 
 .dark-theme .pagination-btn {
-  background: #2d3748; /* 이전/다음 버튼을 검정색으로 */
+  background: #2d3748; /* dark previous/next buttons */
   color: #f7fafc;
   border: 1px solid #4a5568;
 }
@@ -1263,7 +1263,7 @@ input[type="checkbox"] {
 }
 
 .dark-theme .pagination-info {
-  color: #f7fafc; /* 페이지 정보를 흰색으로 */
+  color: #f7fafc; /* white page info */
 }
 
 .dark-theme .mail-content {
@@ -1295,10 +1295,10 @@ input[type="checkbox"] {
 }
 
 /* =============================================== */
-/* 폰트 설정 클래스들 */
+/* Font setting classes */
 /* =============================================== */
 
-/* 폰트 크기 클래스 */
+/* Font size classes */
 .size-10px * { font-size: 10px !important; }
 .size-11px * { font-size: 11px !important; }
 .size-12px * { font-size: 12px !important; }
@@ -1310,7 +1310,7 @@ input[type="checkbox"] {
 .size-20px * { font-size: 20px !important; }
 .size-22px * { font-size: 22px !important; }
 
-/* 폰트 종류 클래스 */
+/* Font family classes */
 .font-system * { font-family: system-ui, -apple-system, sans-serif !important; }
 .font-arial * { font-family: Arial, sans-serif !important; }
 .font-dotum * { font-family: '돋움', Dotum, sans-serif !important; }

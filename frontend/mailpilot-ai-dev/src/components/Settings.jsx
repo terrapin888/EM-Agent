@@ -38,7 +38,7 @@ const Settings = ({ onClose }) => {
   const [loading, setLoading] = useState(true);
   const [activeCategory, setActiveCategory] = useState('general');
   
-  // 서명 관리 상태
+  // Signature management state
   const [signatures, setSignatures] = useState([]);
   const [signatureEnabled, setSignatureEnabled] = useState(true);
   const [isEditingSignature, setIsEditingSignature] = useState(false);
@@ -50,7 +50,7 @@ const Settings = ({ onClose }) => {
     is_html: false
   });
 
-  // DB에서 설정 불러오기
+  // Load settings from DB
   useEffect(() => {
     fetchSettings();
     if (activeCategory === 'signature') {
@@ -76,24 +76,24 @@ const Settings = ({ onClose }) => {
         });
       }
     } catch (error) {
-      console.error('[설정] 불러오기 실패:', error);
+      console.error('[Settings] failed to load:', error);
     } finally {
       setLoading(false);
     }
   };
 
-  // 설정 저장 (DB로)
+  // Save settings (to DB)
   const handleSave = async () => {
     try {
-      // 1. 서명이 편집 중이면 먼저 서명 저장
+      // 1. If a signature is being edited, save it first
       if (isEditingSignature) {
-        // HTML 서명이면 html_content, 일반 서명이면 content 확인
+        // Check html_content for HTML signatures, content for plain signatures
         const hasContent = signatureForm.is_html 
           ? signatureForm.html_content.trim()
           : signatureForm.content.trim();
           
         if (!hasContent) {
-          alert('서명 내용을 입력해주세요.');
+          alert('Please enter the signature content.');
           return;
         }
 
@@ -103,7 +103,7 @@ const Settings = ({ onClose }) => {
         
         const method = editingSignature ? 'PUT' : 'POST';
 
-        console.log('[설정] 서명 저장 요청:', {
+        console.log('[Settings] signature save request:', {
           url,
           method,
           form: signatureForm
@@ -119,26 +119,26 @@ const Settings = ({ onClose }) => {
         });
 
         const signatureData = await signatureResponse.json();
-        console.log('[설정] 서명 저장 응답:', signatureData);
+        console.log('[Settings] signature save response:', signatureData);
         
         if (!signatureData.success) {
-          alert(signatureData.error || '서명 저장에 실패했습니다.');
+          alert(signatureData.error || 'Failed to save signature.');
           return;
         }
 
-        // 서명 저장 성공 후 상태 정리
+        // Clean up state after saving the signature
         setIsEditingSignature(false);
         setEditingSignature(null);
-        setSignatureForm({ name: '내 서명', content: '', html_content: '', is_html: false });
+        setSignatureForm({ name: 'My signature', content: '', html_content: '', is_html: false });
         
-        // 서명 목록 새로고침
+        // Refresh signature list
         await fetchSignatures();
         
-        // 서명 업데이트 이벤트 발송
+        // Dispatch signature update event
         window.dispatchEvent(new CustomEvent('signatureUpdated'));
       }
 
-      // 2. 일반 설정 저장
+      // 2. Save general settings
       const response = await fetch('http://localhost:5001/api/settings', {
         method: 'PUT',
         headers: {
@@ -151,18 +151,18 @@ const Settings = ({ onClose }) => {
       const data = await response.json();
       
       if (data.success) {
-        alert(isEditingSignature ? '서명과 설정이 저장되었습니다.' : '설정이 저장되었습니다.');
+        alert(isEditingSignature ? 'Signature and settings saved.' : 'Settings saved.');
         onClose();
       } else {
-        alert('설정 저장 실패: ' + (data.error || '알 수 없는 오류'));
+        alert('Failed to save settings: ' + (data.error || 'Unknown error'));
       }
     } catch (error) {
-      console.error('[설정] 저장 실패:', error);
-      alert('설정 저장 중 오류가 발생했습니다.');
+      console.error('[Settings] save failed:', error);
+      alert('An error occurred while saving settings.');
     }
   };
 
-  // 설정 변경 핸들러
+  // Settings change handler
   const handleChange = (category, key, value) => {
     setSettings(prev => ({
       ...prev,
@@ -173,9 +173,9 @@ const Settings = ({ onClose }) => {
     }));
   };
   
-  // 설정 초기화
+  // Reset settings
   const handleReset = async (category = null) => {
-    if (!confirm(category ? `${category} 설정을 초기화하시겠습니까?` : '모든 설정을 초기화하시겠습니까?')) {
+    if (!confirm(category ? `Reset ${category} settings?` : 'Reset all settings?')) {
       return;
     }
     
@@ -199,15 +199,15 @@ const Settings = ({ onClose }) => {
           email: data.settings.email || settings.email,
           security: data.settings.security || settings.security
         });
-        alert('설정이 초기화되었습니다.');
+        alert('Settings have been reset.');
       }
     } catch (error) {
-      console.error('[설정] 초기화 실패:', error);
-      alert('설정 초기화 중 오류가 발생했습니다.');
+      console.error('[Settings] reset failed:', error);
+      alert('An error occurred while resetting settings.');
     }
   };
 
-  // 서명 관련 함수들
+  // Signature functions
   const fetchSignatures = async () => {
     try {
       const userEmail = localStorage.getItem('email');
@@ -227,7 +227,7 @@ const Settings = ({ onClose }) => {
         setSignatures(data.signatures || []);
       }
     } catch (error) {
-      console.error('[설정] 서명 조회 실패:', error);
+      console.error('[Settings] failed to fetch signatures:', error);
     }
   };
 
@@ -245,14 +245,14 @@ const Settings = ({ onClose }) => {
         setSignatureEnabled(data.settings.enabled !== false);
       }
     } catch (error) {
-      console.error('[설정] 서명 설정 조회 실패:', error);
+      console.error('[Settings] failed to fetch signature settings:', error);
     }
   };
 
 
   const handleEditSignature = (signature) => {
     setSignatureForm({
-      name: '내 서명', // 고정된 이름 사용
+      name: 'My signature', // use a fixed name
       content: signature.content || '',
       html_content: signature.html_content || '',
       is_html: signature.is_html || false
@@ -262,7 +262,7 @@ const Settings = ({ onClose }) => {
   };
 
   const handleDeleteSignature = async (signatureId) => {
-    if (!window.confirm('이 서명을 삭제하시겠습니까?')) {
+    if (!window.confirm('Delete this signature?')) {
       return;
     }
 
@@ -274,14 +274,14 @@ const Settings = ({ onClose }) => {
 
       const data = await response.json();
       if (data.success) {
-        alert('서명이 삭제되었습니다.');
+        alert('Signature deleted.');
         fetchSignatures();
       } else {
-        alert(data.error || '서명 삭제에 실패했습니다.');
+        alert(data.error || 'Failed to delete signature.');
       }
     } catch (error) {
-      console.error('[설정] 서명 삭제 실패:', error);
-      alert('서명 삭제 중 오류가 발생했습니다.');
+      console.error('[Settings] signature delete failed:', error);
+      alert('An error occurred while deleting the signature.');
     }
   };
 
@@ -304,35 +304,35 @@ const Settings = ({ onClose }) => {
       const data = await response.json();
       if (data.success) {
         setSignatureEnabled(!signatureEnabled);
-        // 설정 업데이트 이벤트 발송
+        // Dispatch settings update event
         window.dispatchEvent(new CustomEvent('signatureUpdated'));
       } else {
-        alert(data.error || '서명 설정 변경에 실패했습니다.');
+        alert(data.error || 'Failed to change signature settings.');
       }
     } catch (error) {
-      console.error('[설정] 서명 설정 변경 실패:', error);
-      alert('서명 설정 변경 중 오류가 발생했습니다.');
+      console.error('[Settings] signature settings change failed:', error);
+      alert('An error occurred while changing signature settings.');
     }
   };
 
   const cancelSignatureEdit = () => {
     setIsEditingSignature(false);
     setEditingSignature(null);
-    setSignatureForm({ name: '내 서명', content: '', html_content: '', is_html: false });
+    setSignatureForm({ name: 'My signature', content: '', html_content: '', is_html: false });
   };
 
   return (
     <div className="settings-overlay">
       <div className="settings-container">
         <div className="settings-header">
-          <h2>설정</h2>
+          <h2>Settings</h2>
           <button className="close-btn" onClick={onClose}>✕</button>
         </div>
 
         <div className="settings-content">
           {loading ? (
             <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
-              <p>설정을 불러오는 중...</p>
+              <p>Loading settings...</p>
             </div>
           ) : (
             <>
@@ -342,67 +342,67 @@ const Settings = ({ onClose }) => {
                     className={activeCategory === 'general' ? 'active' : ''}
                     onClick={() => setActiveCategory('general')}
                   >
-                    일반
+                    General
                   </li>
                   <li 
                     className={activeCategory === 'notifications' ? 'active' : ''}
                     onClick={() => setActiveCategory('notifications')}
                   >
-                    알림
+                    Notifications
                   </li>
                   <li 
                     className={activeCategory === 'ai' ? 'active' : ''}
                     onClick={() => setActiveCategory('ai')}
                   >
-                    AI 모델
+                    AI model
                   </li>
                   <li 
                     className={activeCategory === 'email' ? 'active' : ''}
                     onClick={() => setActiveCategory('email')}
                   >
-                    이메일
+                    Email
                   </li>
                   <li 
                     className={activeCategory === 'security' ? 'active' : ''}
                     onClick={() => setActiveCategory('security')}
                   >
-                    보안
+                    Security
                   </li>
                   <li 
                     className={activeCategory === 'signature' ? 'active' : ''}
                     onClick={() => setActiveCategory('signature')}
                   >
-                    서명 관리
+                    Signatures
                   </li>
                 </ul>
               </div>
 
           <div className="settings-main">
-            {/* 일반 설정 */}
+            {/* General settings */}
             {activeCategory === 'general' && (
               <section className="settings-section">
-                <h3>일반 설정</h3>
+                <h3>General settings</h3>
                 
                 <div className="setting-item">
-                  <label>언어</label>
+                  <label>Language</label>
                   <select 
                     value={settings.general.language}
                     onChange={(e) => handleChange('general', 'language', e.target.value)}
                   >
-                    <option value="ko">한국어</option>
+                    <option value="ko">Korean</option>
                     <option value="en">English</option>
                   </select>
                 </div>
 
                 <div className="setting-item">
-                  <label>테마</label>
+                  <label>Theme</label>
                   <select 
                     value={settings.general.theme}
                     onChange={(e) => handleChange('general', 'theme', e.target.value)}
                   >
-                    <option value="light">라이트</option>
-                    <option value="dark">다크</option>
-                    <option value="auto">시스템 설정 따르기</option>
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                    <option value="auto">Follow system setting</option>
                   </select>
                 </div>
 
@@ -413,13 +413,13 @@ const Settings = ({ onClose }) => {
                       checked={settings.general.autoRefresh}
                       onChange={(e) => handleChange('general', 'autoRefresh', e.target.checked)}
                     />
-                    자동 새로고침
+                    Auto refresh
                   </label>
                 </div>
 
                 {settings.general.autoRefresh && (
                   <div className="setting-item">
-                    <label>새로고침 간격 (분)</label>
+                    <label>Refresh interval (min)</label>
                     <input 
                       type="number"
                       min="1"
@@ -432,21 +432,21 @@ const Settings = ({ onClose }) => {
               </section>
             )}
 
-            {/* AI 모델 설정 */}
+            {/* AI model settings */}
             {activeCategory === 'ai' && (
               <section className="settings-section">
-                <h3>AI 모델 설정</h3>
+                <h3>AI model settings</h3>
                 
                 <div className="setting-item">
-                  <label>AI 모델 선택</label>
+                  <label>AI model</label>
                   <select 
                     value={settings.ai.aiModel}
                     onChange={(e) => handleChange('ai', 'aiModel', e.target.value)}
                   >
-                    <option value="qwen">Qwen (기본)</option>
+                    <option value="qwen">Qwen (default)</option>
                     <option value="mistral">Mistral-7B</option>
                     <option value="llama">Llama 3.2</option>
-                    <option value="custom">사용자 정의</option>
+                    <option value="custom">Custom</option>
                   </select>
                 </div>
 
@@ -457,13 +457,13 @@ const Settings = ({ onClose }) => {
                       checked={settings.ai.useLocalModel}
                       onChange={(e) => handleChange('ai', 'useLocalModel', e.target.checked)}
                     />
-                    로컬 모델 사용 (ONNX)
+                    Use local model (ONNX)
                   </label>
                 </div>
 
                 {settings.ai.useLocalModel && (
                   <div className="setting-item">
-                    <label>모델 경로</label>
+                    <label>Model path</label>
                     <input 
                       type="text"
                       placeholder="C:/Users/<user>/Downloads/model.onnx"
@@ -474,7 +474,7 @@ const Settings = ({ onClose }) => {
                 )}
                 
                 <div className="setting-item">
-                  <label>최대 토큰 수</label>
+                  <label>Max tokens</label>
                   <input 
                     type="number"
                     min="512"
@@ -485,7 +485,7 @@ const Settings = ({ onClose }) => {
                 </div>
                 
                 <div className="setting-item">
-                  <label>Temperature (창의성)</label>
+                  <label>Temperature (creativity)</label>
                   <input 
                     type="number"
                     min="0"
@@ -498,10 +498,10 @@ const Settings = ({ onClose }) => {
               </section>
             )}
             
-            {/* 알림 설정 */}
+            {/* Notification settings */}
             {activeCategory === 'notifications' && (
               <section className="settings-section">
-                <h3>알림 설정</h3>
+                <h3>Notification settings</h3>
                 
                 <div className="setting-item">
                   <label>
@@ -510,7 +510,7 @@ const Settings = ({ onClose }) => {
                       checked={settings.notifications.notifications}
                       onChange={(e) => handleChange('notifications', 'notifications', e.target.checked)}
                     />
-                    알림 활성화
+                    Enable notifications
                   </label>
                 </div>
                 
@@ -521,7 +521,7 @@ const Settings = ({ onClose }) => {
                       checked={settings.notifications.soundAlerts}
                       onChange={(e) => handleChange('notifications', 'soundAlerts', e.target.checked)}
                     />
-                    소리 알림
+                    Sound notifications
                   </label>
                 </div>
                 
@@ -532,19 +532,19 @@ const Settings = ({ onClose }) => {
                       checked={settings.notifications.desktopNotifications}
                       onChange={(e) => handleChange('notifications', 'desktopNotifications', e.target.checked)}
                     />
-                    데스크톱 알림
+                    Desktop notifications
                   </label>
                 </div>
               </section>
             )}
 
-            {/* 이메일 설정 */}
+            {/* Email settings */}
             {activeCategory === 'email' && (
               <section className="settings-section">
-                <h3>이메일 설정</h3>
+                <h3>Email settings</h3>
                 
                 <div className="setting-item">
-                  <label>페이지당 이메일 수</label>
+                  <label>Emails per page</label>
                   <input 
                     type="number"
                     min="10"
@@ -561,7 +561,7 @@ const Settings = ({ onClose }) => {
                       checked={settings.email.autoMarkRead}
                       onChange={(e) => handleChange('email', 'autoMarkRead', e.target.checked)}
                     />
-                    열람 시 자동으로 읽음 표시
+                    Mark as read when opened
                   </label>
                 </div>
 
@@ -572,19 +572,19 @@ const Settings = ({ onClose }) => {
                       checked={settings.email.confirmDelete}
                       onChange={(e) => handleChange('email', 'confirmDelete', e.target.checked)}
                     />
-                    삭제 시 확인 메시지 표시
+                    Show confirmation when deleting
                   </label>
                 </div>
               </section>
             )}
             
-            {/* 보안 설정 */}
+            {/* Security settings */}
             {activeCategory === 'security' && (
               <section className="settings-section">
-                <h3>보안 설정</h3>
+                <h3>Security settings</h3>
                 
                 <div className="setting-item">
-                  <label>세션 타임아웃 (분)</label>
+                  <label>Session timeout (min)</label>
                   <input 
                     type="number"
                     min="5"
@@ -601,7 +601,7 @@ const Settings = ({ onClose }) => {
                       checked={settings.security.autoLogout}
                       onChange={(e) => handleChange('security', 'autoLogout', e.target.checked)}
                     />
-                    자동 로그아웃
+                    Auto logout
                   </label>
                 </div>
                 
@@ -612,7 +612,7 @@ const Settings = ({ onClose }) => {
                       checked={settings.security.encryptLocalData}
                       onChange={(e) => handleChange('security', 'encryptLocalData', e.target.checked)}
                     />
-                    로컬 데이터 암호화
+                    Encrypt local data
                   </label>
                 </div>
                 
@@ -623,18 +623,18 @@ const Settings = ({ onClose }) => {
                       checked={settings.security.twoFactorAuth}
                       onChange={(e) => handleChange('security', 'twoFactorAuth', e.target.checked)}
                     />
-                    2단계 인증
+                    Two-factor authentication
                   </label>
                 </div>
               </section>
             )}
 
-            {/* 서명 관리 */}
+            {/* Signature management */}
             {activeCategory === 'signature' && (
               <section className="settings-section">
-                <h3>📝 서명 관리</h3>
+                <h3>📝 Signatures</h3>
 
-                {/* 서명 사용 설정 */}
+                {/* Signature usage setting */}
                 <div className="setting-item">
                   <label>
                     <input
@@ -642,31 +642,31 @@ const Settings = ({ onClose }) => {
                       checked={signatureEnabled}
                       onChange={handleToggleSignature}
                     />
-                    서명 사용
+                    Use signature
                   </label>
                   <p className="setting-description">
                     {signatureEnabled 
-                      ? '새 메일 작성 시 서명이 자동으로 추가됩니다.' 
-                      : '서명 기능이 비활성화되어 있습니다.'}
+                      ? 'Your signature is added automatically when composing a new mail.'
+                      : 'Signature feature is disabled.'}
                   </p>
                 </div>
 
-                {/* 서명 설정 */}
+                {/* Signature settings */}
                 <div className="signature-section">
-                  <h4>내 서명</h4>
+                  <h4>My signature</h4>
                   
                   {signatures.length === 0 ? (
                     <div className="empty-state">
-                      <p>서명이 설정되지 않았습니다.</p>
+                      <p>No signature set.</p>
                       <button 
                         onClick={() => {
-                          setSignatureForm({ name: '내 서명', content: '', html_content: '', is_html: false });
+                          setSignatureForm({ name: 'My signature', content: '', html_content: '', is_html: false });
                           setIsEditingSignature(true);
                         }} 
                         className="btn-add"
                         disabled={isEditingSignature}
                       >
-                        서명 설정하기
+                        Set up signature
                       </button>
                     </div>
                   ) : (
@@ -683,11 +683,11 @@ const Settings = ({ onClose }) => {
                             </div>
                             <div className="signature-meta">
                               <span className="signature-type">
-                                {signature.is_html ? '🌐 HTML 서명' : '📝 텍스트 서명'}
+                                {signature.is_html ? '🌐 HTML signature' : '📝 Text signature'}
                               </span>
                               {signature.updated_at && (
                                 <span className="signature-date">
-                                  수정: {new Date(signature.updated_at).toLocaleDateString()}
+                                  Edited: {new Date(signature.updated_at).toLocaleDateString()}
                                 </span>
                               )}
                             </div>
@@ -697,7 +697,7 @@ const Settings = ({ onClose }) => {
                             className="btn-edit-signature"
                             disabled={isEditingSignature}
                           >
-                            ✏️ 서명 수정
+                            ✏️ Edit signature
                           </button>
                         </div>
                       ))}
@@ -705,10 +705,10 @@ const Settings = ({ onClose }) => {
                   )}
                 </div>
 
-                {/* 서명 편집 폼 */}
+                {/* Signature edit form */}
                 {isEditingSignature && (
                   <div className="signature-form">
-                    <h4>{editingSignature ? '서명 수정' : '서명 설정'}</h4>
+                    <h4>{editingSignature ? 'Edit signature' : 'Set up signature'}</h4>
 
                     <div className="form-group">
                       <label>
@@ -717,34 +717,34 @@ const Settings = ({ onClose }) => {
                           checked={signatureForm.is_html}
                           onChange={(e) => setSignatureForm(prev => ({ ...prev, is_html: e.target.checked }))}
                         />
-                        HTML 서명 사용
+                        Use HTML signature
                       </label>
                     </div>
 
                     {signatureForm.is_html ? (
                       <div className="form-group">
-                        <label>HTML 내용</label>
+                        <label>HTML content</label>
                         <textarea
                           value={signatureForm.html_content}
                           onChange={(e) => setSignatureForm(prev => ({ ...prev, html_content: e.target.value }))}
-                          placeholder="<div>REDACTED<br/>MailPilot AI 개발팀<br/><a href='mailto:redacted@example.com'>redacted@example.com</a></div>"
+                          placeholder="<div>John Doe<br/>MailPilot AI Team<br/><a href='mailto:john@example.com'>john@example.com</a></div>"
                           className="form-textarea html-textarea"
                           rows={8}
                         />
                         {signatureForm.html_content && (
                           <div className="html-preview">
-                            <h5>미리보기:</h5>
+                            <h5>Preview:</h5>
                             <div className="preview-content" dangerouslySetInnerHTML={{ __html: signatureForm.html_content }} />
                           </div>
                         )}
                       </div>
                     ) : (
                       <div className="form-group">
-                        <label>서명 내용</label>
+                        <label>Signature content</label>
                         <textarea
                           value={signatureForm.content}
                           onChange={(e) => setSignatureForm(prev => ({ ...prev, content: e.target.value }))}
-                          placeholder={`REDACTED\nMailPilot AI 개발팀\nredacted@example.com\n010-1234-5678`}
+                          placeholder={`John Doe\nMailPilot AI Team\njohn@example.com\n010-1234-5678`}
                           className="form-textarea"
                           rows={6}
                         />
@@ -753,7 +753,7 @@ const Settings = ({ onClose }) => {
 
                     <div className="form-actions">
                       <button onClick={cancelSignatureEdit} className="btn-cancel">
-                        취소
+                        Cancel
                       </button>
                     </div>
                   </div>
@@ -767,11 +767,11 @@ const Settings = ({ onClose }) => {
 
         <div className="settings-footer">
           <button className="btn-reset" onClick={() => handleReset(activeCategory)}>
-            현재 탭 초기화
+            Reset current tab
           </button>
           <div>
-            <button className="btn-cancel" onClick={onClose}>취소</button>
-            <button className="btn-save" onClick={handleSave}>저장</button>
+            <button className="btn-cancel" onClick={onClose}>Cancel</button>
+            <button className="btn-save" onClick={handleSave}>Save</button>
           </div>
         </div>
       </div>

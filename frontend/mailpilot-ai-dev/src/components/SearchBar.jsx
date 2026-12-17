@@ -5,7 +5,7 @@ const SearchBar = ({ searchTerm, onSearch }) => {
     <div className="search-bar">
       <input
         type="text"
-        placeholder="🔍 메일 검색..."
+        placeholder="🔍 Search mail..."
         value={searchTerm}
         onChange={(e) => onSearch(e.target.value)}
       />

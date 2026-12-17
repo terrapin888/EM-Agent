@@ -1,31 +1,31 @@
 const sampleEmails = [
   {
     id: 1,
-    subject: "🔔 새로운 과제 안내",
+    subject: "🔔 New assignment notice",
     from: "professor@university.edu",
     date: "2025-07-15",
-    body: "안녕하세요, 이번 주 과제는 3장 읽고 요약 제출입니다.",
+    body: "Hello, this week's assignment is to read chapter 3 and submit a summary.",
     tag: "받은",
   },
   {
     id: 2,
-    subject: "📦 배송 완료 안내",
+    subject: "📦 Delivery complete",
     from: "shop@naver.com",
     date: "2025-07-14",
-    body: "주문하신 상품이 오늘 도착 예정입니다. 확인 부탁드립니다.",
+    body: "Your order is scheduled to arrive today. Please check.",
     tag: "스팸",
   },
   {
     id: 3,
-    subject: "💡 AI 프로젝트 미팅 정리",
+    subject: "💡 AI project meeting notes",
     from: "teamlead@copilotai.com",
     date: "2025-07-13",
-    body: "어제 논의한 AI 비서의 기능 세부사항을 정리해 보냈습니다.",
+    body: "I've summarized and sent the AI assistant feature details we discussed yesterday.",
     tag: "중요",
   },
 ];
 
-// ✅ 현재 보여지는 메일 목록을 추적하는 전역 변수
+// ✅ Global variable tracking the currently displayed mail list
 let currentMailList = sampleEmails;
 
 function renderMailList(emails) {
@@ -33,14 +33,14 @@ function renderMailList(emails) {
   const mailCount = document.getElementById("mailCount");
 
   mailList.innerHTML = "";
-  mailCount.textContent = `총 ${emails.length}건`;
+  mailCount.textContent = `${emails.length} total`;
 
   emails.forEach((email) => {
     const card = document.createElement("div");
     card.className = "mail-card";
     card.innerHTML = `
       <div class="subject">${email.subject}</div>
-      <div class="from">보낸사람: ${email.from}</div>
+      <div class="from">From: ${email.from}</div>
       <div class="date">${email.date}</div>
     `;
 
@@ -54,8 +54,8 @@ function renderMailList(emails) {
 
 function showMailDetail(email) {
   document.getElementById("emailSubject").textContent = email.subject;
-  document.getElementById("emailFrom").textContent = `보낸 사람: ${email.from}`;
-  document.getElementById("emailDate").textContent = `받은 날짜: ${email.date}`;
+  document.getElementById("emailFrom").textContent = `From: ${email.from}`;
+  document.getElementById("emailDate").textContent = `Received: ${email.date}`;
   document.getElementById("emailBody").textContent = email.body;
 }
 
@@ -92,18 +92,18 @@ navItems.forEach((item) => {
 
     renderMailList(currentMailList);
 
-    // 상세보기 초기화
+    // Reset detail view
     document.getElementById("emailSubject").textContent = "";
     document.getElementById("emailFrom").textContent = "";
     document.getElementById("emailDate").textContent = "";
     document.getElementById("emailBody").textContent = "";
 
-    // 검색창 초기화
+    // Reset search box
     document.getElementById("searchInput").value = "";
   });
 });
 
-// 🔍 검색 기능
+// 🔍 Search feature
 const searchInput = document.getElementById("searchInput");
 
 searchInput.addEventListener("input", () => {

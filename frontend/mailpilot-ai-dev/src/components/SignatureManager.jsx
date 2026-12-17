@@ -19,20 +19,20 @@ const SignatureManager = ({ userEmail, onUpdate }) => {
 
   const fetchSignatures = async () => {
     try {
-      console.log('[📝 서명UI] 서명 목록 요청 시작');
+      console.log('[📝 SignatureUI] signature list request started');
       const response = await fetch('http://localhost:5001/api/signatures', {
         credentials: 'include'
       });
       const data = await response.json();
       
       if (data.success) {
-        console.log(`[📝 서명UI] 서명 ${data.signatures.length}개 로드 성공`);
+        console.log(`[📝 SignatureUI] loaded ${data.signatures.length} signatures`);
         setSignatures(data.signatures);
       } else {
-        console.error('[📝 서명UI] 서명 불러오기 실패:', data.error);
+        console.error('[📝 SignatureUI] failed to load signatures:', data.error);
       }
     } catch (error) {
-      console.error('[📝 서명UI] 서명 불러오기 오류:', error);
+      console.error('[📝 SignatureUI] signature load error:', error);
     } finally {
       setLoading(false);
     }
@@ -40,7 +40,7 @@ const SignatureManager = ({ userEmail, onUpdate }) => {
 
   const addSignature = async () => {
     if (!newSignature.name.trim() || !newSignature.content.trim()) {
-      alert('서명 이름과 내용을 입력해주세요.');
+      alert('Please enter a signature name and content.');
       return;
     }
 
@@ -67,11 +67,11 @@ const SignatureManager = ({ userEmail, onUpdate }) => {
         setShowAddForm(false);
         if (onUpdate) onUpdate();
       } else {
-        alert('서명 추가 실패: ' + data.error);
+        alert('Failed to add signature: ' + data.error);
       }
     } catch (error) {
-      console.error('서명 추가 오류:', error);
-      alert('서명 추가 중 오류가 발생했습니다.');
+      console.error('Signature add error:', error);
+      alert('An error occurred while adding the signature.');
     }
   };
 
@@ -95,16 +95,16 @@ const SignatureManager = ({ userEmail, onUpdate }) => {
         setEditing(null);
         if (onUpdate) onUpdate();
       } else {
-        alert('서명 수정 실패: ' + data.error);
+        alert('Failed to update signature: ' + data.error);
       }
     } catch (error) {
-      console.error('서명 수정 오류:', error);
-      alert('서명 수정 중 오류가 발생했습니다.');
+      console.error('Signature update error:', error);
+      alert('An error occurred while updating the signature.');
     }
   };
 
   const deleteSignature = async (id) => {
-    if (!confirm('이 서명을 삭제하시겠습니까?')) {
+    if (!confirm('Delete this signature?')) {
       return;
     }
 
@@ -120,16 +120,16 @@ const SignatureManager = ({ userEmail, onUpdate }) => {
         setSignatures(signatures.filter(sig => sig.id !== id));
         if (onUpdate) onUpdate();
       } else {
-        alert('서명 삭제 실패: ' + data.error);
+        alert('Failed to delete signature: ' + data.error);
       }
     } catch (error) {
-      console.error('서명 삭제 오류:', error);
-      alert('서명 삭제 중 오류가 발생했습니다.');
+      console.error('Signature delete error:', error);
+      alert('An error occurred while deleting the signature.');
     }
   };
 
   if (loading) {
-    return <div className="signature-manager-loading">서명을 불러오는 중...</div>;
+    return <div className="signature-manager-loading">Loading signatures...</div>;
   }
 
   return (
@@ -145,14 +145,14 @@ const SignatureManager = ({ userEmail, onUpdate }) => {
                   onChange={(e) => setSignatures(signatures.map(sig => 
                     sig.id === signature.id ? { ...sig, name: e.target.value } : sig
                   ))}
-                  placeholder="서명 이름"
+                  placeholder="Signature name"
                 />
                 <textarea
                   value={signature.content}
                   onChange={(e) => setSignatures(signatures.map(sig => 
                     sig.id === signature.id ? { ...sig, content: e.target.value } : sig
                   ))}
-                  placeholder="서명 내용"
+                  placeholder="Signature content"
                   rows="4"
                 />
                 <div className="signature-actions">
@@ -163,13 +163,13 @@ const SignatureManager = ({ userEmail, onUpdate }) => {
                     })}
                     className="btn-save"
                   >
-                    저장
+                    Save
                   </button>
                   <button
                     onClick={() => setEditing(null)}
                     className="btn-cancel"
                   >
-                    취소
+                    Cancel
                   </button>
                 </div>
               </div>
@@ -182,13 +182,13 @@ const SignatureManager = ({ userEmail, onUpdate }) => {
                       onClick={() => setEditing(signature.id)}
                       className="btn-edit"
                     >
-                      수정
+                      Edit
                     </button>
                     <button
                       onClick={() => deleteSignature(signature.id)}
                       className="btn-delete"
                     >
-                      삭제
+                      Delete
                     </button>
                   </div>
                 </div>
@@ -203,22 +203,22 @@ const SignatureManager = ({ userEmail, onUpdate }) => {
 
       {showAddForm ? (
         <div className="signature-add-form">
-          <h4>새 서명 추가</h4>
+          <h4>Add new signature</h4>
           <input
             type="text"
             value={newSignature.name}
             onChange={(e) => setNewSignature({ ...newSignature, name: e.target.value })}
-            placeholder="서명 이름"
+            placeholder="Signature name"
           />
           <textarea
             value={newSignature.content}
             onChange={(e) => setNewSignature({ ...newSignature, content: e.target.value })}
-            placeholder="서명 내용"
+            placeholder="Signature content"
             rows="4"
           />
           <div className="signature-actions">
             <button onClick={addSignature} className="btn-save">
-              추가
+              Add
             </button>
             <button
               onClick={() => {
@@ -232,7 +232,7 @@ const SignatureManager = ({ userEmail, onUpdate }) => {
               }}
               className="btn-cancel"
             >
-              취소
+              Cancel
             </button>
           </div>
         </div>
@@ -241,7 +241,7 @@ const SignatureManager = ({ userEmail, onUpdate }) => {
           onClick={() => setShowAddForm(true)}
           className="btn-add-signature"
         >
-          + 새 서명 추가
+          + Add new signature
         </button>
       )}
     </div>

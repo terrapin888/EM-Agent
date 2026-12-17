@@ -15,7 +15,7 @@ export const LanguageProvider = ({ children }) => {
   const [language, setLanguage] = useState('ko');
   const [t, setT] = useState(translations.ko);
 
-  // 설정에서 언어 가져오기
+  // Get language from settings
   useEffect(() => {
     fetchLanguageSettings();
   }, []);
@@ -33,7 +33,7 @@ export const LanguageProvider = ({ children }) => {
         changeLanguage(data.settings.GENERAL.WRITE.language);
       }
     } catch (error) {
-      console.error('[언어] 설정 불러오기 실패:', error);
+      console.error('[Language] failed to load settings:', error);
     }
   };
 
@@ -49,7 +49,7 @@ export const LanguageProvider = ({ children }) => {
     language,
     changeLanguage,
     t,
-    // 편의 함수: 중첩된 키 접근 (예: 'sidebar.inbox')
+    // Helper: access nested keys (e.g. 'sidebar.inbox')
     getText: (key) => {
       const keys = key.split('.');
       let result = t;

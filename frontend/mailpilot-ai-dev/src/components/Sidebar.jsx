@@ -1,26 +1,26 @@
-// components/Sidebar.jsx (수정된 버전)
+// components/Sidebar.jsx (modified version)
 import React, { useState, useEffect } from "react";
 import "./Sidebar.css";
 
-// ✅ "할일 관리" 태그 추가
-const tags = ["받은 메일", "보낸 메일", "중요 메일", "스팸", "보안 경고", "할일 관리", "챗봇 AI"];
+// ✅ Added "Todos" tag
+const tags = ["Inbox", "Sent", "Important", "Spam", "Security alerts", "Todos", "AI Chatbot"];
 
-// ✅ 태그별 아이콘 매핑 (할일 관리 추가)
+// ✅ Icon mapping per tag (added Todos)
 const getTagIcon = (tag) => {
   switch (tag) {
-    case "받은 메일":
+    case "Inbox":
       return "📬";
-    case "보낸 메일":
+    case "Sent":
       return "📤";
-    case "중요 메일":
+    case "Important":
       return "⭐";
-    case "스팸":
+    case "Spam":
       return "🚫";
-    case "보안 경고":
+    case "Security alerts":
       return "🔒";
-    case "할일 관리":  // ✅ 새로 추가
+    case "Todos":  // ✅ newly added
       return "📋";
-    case "챗봇 AI":
+    case "AI Chatbot":
       return "🤖";
     default:
       return "📁";
@@ -34,13 +34,13 @@ const Sidebar = ({
   onLogout,
   userEmail,
 }) => {
-  // 사용량 표시 관련 상태
+  // Usage display state
   const [showUsageBar, setShowUsageBar] = useState(true);
   const [quotaWarning, setQuotaWarning] = useState(80);
   const [emailCount, setEmailCount] = useState(0);
-  const [estimatedQuota, setEstimatedQuota] = useState(15000); // Gmail 기본 15GB를 메일 개수로 환산
+  const [estimatedQuota, setEstimatedQuota] = useState(15000); // Gmail's default 15GB converted to mail count
 
-  // 사용량 설정 불러오기
+  // Load usage settings
   useEffect(() => {
     fetchUsageSettings();
     fetchEmailCount();
@@ -50,18 +50,18 @@ const Sidebar = ({
     try {
       const userEmail = localStorage.getItem('email');
       if (!userEmail) {
-        console.error('[Sidebar] 사용자 이메일이 없습니다.');
+        console.error('[Sidebar] no user email.');
         return;
       }
       
-      // 사용량 설정이 새 설정 구조에서 제거되었으므로 기본값 사용
-      console.log('[📊 Sidebar] 사용량 설정: 기본값 사용 (새 설정 구조에서 제거됨)');
+      // Usage settings were removed from the new settings structure, so use defaults
+      console.log('[📊 Sidebar] usage settings: using defaults (removed from new settings structure)');
       
-      // 기본값 설정
-      setShowUsageBar(false); // 사용량 표시 비활성화
-      setQuotaWarning(80);    // 기본 할당량 경고 80%
+      // Set defaults
+      setShowUsageBar(false); // disable usage display
+      setQuotaWarning(80);    // default quota warning 80%
     } catch (error) {
-      console.error('[Sidebar] 사용량 설정 불러오기 실패:', error);
+      console.error('[Sidebar] failed to load usage settings:', error);
     }
   };
 
@@ -81,34 +81,34 @@ const Sidebar = ({
         setEmailCount(data.emails.length);
       }
     } catch (error) {
-      console.error('[Sidebar] 메일 개수 조회 실패:', error);
+      console.error('[Sidebar] failed to fetch mail count:', error);
     }
   };
 
   const handleLogoutClick = () => {
     const isConfirmed = window.confirm(
-      `정말로 로그아웃하시겠습니까?\n\n현재 계정: ${userEmail}\n\n로그아웃하면 모든 데이터가 초기화됩니다.`
+      `Are you sure you want to log out?\n\nCurrent account: ${userEmail}\n\nLogging out will reset all data.`
     );
 
     if (isConfirmed) {
-      console.log("[🚪 로그아웃 확인] 사용자가 로그아웃을 확인했습니다.");
+      console.log("[🚪 Logout confirmed] user confirmed logout.");
       onLogout();
     }
   };
 
-  // 사용량 계산
+  // Calculate usage
   const usagePercentage = Math.min((emailCount / estimatedQuota) * 100, 100);
   const isWarningLevel = usagePercentage >= quotaWarning;
   
   const getUsageColor = () => {
-    if (usagePercentage >= 90) return '#dc3545'; // 빨강
-    if (usagePercentage >= quotaWarning) return '#fd7e14'; // 주황
-    return '#28a745'; // 초록
+    if (usagePercentage >= 90) return '#dc3545'; // red
+    if (usagePercentage >= quotaWarning) return '#fd7e14'; // orange
+    return '#28a745'; // green
   };
 
-  // ✅ 태그 클릭 핸들러 (명시적으로 함수 생성)
+  // ✅ Tag click handler (explicitly created function)
   const handleTagClick = (tag) => {
-    console.log("[🏷️ 태그 클릭]", tag);
+    console.log("[🏷️ Tag clicked]", tag);
     setSelectedTag(tag);
   };
 
@@ -123,7 +123,7 @@ const Sidebar = ({
         <span className="logo-text">E.M.Pilot</span>
       </div>
 
-      {/* ✅ 사용자 정보 표시 */}
+      {/* ✅ Show user info */}
       <div
         style={{
           padding: "8px 12px",
@@ -162,11 +162,11 @@ const Sidebar = ({
             fontWeight: "500",
           }}
         >
-          🟢 온라인
+          🟢 Online
         </div>
       </div>
 
-      {/* 사용량 표시 바 */}
+      {/* Usage bar */}
       {showUsageBar && (
         <div
           style={{
@@ -185,7 +185,7 @@ const Sidebar = ({
             marginBottom: "6px"
           }}>
             <span style={{ fontWeight: "500", color: "#495057" }}>
-              📊 메일 사용량
+              📊 Mail usage
             </span>
             <span style={{ 
               fontSize: "11px", 
@@ -217,10 +217,10 @@ const Sidebar = ({
             color: "#6c757d",
             textAlign: "center"
           }}>
-            {usagePercentage.toFixed(1)}% 사용 중
+            {usagePercentage.toFixed(1)}% used
             {isWarningLevel && (
               <span style={{ color: getUsageColor(), fontWeight: "600" }}>
-                {" "}⚠️ 경고
+                {" "}⚠️ Warning
               </span>
             )}
           </div>
@@ -232,10 +232,10 @@ const Sidebar = ({
         onClick={onCompose}
         style={{ width: "100%", marginBottom: "20px" }}
       >
-        ✏️ 메일 쓰기
+        ✏️ Compose
       </button>
 
-      {/* ✅ 태그 리스트 - "할일 관리" 포함 */}
+      {/* ✅ Tag list - includes "Todos" */}
       <ul style={{ listStyle: "none", padding: 0 }}>
         {tags.map((tag) => (
           <li
@@ -254,7 +254,7 @@ const Sidebar = ({
               color: selectedTag === tag ? "white" : "#333",
               backgroundColor: selectedTag === tag ? "#007bff" : "transparent",
               transition: "all 0.2s ease",
-              userSelect: "none", // ✅ 텍스트 선택 방지
+              userSelect: "none", // ✅ prevent text selection
               display: "flex",
               alignItems: "center",
               gap: "8px",
@@ -276,7 +276,7 @@ const Sidebar = ({
         ))}
       </ul>
 
-      {/* ✅ 하단 로그아웃 섹션 */}
+      {/* ✅ Bottom logout section */}
       <div
         style={{
           position: "absolute",
@@ -287,7 +287,7 @@ const Sidebar = ({
           borderTop: "1px solid #dee2e6",
         }}
       >
-        {/* 로그아웃 버튼 */}
+        {/* Logout button */}
         <button
           className="setting-button"
           onClick={handleLogoutClick}
@@ -299,7 +299,7 @@ const Sidebar = ({
             fontWeight: "bold",
           }}
         >
-          🚪 로그아웃
+          🚪 Logout
         </button>
       </div>
     </div>

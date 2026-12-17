@@ -1,6 +1,6 @@
 const translations = {
   ko: {
-    // 사이드바
+    // Sidebar
     sidebar: {
       inbox: '받은 메일',
       sent: '보낸 메일',
@@ -13,7 +13,7 @@ const translations = {
       logout: '로그아웃'
     },
     
-    // 메일 리스트
+    // Mail List
     mailList: {
       noEmails: '이메일이 없습니다',
       previous: '이전',
@@ -25,7 +25,7 @@ const translations = {
       objects: '감지된 객체'
     },
     
-    // 메일 상세
+    // Mail Detail
     mailDetail: {
       from: '보낸사람',
       to: '받는사람',
@@ -42,7 +42,7 @@ const translations = {
       cancel: '취소'
     },
     
-    // 메일 작성
+    // Compose
     compose: {
       title: '새 메일',
       to: '받는사람',
@@ -54,7 +54,7 @@ const translations = {
       attachFile: '파일 첨부'
     },
     
-    // 설정
+    // Settings
     settings: {
       title: '설정',
       general: '일반',
@@ -78,7 +78,7 @@ const translations = {
       resetCurrentTab: '현재 탭 초기화'
     },
     
-    // 챗봇
+    // Chatbot
     chatbot: {
       title: '챗봇 AI',
       placeholder: '메시지를 입력하세요...',
@@ -88,7 +88,7 @@ const translations = {
       retry: '다시 시도'
     },
     
-    // 할일 관리
+    // Todo
     todo: {
       title: '할일 관리',
       addTask: '할일 추가',
@@ -103,7 +103,7 @@ const translations = {
       noTasks: '할일이 없습니다'
     },
     
-    // 공통
+    // Common
     common: {
       loading: '로딩 중...',
       error: '오류',
@@ -120,7 +120,7 @@ const translations = {
       settings: '설정'
     },
     
-    // 로그인
+    // Login
     login: {
       title: 'MailPilot AI 로그인',
       email: '이메일',

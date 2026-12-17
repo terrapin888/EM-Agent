@@ -1,4 +1,4 @@
-// components/TodoDashboard.jsx (개선된 버전)
+// components/TodoDashboard.jsx (improved version)
 import React, { useState, useEffect } from 'react';
 import './TodoDashboard.css';
 
@@ -11,19 +11,19 @@ const TodoDashboard = ({ email, appPassword }) => {
   const [filterPriority, setFilterPriority] = useState('all'); // 'all', 'high', 'medium', 'low'
   const [selectedDate, setSelectedDate] = useState(new Date());
   
-  // ✅ 새로 추가된 상태들
+  // ✅ Newly added state
   const [newTodo, setNewTodo] = useState('');
   const [newTodoEmail, setNewTodoEmail] = useState('');
   const [newTodoDueDate, setNewTodoDueDate] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
 
-  // ✅ DB에서 할일 목록만 조회 (빠른 로딩)
+  // ✅ Fetch only the todo list from DB (fast loading)
   const loadTodos = async () => {
     setLoading(true);
     setError('');
     
     try {
-      console.log('[📋 할일 목록 로딩]');
+      console.log('[📋 Loading todo list]');
       
       const response = await fetch(`http://localhost:5001/api/todos?email=${encodeURIComponent(email)}`, {
         method: 'GET',
@@ -37,25 +37,25 @@ const TodoDashboard = ({ email, appPassword }) => {
 
       if (response.ok && data.success) {
         setTodos(data.todos);
-        console.log(`[✅ 할일 목록 로딩 완료] ${data.total_count}개`);
+        console.log(`[✅ Todo list loaded] ${data.total_count}`);
       } else {
-        throw new Error(data.error || '할일 목록 로딩 실패');
+        throw new Error(data.error || 'Failed to load todo list');
       }
     } catch (err) {
-      console.error('[❗할일 목록 로딩 오류]', err);
-      setError(`할일 목록 로딩 실패: ${err.message}`);
+      console.error('[❗Todo list load error]', err);
+      setError(`Failed to load todo list: ${err.message}`);
     } finally {
       setLoading(false);
     }
   };
 
-  // 할일 추출 (수동 버튼용 - 모든 이메일 재분석)
+  // Extract todos (for the manual button - re-analyze all emails)
   const extractTodos = async () => {
     setLoading(true);
     setError('');
     
     try {
-      console.log('[📋 할일 추출 시작] 모든 이메일 재분석');
+      console.log('[📋 Todo extraction started] re-analyzing all emails');
       
       const response = await fetch('http://localhost:5001/api/extract-todos', {
         method: 'POST',
@@ -66,7 +66,7 @@ const TodoDashboard = ({ email, appPassword }) => {
         body: JSON.stringify({
           email: email,
           app_password: appPassword,
-          email_ids: [] // 빈 배열 = 모든 메일 분석
+          email_ids: [] // empty array = analyze all mails
         }),
       });
 
@@ -74,19 +74,19 @@ const TodoDashboard = ({ email, appPassword }) => {
 
       if (response.ok && data.success) {
         setTodos(data.todos);
-        console.log(`[✅ 할일 추출 완료] ${data.total_count}개`);
+        console.log(`[✅ Todo extraction complete] ${data.total_count}`);
       } else {
-        throw new Error(data.error || '할일 추출 실패');
+        throw new Error(data.error || 'Todo extraction failed');
       }
     } catch (err) {
-      console.error('[❗할일 추출 오류]', err);
-      setError(`할일 추출 실패: ${err.message}`);
+      console.error('[❗Todo extraction error]', err);
+      setError(`Todo extraction failed: ${err.message}`);
     } finally {
       setLoading(false);
     }
   };
 
-  // ✅ 새 할일 추가
+  // ✅ Add new todo
   const addNewTodo = async () => {
     if (!newTodo.trim()) return;
 
@@ -101,7 +101,7 @@ const TodoDashboard = ({ email, appPassword }) => {
           email: email,
           type: 'task',
           title: newTodo,
-          description: `사용자가 직접 추가한 할일`,
+          description: `Todo added manually by the user`,
           date: newTodoDueDate || null,
           time: null,
           priority: 'medium',
@@ -115,15 +115,15 @@ const TodoDashboard = ({ email, appPassword }) => {
         setNewTodoEmail('');
         setNewTodoDueDate('');
         setShowAddForm(false);
-        // DB에서 최신 할일 목록 다시 로딩
+        // Reload the latest todo list from DB
         loadTodos();
       }
     } catch (err) {
-      console.error('[❗할일 추가 오류]', err);
+      console.error('[❗Todo add error]', err);
     }
   };
 
-  // 할일 상태 업데이트
+  // Update todo status
   const updateTodoStatus = async (todoId, newStatus) => {
     try {
       const response = await fetch('http://localhost:5001/api/todos', {
@@ -145,11 +145,11 @@ const TodoDashboard = ({ email, appPassword }) => {
         ));
       }
     } catch (err) {
-      console.error('[❗할일 상태 업데이트 오류]', err);
+      console.error('[❗Todo status update error]', err);
     }
   };
 
-  // ✅ 같은 이메일의 모든 할일 완료 처리
+  // ✅ Complete all todos from the same email
   const completeAllByEmail = async (sourceEmail) => {
     if (!sourceEmail) return;
 
@@ -158,20 +158,20 @@ const TodoDashboard = ({ email, appPassword }) => {
         todo.source_email?.from === sourceEmail && todo.status !== 'completed'
       );
 
-      // 각 할일의 상태를 완료로 업데이트
+      // Update each todo's status to completed
       const updatePromises = todosByEmail.map(todo => 
         updateTodoStatus(todo.id, 'completed')
       );
 
       await Promise.all(updatePromises);
       
-      console.log(`[✅ 이메일별 일괄 완료] ${sourceEmail}: ${todosByEmail.length}개`);
+      console.log(`[✅ Bulk complete by email] ${sourceEmail}: ${todosByEmail.length}`);
     } catch (err) {
-      console.error('[❗이메일별 완료 오류]', err);
+      console.error('[❗Bulk complete by email error]', err);
     }
   };
 
-  // ✅ 할일 삭제
+  // ✅ Delete todo
   const deleteTodo = async (todoId) => {
     try {
       const response = await fetch('http://localhost:5001/api/todos', {
@@ -190,11 +190,11 @@ const TodoDashboard = ({ email, appPassword }) => {
         setTodos(todos.filter(todo => todo.id !== todoId));
       }
     } catch (err) {
-      console.error('[❗할일 삭제 오류]', err);
+      console.error('[❗Todo delete error]', err);
     }
   };
 
-  // ✅ 중복 할일 정리
+  // ✅ Clean up duplicate todos
   const cleanupDuplicates = async () => {
     try {
       const response = await fetch('http://localhost:5001/api/todos/cleanup-duplicates', {
@@ -211,31 +211,31 @@ const TodoDashboard = ({ email, appPassword }) => {
       const data = await response.json();
 
       if (response.ok && data.success) {
-        alert(`✅ ${data.removed_count}개의 중복 할일이 제거되었습니다!`);
-        // 할일 목록 새로고침 (DB에서 최신 데이터 로딩)
+        alert(`✅ Removed ${data.removed_count} duplicate todos!`);
+        // Refresh todo list (load latest data from DB)
         loadTodos();
       } else {
-        throw new Error(data.error || '중복 정리 실패');
+        throw new Error(data.error || 'Duplicate cleanup failed');
       }
     } catch (err) {
-      console.error('[❗중복 정리 오류]', err);
-      setError(`중복 정리 실패: ${err.message}`);
+      console.error('[❗Duplicate cleanup error]', err);
+      setError(`Duplicate cleanup failed: ${err.message}`);
     }
   };
 
-  // 컴포넌트 마운트 시 할일 목록 로딩 (빠른 DB 조회)
+  // Load todo list on component mount (fast DB query)
   useEffect(() => {
     loadTodos();
   }, []);
 
-  // 필터링된 할일들
+  // Filtered todos
   const filteredTodos = todos.filter(todo => {
     const typeMatch = filterType === 'all' || todo.type === filterType;
     const priorityMatch = filterPriority === 'all' || todo.priority === filterPriority;
     return typeMatch && priorityMatch;
   });
 
-  // ✅ 날짜별로 할일 그룹화
+  // ✅ Group todos by date
   const getTodosByDate = (date) => {
     const dateString = date.toISOString().split('T')[0];
     return filteredTodos.filter(todo => {
@@ -245,7 +245,7 @@ const TodoDashboard = ({ email, appPassword }) => {
     });
   };
 
-  // ✅ 오늘까지 마감인 할일들
+  // ✅ Todos due today or earlier
   const getTodayAndOverdueTodos = () => {
     const today = new Date().toISOString().split('T')[0];
     return filteredTodos.filter(todo => {
@@ -255,7 +255,7 @@ const TodoDashboard = ({ email, appPassword }) => {
     });
   };
 
-  // 우선순위별 색상
+  // Color by priority
   const getPriorityColor = (priority) => {
     switch (priority) {
       case 'high': return '#ff4757';
@@ -265,7 +265,7 @@ const TodoDashboard = ({ email, appPassword }) => {
     }
   };
 
-  // 타입별 아이콘
+  // Icon by type
   const getTypeIcon = (type) => {
     switch (type) {
       case 'meeting': return '🤝';
@@ -276,9 +276,9 @@ const TodoDashboard = ({ email, appPassword }) => {
     }
   };
 
-  // 날짜 포맷팅
+  // Date formatting
   const formatDate = (dateStr) => {
-    if (!dateStr) return '날짜 미정';
+    if (!dateStr) return 'No date';
     try {
       const date = new Date(dateStr);
       return date.toLocaleDateString('ko-KR', {
@@ -287,11 +287,11 @@ const TodoDashboard = ({ email, appPassword }) => {
         weekday: 'short'
       });
     } catch {
-      return '날짜 오류';
+      return 'Invalid date';
     }
   };
 
-  // ✅ 마감일까지 남은 일수 계산
+  // ✅ Calculate days remaining until the due date
   const getDaysUntilDue = (dueDate) => {
     if (!dueDate) return null;
     const today = new Date();
@@ -301,18 +301,18 @@ const TodoDashboard = ({ email, appPassword }) => {
     return diffDays;
   };
 
-  // ✅ 마감일 색상 결정
+  // ✅ Decide due date color
   const getDueDateColor = (dueDate, completed) => {
     if (completed) return '#a0aec0';
     const days = getDaysUntilDue(dueDate);
     if (days === null) return '#718096';
-    if (days < 0) return '#e53e3e'; // 지남
-    if (days === 0) return '#dd6b20'; // 오늘
-    if (days <= 3) return '#d69e2e'; // 3일 이내
-    return '#38a169'; // 여유
+    if (days < 0) return '#e53e3e'; // overdue
+    if (days === 0) return '#dd6b20'; // today
+    if (days <= 3) return '#d69e2e'; // within 3 days
+    return '#38a169'; // plenty of time
   };
 
-  // ✅ 캘린더 날짜 생성
+  // ✅ Generate calendar dates
   const generateCalendarDays = (date) => {
     const year = date.getFullYear();
     const month = date.getMonth();
@@ -334,7 +334,7 @@ const TodoDashboard = ({ email, appPassword }) => {
 
   const calendarDays = generateCalendarDays(selectedDate);
 
-  // 통계 계산
+  // Calculate stats
   const stats = {
     total: todos.length,
     completed: todos.filter(t => t.status === 'completed').length,
@@ -345,11 +345,11 @@ const TodoDashboard = ({ email, appPassword }) => {
 
   return (
     <div className="todo-dashboard">
-      {/* 헤더 */}
+      {/* Header */}
       <div className="todo-header">
         <div className="header-left">
-          <h1>📋 할일 관리</h1>
-          <p>이메일에서 자동으로 추출된 할일과 일정을 관리하세요</p>
+          <h1>📋 Todos</h1>
+          <p>Manage todos and schedules automatically extracted from your emails</p>
         </div>
         <div className="header-right">
           <button 
@@ -357,27 +357,27 @@ const TodoDashboard = ({ email, appPassword }) => {
             onClick={() => setShowAddForm(!showAddForm)}
             style={{ marginRight: '10px', backgroundColor: '#4CAF50' }}
           >
-            ➕ 할일 추가
+            ➕ Add todo
           </button>
           <button 
             className="extract-btn"
             onClick={cleanupDuplicates}
             style={{ marginRight: '10px', backgroundColor: '#ff6b6b' }}
-            title="중복된 할일들을 제거합니다"
+            title="Remove duplicate todos"
           >
-            🗑️ 중복 정리
+            🗑️ Remove duplicates
           </button>
           <button 
             className="extract-btn"
             onClick={extractTodos}
             disabled={loading}
           >
-            {loading ? '🔄 분석 중...' : '📧 메일에서 할일 추출'}
+            {loading ? '🔄 Analyzing...' : '📧 Extract todos from mail'}
           </button>
         </div>
       </div>
 
-      {/* ✅ 할일 추가 폼 */}
+      {/* ✅ Add todo form */}
       {showAddForm && (
         <div className="add-todo-form" style={{
           background: 'white',
@@ -387,14 +387,14 @@ const TodoDashboard = ({ email, appPassword }) => {
           border: '1px solid #e2e8f0',
           boxShadow: '0 4px 15px rgba(0,0,0,0.1)'
         }}>
-          <h3 style={{ margin: '0 0 16px 0', color: '#1e293b' }}>새 할일 추가</h3>
+          <h3 style={{ margin: '0 0 16px 0', color: '#1e293b' }}>Add new todo</h3>
           
           <div style={{ display: 'flex', gap: '12px', marginBottom: '16px' }}>
             <input
               type="text"
               value={newTodo}
               onChange={(e) => setNewTodo(e.target.value)}
-              placeholder="할일 내용을 입력하세요..."
+              placeholder="Enter a todo..."
               style={{
                 flex: 1,
                 padding: '12px 16px',
@@ -421,7 +421,7 @@ const TodoDashboard = ({ email, appPassword }) => {
               type="email"
               value={newTodoEmail}
               onChange={(e) => setNewTodoEmail(e.target.value)}
-              placeholder="관련 이메일 (선택사항)"
+              placeholder="Related email (optional)"
               style={{
                 flex: 1,
                 padding: '12px 16px',
@@ -446,7 +446,7 @@ const TodoDashboard = ({ email, appPassword }) => {
                 opacity: newTodo.trim() ? 1 : 0.5
               }}
             >
-              ✅ 추가
+              ✅ Add
             </button>
             <button
               onClick={() => setShowAddForm(false)}
@@ -459,52 +459,52 @@ const TodoDashboard = ({ email, appPassword }) => {
                 cursor: 'pointer'
               }}
             >
-              ❌ 취소
+              ❌ Cancel
             </button>
           </div>
         </div>
       )}
 
-      {/* 통계 카드 */}
+      {/* Stats cards */}
       <div className="stats-cards">
         <div className="stat-card">
           <div className="stat-icon">📊</div>
           <div className="stat-content">
             <div className="stat-number">{stats.total}</div>
-            <div className="stat-label">전체 할일</div>
+            <div className="stat-label">All todos</div>
           </div>
         </div>
         <div className="stat-card">
           <div className="stat-icon">✅</div>
           <div className="stat-content">
             <div className="stat-number">{stats.completed}</div>
-            <div className="stat-label">완료됨</div>
+            <div className="stat-label">Completed</div>
           </div>
         </div>
         <div className="stat-card">
           <div className="stat-icon">⏳</div>
           <div className="stat-content">
             <div className="stat-number">{stats.pending}</div>
-            <div className="stat-label">대기 중</div>
+            <div className="stat-label">Pending</div>
           </div>
         </div>
         <div className="stat-card high-priority">
           <div className="stat-icon">🔥</div>
           <div className="stat-content">
             <div className="stat-number">{stats.high_priority}</div>
-            <div className="stat-label">긴급</div>
+            <div className="stat-label">Urgent</div>
           </div>
         </div>
         <div className="stat-card today">
           <div className="stat-icon">⚠️</div>
           <div className="stat-content">
             <div className="stat-number">{stats.today_overdue}</div>
-            <div className="stat-label">오늘/지남</div>
+            <div className="stat-label">Today/overdue</div>
           </div>
         </div>
       </div>
 
-      {/* 필터 및 보기 옵션 */}
+      {/* Filters and view options */}
       <div className="todo-controls">
         <div className="filters">
           <select 
@@ -512,11 +512,11 @@ const TodoDashboard = ({ email, appPassword }) => {
             onChange={(e) => setFilterType(e.target.value)}
             className="filter-select"
           >
-            <option value="all">전체 유형</option>
-            <option value="meeting">회의</option>
-            <option value="deadline">마감일</option>
-            <option value="task">업무</option>
-            <option value="event">이벤트</option>
+            <option value="all">All types</option>
+            <option value="meeting">Meeting</option>
+            <option value="deadline">Deadline</option>
+            <option value="task">Task</option>
+            <option value="event">Event</option>
           </select>
 
           <select 
@@ -524,10 +524,10 @@ const TodoDashboard = ({ email, appPassword }) => {
             onChange={(e) => setFilterPriority(e.target.value)}
             className="filter-select"
           >
-            <option value="all">전체 우선순위</option>
-            <option value="high">긴급</option>
-            <option value="medium">보통</option>
-            <option value="low">낮음</option>
+            <option value="all">All priorities</option>
+            <option value="high">Urgent</option>
+            <option value="medium">Normal</option>
+            <option value="low">Low</option>
           </select>
         </div>
 
@@ -536,33 +536,33 @@ const TodoDashboard = ({ email, appPassword }) => {
             className={`view-btn ${viewMode === 'list' ? 'active' : ''}`}
             onClick={() => setViewMode('list')}
           >
-            📋 목록
+            📋 List
           </button>
           <button
             className={`view-btn ${viewMode === 'calendar' ? 'active' : ''}`}
             onClick={() => setViewMode('calendar')}
           >
-            📅 캘린더
+            📅 Calendar
           </button>
         </div>
       </div>
 
-      {/* 에러 메시지 */}
+      {/* Error message */}
       {error && (
         <div className="error-message">
           ❌ {error}
         </div>
       )}
 
-      {/* 로딩 상태 */}
+      {/* Loading state */}
       {loading && (
         <div className="loading-state">
           <div className="spinner"></div>
-          <p>메일에서 할일을 추출하고 있습니다...</p>
+          <p>Extracting todos from your mail...</p>
         </div>
       )}
 
-      {/* 메인 콘텐츠 */}
+      {/* Main content */}
       {!loading && !error && (
         <>
           {viewMode === 'list' && (
@@ -570,8 +570,8 @@ const TodoDashboard = ({ email, appPassword }) => {
               {filteredTodos.length === 0 ? (
                 <div className="empty-state">
                   <div className="empty-icon">📝</div>
-                  <h3>할일이 없습니다</h3>
-                  <p>메일에서 할일을 추출하거나 직접 추가해보세요.</p>
+                  <h3>No todos</h3>
+                  <p>Extract todos from your mail or add one yourself.</p>
                 </div>
               ) : (
                 filteredTodos.map((todo, index) => (
@@ -607,7 +607,7 @@ const TodoDashboard = ({ email, appPassword }) => {
                         <div className="todo-date">
                           📅 {formatDate(todo.date)}
                           {todo.time && <span className="todo-time"> {todo.time}</span>}
-                          {/* ✅ 마감일까지 남은 일수 표시 */}
+                          {/* ✅ Show days remaining until due date */}
                           {todo.date && todo.status !== 'completed' && (
                             <span 
                               style={{ 
@@ -619,16 +619,16 @@ const TodoDashboard = ({ email, appPassword }) => {
                               {(() => {
                                 const days = getDaysUntilDue(todo.date);
                                 if (days === null) return '';
-                                if (days < 0) return `(${Math.abs(days)}일 지남)`;
-                                if (days === 0) return '(오늘 마감)';
-                                return `(${days}일 남음)`;
+                                if (days < 0) return `(${Math.abs(days)} days overdue)`;
+                                if (days === 0) return '(due today)';
+                                return `(${days} days left)`;
                               })()}
                             </span>
                           )}
                         </div>
                         <div className="todo-source">
                           📧 {todo.source_email?.from || 'Unknown'}
-                          {/* ✅ 같은 이메일 모두 완료 버튼 */}
+                          {/* ✅ Complete all from the same email button */}
                           {todo.source_email?.from && todo.source_email.from !== 'manual' && (
                             <button
                               onClick={() => completeAllByEmail(todo.source_email.from)}
@@ -642,9 +642,9 @@ const TodoDashboard = ({ email, appPassword }) => {
                                 borderRadius: '4px',
                                 cursor: 'pointer'
                               }}
-                              title="같은 이메일의 모든 할일 완료"
+                              title="Complete all todos from the same email"
                             >
-                              모두 완료
+                              Complete all
                             </button>
                           )}
                         </div>
@@ -655,7 +655,7 @@ const TodoDashboard = ({ email, appPassword }) => {
                       <button 
                         className="action-btn delete"
                         onClick={() => deleteTodo(todo.id)}
-                        title="할일 삭제"
+                        title="Delete todo"
                       >
                         🗑️
                       </button>
@@ -666,7 +666,7 @@ const TodoDashboard = ({ email, appPassword }) => {
             </div>
           )}
 
-          {/* ✅ 실제 작동하는 캘린더 뷰 */}
+          {/* ✅ Working calendar view */}
           {viewMode === 'calendar' && (
             <div className="calendar-view">
               <div className="calendar-header">
@@ -681,7 +681,7 @@ const TodoDashboard = ({ email, appPassword }) => {
                   ‹
                 </button>
                 <h2 className="calendar-title">
-                  {selectedDate.getFullYear()}년 {selectedDate.getMonth() + 1}월
+                  {selectedDate.getFullYear()}-{selectedDate.getMonth() + 1}
                 </h2>
                 <button 
                   className="calendar-nav"
@@ -696,9 +696,9 @@ const TodoDashboard = ({ email, appPassword }) => {
               </div>
               
               <div className="calendar-grid">
-                {/* 요일 헤더 */}
+                {/* Weekday header */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '1px', marginBottom: '8px' }}>
-                  {['일', '월', '화', '수', '목', '금', '토'].map(day => (
+                  {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
                     <div key={day} style={{
                       textAlign: 'center',
                       fontWeight: 'bold',
@@ -711,7 +711,7 @@ const TodoDashboard = ({ email, appPassword }) => {
                   ))}
                 </div>
                 
-                {/* 캘린더 날짜들 */}
+                {/* Calendar dates */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '1px' }}>
                   {calendarDays.map((day, index) => {
                     const isCurrentMonth = day.getMonth() === selectedDate.getMonth();
@@ -764,9 +764,9 @@ const TodoDashboard = ({ email, appPassword }) => {
                               color: '#64748b',
                               fontWeight: '500'
                             }}>
-                              {dayTodos.length}개
+                              {dayTodos.length}
                             </div>
-                            {/* 할일 미리보기 */}
+                            {/* Todo preview */}
                             {dayTodos.slice(0, 2).map((todo, todoIndex) => (
                               <div key={todoIndex} style={{
                                 fontSize: '9px',

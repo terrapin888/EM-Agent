@@ -4,7 +4,7 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
   const [documentModalVisible, setDocumentModalVisible] = useState(false);
   const [selectedDocument, setSelectedDocument] = useState(null);
   
-  // 설정 관련 상태
+  // Settings state
   const [autoSelectFirstMail, setAutoSelectFirstMail] = useState(false);
   const [popupInListView, setPopupInListView] = useState(false);
   const [emailsPerPage, setEmailsPerPage] = useState(50);
@@ -12,13 +12,13 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [refreshInterval, setRefreshInterval] = useState(60);
   
-  // 설정 불러오기
+  // Load settings
   useEffect(() => {
     fetchListSettings();
     
-    // 설정 업데이트 이벤트 리스너
+    // Settings update event listener
     const handleSettingsUpdate = () => {
-      console.log('[📧 MailList] 설정 업데이트 이벤트 수신, 설정 다시 로드');
+      console.log('[📧 MailList] settings update event received, reloading settings');
       fetchListSettings();
     };
     
@@ -29,26 +29,26 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
     };
   }, []);
   
-  // 첫 메일 자동선택
+  // Auto-select the first mail
   useEffect(() => {
     if (autoSelectFirstMail && emails.length > 0 && onSelectEmail) {
-      console.log('[📧 MailList] 첫 메일 자동선택 실행');
+      console.log('[📧 MailList] auto-selecting first mail');
       onSelectEmail(emails[0]);
     }
   }, [emails, autoSelectFirstMail]);
   
-  // 자동 새로고침
+  // Auto refresh
   useEffect(() => {
     if (autoRefresh && refreshInterval > 0 && onRefresh) {
-      console.log(`[🔄 MailList] 자동 새로고침 시작 - ${refreshInterval}초 간격`);
+      console.log(`[🔄 MailList] auto refresh started - every ${refreshInterval}s`);
       
       const intervalId = setInterval(() => {
-        console.log('[🔄 MailList] 자동 새로고침 실행');
+        console.log('[🔄 MailList] running auto refresh');
         onRefresh();
       }, refreshInterval * 1000);
       
       return () => {
-        console.log('[🔄 MailList] 자동 새로고침 중지');
+        console.log('[🔄 MailList] auto refresh stopped');
         clearInterval(intervalId);
       };
     }
@@ -65,15 +65,15 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
       const data = await response.json();
       
       if (data.success && data.settings) {
-        console.log('[📧 MailList] 설정 로드:', data.settings);
+        console.log('[📧 MailList] settings loaded:', data.settings);
         
-        // 새로운 설정 구조에서 페이지당 표시할 메일 수 가져오기
+        // Get emails-per-page from the new settings structure
         if (data.settings.itemsPerPage) {
           setEmailsPerPage(data.settings.itemsPerPage);
         }
       }
     } catch (error) {
-      console.error('[MailList] 설정 불러오기 실패:', error);
+      console.error('[MailList] failed to load settings:', error);
     }
   };
 
@@ -85,10 +85,10 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
     }
   };
   
-  // 메일 클릭 처리 (팝업 읽기 지원)
+  // Handle mail click (supports popup reading)
   const handleEmailClick = (email) => {
     if (popupInListView) {
-      // 팝업으로 메일 열기
+      // Open mail in a popup
       const popupWindow = window.open('', '_blank', 'width=800,height=600,scrollbars=yes,resizable=yes');
       
       if (popupWindow) {
@@ -150,16 +150,16 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
             <div class="email-container">
               <div class="email-header">
                 <div class="email-subject">${email.subject}</div>
-                <div class="email-meta"><strong>보낸 사람:</strong> ${email.from}</div>
-                <div class="email-meta"><strong>날짜:</strong> ${email.date}</div>
-                ${email.to ? `<div class="email-meta"><strong>받는 사람:</strong> ${email.to}</div>` : ''}
+                <div class="email-meta"><strong>From:</strong> ${email.from}</div>
+                <div class="email-meta"><strong>Date:</strong> ${email.date}</div>
+                ${email.to ? `<div class="email-meta"><strong>To:</strong> ${email.to}</div>` : ''}
               </div>
-              <div class="email-body">${email.body || '내용 없음'}</div>
+              <div class="email-body">${email.body || 'No content'}</div>
               ${email.attachments && email.attachments.length > 0 ? `
                 <div class="attachments">
-                  <strong>첨부파일:</strong>
+                  <strong>Attachments:</strong>
                   ${email.attachments.map(att => 
-                    `<span class="attachment-item">📎 ${att.filename || '파일'}</span>`
+                    `<span class="attachment-item">📎 ${att.filename || 'File'}</span>`
                   ).join('')}
                 </div>
               ` : ''}
@@ -170,12 +170,12 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
         popupWindow.document.close();
       }
     } else {
-      // 기존 방식으로 메일 선택
+      // Select mail the legacy way
       onSelectEmail(email);
     }
   };
 
-  // ✅ 객체별 색상 매핑 (기존과 동일)
+  // ✅ Color mapping per object (same as before)
   const getObjectColor = (objectClass) => {
     const colorMap = {
       'person': '#4CAF50',
@@ -197,7 +197,7 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
     return colorMap[objectClass.toLowerCase()] || '#757575';
   };
 
-  // ✅ 객체별 이모지 매핑 (기존과 동일)
+  // ✅ Emoji mapping per object (same as before)
   const getObjectEmoji = (objectClass) => {
     const emojiMap = {
       'person': '👤',
@@ -219,7 +219,7 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
     return emojiMap[objectClass.toLowerCase()] || '📷';
   };
 
-  // ✅ 새로운 함수: 문서 타입별 아이콘과 색상
+  // ✅ New function: icon and color per document type
   const getDocumentInfo = (attachment) => {
     const typeMap = {
       'document_pdf': { icon: '📄', color: '#d32f2f', name: 'PDF' },
@@ -233,7 +233,7 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
     return typeMap[attachment.type] || typeMap['other'];
   };
 
-  // ✅ 새로운 함수: 문서 상세 정보 가져오기
+  // ✅ New function: fetch document details
   const showDocumentDetails = async (attachment, emailId) => {
     try {
       const userEmail = localStorage.getItem('email');
@@ -257,15 +257,15 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
         setSelectedDocument(data);
         setDocumentModalVisible(true);
       } else {
-        alert(`문서 정보를 가져올 수 없습니다: ${data.error}`);
+        alert(`Could not fetch document info: ${data.error}`);
       }
     } catch (error) {
-      console.error('문서 정보 요청 오류:', error);
-      alert('문서 정보 요청 중 오류가 발생했습니다.');
+      console.error('Document info request error:', error);
+      alert('An error occurred while requesting document info.');
     }
   };
 
-  // ✅ 문서 모달 컴포넌트
+  // ✅ Document modal component
   const DocumentModal = () => {
     if (!documentModalVisible || !selectedDocument) return null;
 
@@ -292,7 +292,7 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
           boxShadow: '0 10px 30px rgba(0, 0, 0, 0.3)'
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-            <h3 style={{ margin: 0, color: '#2d3748' }}>📄 문서 상세 정보</h3>
+            <h3 style={{ margin: 0, color: '#2d3748' }}>📄 Document details</h3>
             <button 
               onClick={() => setDocumentModalVisible(false)}
               style={{
@@ -308,12 +308,12 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
           </div>
           
           <div style={{ marginBottom: '16px' }}>
-            <p><strong>파일명:</strong> {selectedDocument.filename}</p>
-            <p><strong>파일 타입:</strong> {selectedDocument.file_type}</p>
-            <p><strong>크기:</strong> {(selectedDocument.size / 1024).toFixed(1)} KB</p>
-            {selectedDocument.pages && <p><strong>페이지:</strong> {selectedDocument.pages}개</p>}
-            {selectedDocument.slides && <p><strong>슬라이드:</strong> {selectedDocument.slides}개</p>}
-            {selectedDocument.sheets && <p><strong>시트:</strong> {selectedDocument.sheets}개</p>}
+            <p><strong>Filename:</strong> {selectedDocument.filename}</p>
+            <p><strong>File type:</strong> {selectedDocument.file_type}</p>
+            <p><strong>Size:</strong> {(selectedDocument.size / 1024).toFixed(1)} KB</p>
+            {selectedDocument.pages && <p><strong>Pages:</strong> {selectedDocument.pages}</p>}
+            {selectedDocument.slides && <p><strong>Slides:</strong> {selectedDocument.slides}</p>}
+            {selectedDocument.sheets && <p><strong>Sheets:</strong> {selectedDocument.sheets}</p>}
           </div>
 
           {(selectedDocument.document_summary || selectedDocument.text_summary) && (
@@ -324,7 +324,7 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
               borderLeft: '4px solid #667eea',
               marginBottom: '16px'
             }}>
-              <h4 style={{ margin: '0 0 8px 0', color: '#2d3748' }}>🤖 AI 요약</h4>
+              <h4 style={{ margin: '0 0 8px 0', color: '#2d3748' }}>🤖 AI summary</h4>
               <p style={{ margin: 0, lineHeight: 1.6 }}>
                 {selectedDocument.document_summary || selectedDocument.text_summary}
               </p>
@@ -333,7 +333,7 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
 
           {selectedDocument.yolo_detections && selectedDocument.yolo_detections.length > 0 && (
             <div style={{ marginBottom: '16px' }}>
-              <h4 style={{ margin: '0 0 8px 0', color: '#2d3748' }}>🎯 탐지된 객체</h4>
+              <h4 style={{ margin: '0 0 8px 0', color: '#2d3748' }}>🎯 Detected objects</h4>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                 {selectedDocument.yolo_detections.map((obj, idx) => (
                   <span key={idx} style={{
@@ -353,7 +353,7 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
 
           {(selectedDocument.extracted_text || selectedDocument.ocr_text) && (
             <div style={{ marginBottom: '16px' }}>
-              <h4 style={{ margin: '0 0 8px 0', color: '#2d3748' }}>📝 추출된 텍스트 (미리보기)</h4>
+              <h4 style={{ margin: '0 0 8px 0', color: '#2d3748' }}>📝 Extracted text (preview)</h4>
               <div style={{
                 backgroundColor: '#f1f5f9',
                 padding: '12px',
@@ -367,7 +367,7 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
                 {selectedDocument.extracted_text || selectedDocument.ocr_text}
                 {selectedDocument.full_text_available && (
                   <p style={{ color: '#667eea', fontStyle: 'italic', marginTop: '8px' }}>
-                    ... 더 많은 텍스트가 있습니다
+                    ... more text available
                   </p>
                 )}
               </div>
@@ -378,7 +378,7 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
     );
   };
 
-  // 페이지네이션 계산
+  // Pagination calculation
   const totalPages = Math.ceil(emails.length / emailsPerPage);
   const startIndex = (currentPage - 1) * emailsPerPage;
   const endIndex = startIndex + emailsPerPage;
@@ -419,7 +419,7 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
               <div className="mail-from">{email.from}</div>
               <div className="mail-date">{email.date}</div>
               
-              {/* ✅ 향상된 첨부파일 표시 영역 */}
+              {/* ✅ Enhanced attachment display area */}
               {email.attachments && email.attachments.length > 0 && (
                 <div style={{ 
                   marginTop: "8px", 
@@ -428,7 +428,7 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
                   gap: "6px",
                   alignItems: "center"
                 }}>
-                  {/* 첨부파일 총 개수 */}
+                  {/* Total attachment count */}
                   <span style={{
                     fontSize: "11px",
                     backgroundColor: "#e3f2fd",
@@ -437,20 +437,20 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
                     borderRadius: "10px",
                     fontWeight: "600"
                   }}>
-                    📎 {email.attachments.length}개
+                    📎 {email.attachments.length}
                   </span>
 
-                  {/* 각 첨부파일별 처리 */}
+                  {/* Handle each attachment */}
                   {email.attachments.map((attachment, attIndex) => {
-                    console.log(`첨부파일 ${attIndex}:`, attachment); // 콘솔 디버깅
+                    console.log(`Attachment ${attIndex}:`, attachment); // console debugging
                     
                     const docInfo = getDocumentInfo(attachment);
                     
-                    // 이미지 파일 (항상 클릭 가능)
+                    // Image file (always clickable)
                     if (attachment.type === 'image') {
                       return (
                         <React.Fragment key={`img-${attIndex}`}>
-                          {/* 기본 이미지 태그 - 항상 표시 */}
+                          {/* Base image tag - always shown */}
                           <span
                             onClick={(e) => {
                               e.stopPropagation();
@@ -467,7 +467,7 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
                               border: '1px solid rgba(255, 255, 255, 0.3)',
                               transition: 'all 0.2s ease'
                             }}
-                            title="클릭하여 이미지 상세보기"
+                            title="Click to view image details"
                             onMouseEnter={(e) => {
                               e.target.style.transform = 'scale(1.05)';
                               e.target.style.boxShadow = '0 2px 8px rgba(0, 0, 0, 0.3)';
@@ -485,7 +485,7 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
                       );
                     }
                     
-                    // 문서 파일 (클릭 가능한 태그)
+                    // Document file (clickable tag)
                     else if (attachment.type.startsWith('document_')) {
                       return (
                         <span
@@ -505,7 +505,7 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
                             border: '1px solid rgba(255, 255, 255, 0.3)',
                             transition: 'all 0.2s ease'
                           }}
-                          title={`${docInfo.name} 문서 - 클릭하여 요약 보기`}
+                          title={`${docInfo.name} document - click to view summary`}
                           onMouseEnter={(e) => {
                             e.target.style.transform = 'scale(1.05)';
                             e.target.style.boxShadow = '0 2px 8px rgba(0, 0, 0, 0.3)';
@@ -521,7 +521,7 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
                       );
                     }
                     
-                    // 기타 파일
+                    // Other files
                     else {
                       return (
                         <span
@@ -550,7 +550,7 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
         ))}
       </div>
       
-      {/* 페이지네이션 컨트롤 */}
+      {/* Pagination controls */}
       {emails.length > 0 && (
         <div className="pagination-container">
           <button
@@ -558,11 +558,11 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
             disabled={currentPage === 1}
             className="pagination-btn prev-btn"
           >
-            이전
+            Previous
           </button>
           
           <span className="pagination-info">
-            {currentPage} / {totalPages} 페이지 (전체 {emails.length}개)
+            Page {currentPage} / {totalPages} ({emails.length} total)
           </span>
           
           <button
@@ -570,13 +570,13 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
             disabled={currentPage === totalPages}
             className="pagination-btn next-btn"
           >
-            다음
+            Next
           </button>
           
         </div>
       )}
 
-      {/* ✅ 문서 상세 모달 */}
+      {/* ✅ Document details modal */}
       <DocumentModal />
     </>
   );

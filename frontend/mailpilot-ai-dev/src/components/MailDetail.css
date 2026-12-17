@@ -1,6 +1,6 @@
-/* 메인 컨테이너 */
+/* Main container */
 .mail-detail {
-  flex: 0.5; /* 추가: 더 많은 공간 차지 */
+  flex: 0.5; /* added: takes more space */
   padding: 24px;
   background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
   border-radius: 16px;
@@ -11,7 +11,7 @@
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
 }
 
-/* 빈 상태 */
+/* Empty state */
 .mail-detail.empty {
   justify-content: center;
   align-items: center;
@@ -41,7 +41,7 @@
   opacity: 0.8;
 }
 
-/* 헤더 영역 */
+/* Header area */
 .detail-header {
   display: flex;
   align-items: center;
@@ -83,7 +83,7 @@
   font-size: 0.95rem;
 }
 
-/* 분류 태그 */
+/* Classification tag */
 .classification-tag {
   display: inline-block;
   background: linear-gradient(45deg, #667eea 0%, #764ba2 100%);
@@ -101,7 +101,7 @@
   margin-top: 8px;
 }
 
-/* 메일 컨테이너 */
+/* Mail container */
 .emails-container {
   flex: 1;
   overflow-y: auto;
@@ -110,7 +110,7 @@
   gap: 20px;
 }
 
-/* 메일 카드 */
+/* Mail card */
 .email-card {
   background: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(10px);
@@ -126,7 +126,7 @@
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
 }
 
-/* 메일 헤더 */
+/* Mail header */
 .email-header {
   margin-bottom: 20px;
 }
@@ -147,7 +147,7 @@
   line-height: 1.4;
 }
 
-/* 메타 정보 */
+/* Meta info */
 .email-meta,
 .single-email-meta {
   display: grid;
@@ -184,7 +184,7 @@
   color: #334155;
 }
 
-/* AI 요약 섹션 */
+/* AI summary section */
 .ai-summary-section {
   background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
   border: 1px solid #fbbf24;
@@ -224,7 +224,7 @@
   background: rgba(255, 255, 255, 0.8);
 }
 
-/* ✅ 첨부파일 요약 섹션 스타일 */
+/* ✅ Attachment summary section styles */
 .attachment-summary-section {
   background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
   border: 1px solid #0ea5e9;
@@ -252,7 +252,7 @@
   font-weight: 500;
 }
 
-/* 스크롤바 스타일링 */
+/* Scrollbar styling */
 .mail-detail::-webkit-scrollbar,
 .emails-container::-webkit-scrollbar {
   width: 6px;
@@ -275,7 +275,7 @@
   background: linear-gradient(45deg, #f85a9a 0%, #fed240 100%);
 }
 
-/* 반응형 디자인 */
+/* Responsive design */
 @media (max-width: 768px) {
   .mail-detail {
     padding: 16px;

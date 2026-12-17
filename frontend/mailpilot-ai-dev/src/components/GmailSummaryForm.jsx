@@ -4,12 +4,12 @@ const GmailSummaryForm = forwardRef(
   ({ email, appPassword, after, setEmails, selectedTag }, ref) => {
     const [error, setError] = useState("");
     const [isLoading, setIsLoading] = useState(false);
-    const [gmailFetchCountCache, setGmailFetchCountCache] = useState(5); // 캐시된 설정값
+    const [gmailFetchCountCache, setGmailFetchCountCache] = useState(5); // cached setting value
 
-    // 설정 업데이트 감지
+    // Detect settings updates
     useEffect(() => {
       const handleSettingsUpdate = () => {
-        console.log('[📧 GmailSummaryForm] 설정 업데이트 이벤트 수신, Gmail 설정 갱신');
+        console.log('[📧 GmailSummaryForm] settings update event received, refreshing Gmail settings');
         fetchGmailSettings();
       };
       
@@ -20,7 +20,7 @@ const GmailSummaryForm = forwardRef(
       };
     }, [email]);
 
-    // Gmail 설정 가져오기 (별도 함수로 분리)
+    // Fetch Gmail settings (split into a separate function)
     const fetchGmailSettings = async () => {
       if (!email) return;
       
@@ -32,21 +32,21 @@ const GmailSummaryForm = forwardRef(
         if (settingsData.success && settingsData.settings) {
           const newGmailFetchCount = settingsData.settings.gmailFetchCount || 5;
           setGmailFetchCountCache(newGmailFetchCount);
-          console.log("[⚙️ Gmail 가져오기 개수 갱신]", newGmailFetchCount);
+          console.log("[⚙️ Gmail fetch count updated]", newGmailFetchCount);
         }
       } catch (settingsErr) {
-        console.warn("[⚠️ Gmail 설정 조회 실패]", settingsErr);
+        console.warn("[⚠️ Failed to fetch Gmail settings]", settingsErr);
       }
     };
 
-    // 초기 설정 로드
+    // Load initial settings
     useEffect(() => {
       fetchGmailSettings();
     }, [email]);
 
     const fetchData = async () => {
       if (!email || !appPassword) {
-        console.log("[⚠️ GmailSummaryForm] 이메일 또는 비밀번호 없음");
+        console.log("[⚠️ GmailSummaryForm] no email or password");
         return;
       }
 
@@ -55,20 +55,20 @@ const GmailSummaryForm = forwardRef(
 
       try {
         console.log(
-          "[📧 메일 요청 시작]",
+          "[📧 Mail request started]",
           email,
-          after ? "새로고침" : "첫 로딩"
+          after ? "refresh" : "first load"
         );
 
-        // 캐시된 Gmail 가져오기 개수 사용
+        // Use cached Gmail fetch count
         const gmailFetchCount = gmailFetchCountCache;
-        console.log("[⚙️ Gmail 가져오기 개수 (캐시됨)]", gmailFetchCount);
+        console.log("[⚙️ Gmail fetch count (cached)]", gmailFetchCount);
 
-        // 태그와 관계없이 항상 받은메일 + 보낸메일 가져오기
-        // 로그인/새로고침 시에만 호출되므로 항상 둘 다 가져옴
-        console.log("[📧 보낸메일 먼저 요청]");
+        // Always fetch inbox + sent regardless of tag
+        // Only called on login/refresh, so always fetch both
+        console.log("[📧 Requesting sent mail first]");
           
-          // 1. 보낸메일 먼저 가져오기
+          // 1. Fetch sent mail first
           const sentRes = await fetch("http://localhost:5001/api/emails/sent", {
             method: "POST",
             headers: {
@@ -79,10 +79,10 @@ const GmailSummaryForm = forwardRef(
           });
           
           const sentData = await sentRes.json();
-          console.log("[📤 보낸메일 응답 완료]", sentData.emails?.length || 0, "개");
+          console.log("[📤 Sent mail response received]", sentData.emails?.length || 0);
           
-          // 2. 받은메일 가져오기
-          console.log("[📧 받은메일 요청]");
+          // 2. Fetch inbox mail
+          console.log("[📧 Requesting inbox mail]");
           const inboxRes = await fetch("http://localhost:5001/api/summary", {
             method: "POST",
             headers: {
@@ -99,53 +99,53 @@ const GmailSummaryForm = forwardRef(
           
           const inboxData = await inboxRes.json();
 
-          // 받은메일 결과 처리
+          // Handle inbox result
           if (inboxRes.ok && inboxData.emails) {
-            console.log("[✅ 받은메일 응답 성공]", inboxData.emails.length, "개");
+            console.log("[✅ Inbox response succeeded]", inboxData.emails.length);
             
-            // 보낸메일도 성공했으면 합치기
+            // Merge if sent mail also succeeded
             if (sentRes.ok && sentData.emails) {
-              console.log("[✅ 보낸메일 응답 성공]", sentData.emails.length, "개");
+              console.log("[✅ Sent response succeeded]", sentData.emails.length);
               
-              // 받은메일과 보낸메일 합치기 (받은메일 우선 표시)
+              // Merge inbox and sent mail (inbox shown first)
               const allEmails = [...inboxData.emails, ...sentData.emails];
-              console.log("[📧 전체 메일]", allEmails.length, "개 (받은메일 + 보낸메일)");
+              console.log("[📧 All mail]", allEmails.length, "(inbox + sent)");
               setEmails(allEmails);
             } else {
-              console.log("[⚠️ 보낸메일 실패, 받은메일만 표시]");
+              console.log("[⚠️ Sent mail failed, showing inbox only]");
               setEmails(inboxData.emails);
             }
             
             setError("");
 
-            // 디버그 정보 출력 (개발 모드에서만)
+            // Print debug info (development mode only)
             if (process.env.NODE_ENV === "development" && inboxData.user_session) {
-              console.log("[🔑 세션 정보]", inboxData.user_session);
+              console.log("[🔑 Session info]", inboxData.user_session);
             }
           } else {
-            console.error("[❗받은메일 응답 오류]", inboxData.error);
+            console.error("[❗Inbox response error]", inboxData.error);
 
-            // 401 오류 (인증 실패) 처리
+            // Handle 401 (authentication failure)
             if (inboxRes.status === 401) {
-              setError("❗ 로그인 세션이 만료되었습니다. 다시 로그인해주세요.");
+              setError("❗ Your login session has expired. Please log in again.");
 
-              // 3초 후 페이지 새로고침으로 로그인 화면으로 이동
+              // Reload the page after 3 seconds to go to the login screen
               setTimeout(() => {
                 window.location.reload();
               }, 3000);
             } else {
-              setError(inboxData.error || "❗예상치 못한 응답");
+              setError(inboxData.error || "❗Unexpected response");
             }
           }
       } catch (err) {
-        console.error("[❗메일 요청 실패]", err);
-        setError("❗요청 실패: " + err.message);
+        console.error("[❗Mail request failed]", err);
+        setError("❗Request failed: " + err.message);
       } finally {
         setIsLoading(false);
       }
     };
 
-    // ✅ 자동 호출 제거 - 오직 수동 새로고침 버튼으로만 호출
+    // ✅ Auto-call removed - only called via the manual refresh button
     // useEffect(() => {
     //   fetchData();
     // }, []);
@@ -154,7 +154,7 @@ const GmailSummaryForm = forwardRef(
       refetch: fetchData,
     }));
 
-    // ✅ 로딩 상태는 표시하지 않음 (조용히 처리)
+    // ✅ Loading state is not shown (handled quietly)
 
     if (error) {
       return (
@@ -173,7 +173,7 @@ const GmailSummaryForm = forwardRef(
       );
     }
 
-    // 정상적으로 로딩 완료된 경우 아무것도 렌더링하지 않음
+    // Render nothing when loading completed normally
     return null;
   }
 );

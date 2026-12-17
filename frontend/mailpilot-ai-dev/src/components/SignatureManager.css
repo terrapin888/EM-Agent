@@ -151,7 +151,7 @@
   background: #f57c00;
 }
 
-/* 다크 테마 지원 */
+/* Dark theme support */
 @media (prefers-color-scheme: dark) {
   .signature-item {
     border-color: #444;

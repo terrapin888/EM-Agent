@@ -10,67 +10,67 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
   const [isSending, setIsSending] = useState(false);
   const [isRegeneratingAI, setIsRegeneratingAI] = useState(false);
   
-  // 폰트 설정
+  // Font settings
   const [fontSettings, setFontSettings] = useState({
     fontFamily: '기본글꼴',
     fontSize: '14px'
   });
   
-  // 보내는 정보 설정
+  // Sender info settings
   const [senderSettings, setSenderSettings] = useState({
     senderName: ''
   });
 
-  // 편집기 설정
-  // const [editorType, setEditorType] = useState('html'); // HTML 에디터 비활성화
+  // Editor settings
+  // const [editorType, setEditorType] = useState('html'); // HTML editor disabled
 
-  // 나를 항상 포함 설정
+  // Always-include-me setting
   const [includeMe, setIncludeMe] = useState('none'); // 'cc', 'bcc', 'none'
 
-  // 개별 발송 설정
+  // Individual send setting
   const [individualSend, setIndividualSend] = useState('disabled'); // 'enabled', 'disabled'
 
-  // 발송 전 미리보기 설정
+  // Preview-before-send setting
   const [previewMode, setPreviewMode] = useState('none'); // 'all', 'important', 'none'
   const [previewConditions, setPreviewConditions] = useState([]); // ['importantMail', 'externalRecipient']
   const [showPreview, setShowPreview] = useState(false);
 
-  // 대기 발송 설정
+  // Delayed send setting
   const [delayedSend, setDelayedSend] = useState('disabled'); // 'enabled', 'disabled'
   const [delayMinutes, setDelayMinutes] = useState(5);
   const [isDelayedSending, setIsDelayedSending] = useState(false);
   
-  // 철자 검사 설정
+  // Spell check setting
   const [spellCheck, setSpellCheck] = useState(false);
   
-  // 자동 저장 기능 제거됨
+  // Auto-save feature removed
 
-  // 서명 설정
+  // Signature settings
   const [signatureEnabled, setSignatureEnabled] = useState(false);
   const [userSignature, setUserSignature] = useState('');
 
-  // 설정 불러오기
+  // Load settings
   useEffect(() => {
-    // 컴포넌트가 마운트되거나 selectedEmail이 변경될 때마다 설정 다시 가져오기
+    // Reload settings whenever the component mounts or selectedEmail changes
     fetchWriteSettings();
     fetchSignatureSettings();
 
-    // 서명 업데이트 이벤트 리스너 등록
+    // Register signature update event listener
     const handleSignatureUpdate = () => {
-      console.log('[✍️ WriteMail] 서명 업데이트 이벤트 수신');
+      console.log('[✍️ WriteMail] signature update event received');
       fetchSignatureSettings();
     };
     
-    // 설정 업데이트 이벤트 리스너 등록 (설정 창에서 돌아올 때)
+    // Register settings update event listener (when returning from the settings window)
     const handleSettingsUpdate = () => {
-      console.log('[✍️ WriteMail] 설정 업데이트 이벤트 수신');
+      console.log('[✍️ WriteMail] settings update event received');
       fetchWriteSettings();
       fetchSignatureSettings();
     };
     
-    // 창 포커스 시 설정 다시 가져오기 (설정 창에서 돌아올 때)
+    // Reload settings on window focus (when returning from the settings window)
     const handleFocus = () => {
-      console.log('[✍️ WriteMail] 창 포커스 - 설정 새로고침');
+      console.log('[✍️ WriteMail] window focus - refreshing settings');
       fetchWriteSettings();
       fetchSignatureSettings();
     };
@@ -79,7 +79,7 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
     window.addEventListener('settingsUpdated', handleSettingsUpdate);
     window.addEventListener('focus', handleFocus);
 
-    // 클린업 함수
+    // Cleanup function
     return () => {
       window.removeEventListener('signatureUpdated', handleSignatureUpdate);
       window.removeEventListener('settingsUpdated', handleSettingsUpdate);
@@ -87,32 +87,32 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
     };
   }, []);
   
-  // 자동 저장 기능 제거됨
+  // Auto-save feature removed
   
-  // 임시 저장 기능 제거됨
+  // Draft save feature removed
 
   useEffect(() => {
     if (selectedEmail) {
       setTo(selectedEmail.to || "");
       setSubject(selectedEmail.subject || "");
       
-      // 답장 시에는 원본 메일 본문만 사용 (서명은 백엔드에서 자동 추가됨)
+      // When replying, use only the original mail body (signature is added automatically by the backend)
       const emailBody = selectedEmail.body || "";
       setBody(emailBody);
 
-      console.log("[📝 WriteMail] 메일 정보 로드됨", {
+      console.log("[📝 WriteMail] mail info loaded", {
         to: selectedEmail.to,
         subject: selectedEmail.subject,
         isAIGenerated: selectedEmail.isAIGenerated
       });
     }
-  }, [selectedEmail]); // signatureEnabled, userSignature 의존성 제거
+  }, [selectedEmail]); // removed signatureEnabled, userSignature dependencies
 
   const fetchWriteSettings = async () => {
     try {
       const userEmail = localStorage.getItem('email');
       if (!userEmail) {
-        console.error('[WriteMail] 사용자 이메일이 없습니다.');
+        console.error('[WriteMail] no user email.');
         return;
       }
       
@@ -122,9 +122,9 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
       const data = await response.json();
       
       if (data.success && data.settings) {
-        console.log('[✍️ WriteMail] 설정 로드:', data.settings);
+        console.log('[✍️ WriteMail] settings loaded:', data.settings);
         
-        // 폰트 설정 적용
+        // Apply font settings
         if (data.settings.fontFamily || data.settings.fontSize) {
           setFontSettings({
             fontFamily: data.settings.fontFamily || '기본글꼴',
@@ -132,26 +132,26 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
           });
         }
         
-        // 보내는 정보 설정 적용
+        // Apply sender info settings
         if (data.settings.senderName !== undefined) {
           setSenderSettings({
             senderName: data.settings.senderName || ''
           });
         }
 
-        // 편집기 타입 설정 적용
-        // HTML 에디터 비활성화
+        // Apply editor type setting
+        // HTML editor disabled
         // if (data.settings.editorType) {
-        //   console.log('[✍️ WriteMail] 편집기 타입 설정 적용:', data.settings.editorType);
+        //   console.log('[✍️ WriteMail] applying editor type setting:', data.settings.editorType);
         //   setEditorType(data.settings.editorType);
         // }
 
-        // 나를 항상 포함 설정 적용
+        // Apply always-include-me setting
         if (data.settings.includeMe) {
-          console.log('[✍️ WriteMail] 나를 항상 포함 설정 적용:', data.settings.includeMe);
+          console.log('[✍️ WriteMail] applying always-include-me setting:', data.settings.includeMe);
           setIncludeMe(data.settings.includeMe);
           
-          // 나를 자동으로 포함
+          // Include myself automatically
           if (data.settings.includeMe === 'cc') {
             setCc(prev => prev ? `${prev}, ${email}` : email);
           } else if (data.settings.includeMe === 'bcc') {
@@ -159,44 +159,44 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
           }
         }
 
-        // 개별 발송 설정 적용
+        // Apply individual send setting
         if (data.settings.individualSend) {
-          console.log('[✍️ WriteMail] 개별 발송 설정 적용:', data.settings.individualSend);
+          console.log('[✍️ WriteMail] applying individual send setting:', data.settings.individualSend);
           setIndividualSend(data.settings.individualSend);
         }
 
-        // 발송 전 미리보기 설정 적용
+        // Apply preview-before-send setting
         if (data.settings.previewMode) {
-          console.log('[✍️ WriteMail] 발송 전 미리보기 설정 적용:', data.settings.previewMode);
+          console.log('[✍️ WriteMail] applying preview-before-send setting:', data.settings.previewMode);
           setPreviewMode(data.settings.previewMode);
         }
         
         if (data.settings.previewConditions) {
-          console.log('[✍️ WriteMail] 미리보기 조건 설정 적용:', data.settings.previewConditions);
+          console.log('[✍️ WriteMail] applying preview conditions:', data.settings.previewConditions);
           setPreviewConditions(data.settings.previewConditions);
         }
 
-        // 대기 발송 설정 적용
+        // Apply delayed send setting
         if (data.settings.delayedSend) {
-          console.log('[✍️ WriteMail] 대기 발송 설정 적용:', data.settings.delayedSend);
+          console.log('[✍️ WriteMail] applying delayed send setting:', data.settings.delayedSend);
           setDelayedSend(data.settings.delayedSend);
         }
         
         if (data.settings.delayMinutes) {
-          console.log('[✍️ WriteMail] 대기 시간 설정 적용:', data.settings.delayMinutes);
+          console.log('[✍️ WriteMail] applying delay time setting:', data.settings.delayMinutes);
           setDelayMinutes(data.settings.delayMinutes);
         }
         
-        // 철자 검사 설정 적용
+        // Apply spell check setting
         if (data.settings.spellCheck !== undefined) {
-          console.log('[✍️ WriteMail] 철자 검사 설정 적용:', data.settings.spellCheck);
+          console.log('[✍️ WriteMail] applying spell check setting:', data.settings.spellCheck);
           setSpellCheck(data.settings.spellCheck);
         }
         
-        // 자동 저장 설정 제거됨
+        // Auto-save setting removed
       }
     } catch (error) {
-      console.error('[WriteMail] 설정 불러오기 실패:', error);
+      console.error('[WriteMail] failed to load settings:', error);
     }
   };
 
@@ -204,26 +204,26 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
     try {
       const userEmail = localStorage.getItem('email');
       if (!userEmail) {
-        console.error('[WriteMail] 사용자 이메일이 없습니다.');
+        console.error('[WriteMail] no user email.');
         return;
       }
       
-      // 서명 사용 설정 불러오기
+      // Load signature usage setting
       const signatureResponse = await fetch(`http://localhost:5001/api/settings/MY_EMAIL/SIGNATURE_MANAGEMENT?email=${encodeURIComponent(userEmail)}`, {
         credentials: 'include'
       });
       const signatureData = await signatureResponse.json();
       
       if (signatureData.success && signatureData.settings) {
-        console.log('[✍️ WriteMail] 서명 설정 로드:', signatureData.settings);
+        console.log('[✍️ WriteMail] signature settings loaded:', signatureData.settings);
         
         if (signatureData.settings.enabled !== undefined) {
           setSignatureEnabled(signatureData.settings.enabled);
         }
       }
 
-      // 서명 내용 불러오기 (기존 서명 API 사용)
-      // userEmail은 이미 위에서 선언됨
+      // Load signature content (uses the existing signature API)
+      // userEmail is already declared above
       const signaturesResponse = await fetch('http://localhost:5001/api/signatures', {
         method: 'POST',
         headers: {
@@ -235,36 +235,36 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
       
       const signaturesData = await signaturesResponse.json();
       if (signaturesData.success && signaturesData.signatures.length > 0) {
-        // 첫 번째 서명을 기본 서명으로 사용
+        // Use the first signature as the default signature
         const signature = signaturesData.signatures[0];
         const signatureContent = signature.is_html && signature.html_content 
           ? signature.html_content 
           : signature.content || '';
         
         setUserSignature(signatureContent);
-        console.log('[✍️ WriteMail] 기본 서명 로드 완료');
+        console.log('[✍️ WriteMail] default signature loaded');
         
-        // 서명은 백엔드에서 메일 발송 시 자동 추가되므로 프론트엔드에서는 추가하지 않음
+        // The backend appends the signature when sending, so the frontend does not add it
       }
       
     } catch (error) {
-      console.error('[WriteMail] 서명 설정 불러오기 실패:', error);
+      console.error('[WriteMail] failed to load signature settings:', error);
     }
   };
 
-  // 미리보기 필요 여부 확인
+  // Check whether preview is needed
   const shouldShowPreview = () => {
     if (previewMode === 'none') return false;
     if (previewMode === 'all') return true;
     
     if (previewMode === 'important' && previewConditions.length > 0) {
-      // 중요 메일 조건 체크
+      // Check important mail condition
       if (previewConditions.includes('importantMail')) {
         const isImportantMail = subject.includes('!') || body.includes('긴급') || body.includes('urgent');
         if (isImportantMail) return true;
       }
       
-      // 외부 수신인 조건 체크
+      // Check external recipient condition
       if (previewConditions.includes('externalRecipient')) {
         const hasExternalRecipient = to.includes('@') && !to.includes('@gmail.com');
         if (hasExternalRecipient) return true;
@@ -276,26 +276,26 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
 
   const handleSend = async () => {
     if (!to || !subject || !body) {
-      alert("모든 필드를 입력해주세요.");
+      alert("Please fill in all fields.");
       return;
     }
 
-    // 미리보기 확인
+    // Preview check
     if (shouldShowPreview() && !showPreview) {
       setShowPreview(true);
       return;
     }
 
-    // 대기 발송 처리
+    // Handle delayed send
     if (delayedSend === 'enabled' && !isDelayedSending) {
       setIsDelayedSending(true);
       const sendTime = new Date(Date.now() + delayMinutes * 60 * 1000);
       
-      alert(`🕐 메일이 ${delayMinutes}분 후 (${sendTime.toLocaleTimeString()})에 발송됩니다.`);
+      alert(`🕐 The mail will be sent in ${delayMinutes} minutes (${sendTime.toLocaleTimeString()}).`);
       
       setTimeout(() => {
         setIsDelayedSending(false);
-        handleSend(); // 대기 시간 후 실제 발송
+        handleSend(); // actually send after the delay
       }, delayMinutes * 60 * 1000);
       
       return;
@@ -315,7 +315,7 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
     };
 
     try {
-      console.log("[📤 메일 전송 시작]", {
+      console.log("[📤 Mail send started]", {
         to,
         subject: subject.substring(0, 30) + "...",
       });
@@ -325,39 +325,39 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
         headers: {
           "Content-Type": "application/json",
         },
-        credentials: "include", // ✅ 세션 쿠키 포함
+        credentials: "include", // ✅ include session cookie
         body: JSON.stringify(payload),
       });
 
       const data = await response.json();
 
       if (response.ok) {
-        console.log("[✅ 메일 전송 성공]");
+        console.log("[✅ Mail sent]");
 
         if (selectedEmail?.isAIGenerated) {
-          alert("🤖 AI가 생성한 답장이 성공적으로 전송되었습니다!");
+          alert("🤖 The AI-generated reply was sent successfully!");
         } else {
-          alert("✅ 메일이 성공적으로 전송되었습니다.");
+          alert("✅ Mail sent successfully.");
         }
-        onBack(); // 작성 화면 닫기
+        onBack(); // close compose screen
       } else {
-        console.error("[❗메일 전송 실패]", data.error);
+        console.error("[❗Mail send failed]", data.error);
 
-        // 401 오류 (인증 실패) 처리
+        // Handle 401 (authentication failure)
         if (response.status === 401) {
-          alert("❗ 로그인 세션이 만료되었습니다. 다시 로그인해주세요.");
+          alert("❗ Your login session has expired. Please log in again.");
 
-          // 3초 후 페이지 새로고침으로 로그인 화면으로 이동
+          // Reload the page after 3 seconds to go to the login screen
           setTimeout(() => {
             window.location.reload();
           }, 3000);
         } else {
-          alert("❗메일 전송 실패: " + data.error);
+          alert("❗Mail send failed: " + data.error);
         }
       }
     } catch (error) {
-      console.error("[❗메일 전송 오류]", error);
-      alert("메일 전송 중 오류가 발생했습니다.");
+      console.error("[❗Mail send error]", error);
+      alert("An error occurred while sending the mail.");
     } finally {
       setIsSending(false);
     }
@@ -365,34 +365,34 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
 
   const handleGenerateNewAI = async () => {
     if (!selectedEmail?.isAIGenerated) {
-      alert("AI 답장이 아닙니다.");
+      alert("This is not an AI reply.");
       return;
     }
 
     setIsRegeneratingAI(true);
 
     try {
-      console.log("[🔄 AI 답장 재생성 시작]");
+      console.log("[🔄 AI reply regeneration started]");
 
-      // 원본 메일 정보 추출 (현재 body에서 추출)
+      // Extract original mail info (from the current body)
       const bodyLines = body.split("\n");
       const originalBodyStart = bodyLines.findIndex((line) =>
         line.includes("---------------------------------------------------")
       );
 
       if (originalBodyStart === -1) {
-        alert("원본 메일 정보를 찾을 수 없습니다.");
+        alert("Could not find the original mail info.");
         setIsRegeneratingAI(false);
         return;
       }
 
-      // 원본 메일 본문 추출
+      // Extract original mail body
       const originalBody = bodyLines.slice(originalBodyStart + 2).join("\n");
-      const originalSubject = subject.replace("RE: ", ""); // RE: 제거
+      const originalSubject = subject.replace("RE: ", ""); // remove RE:
 
-      console.log("[🤖 AI 답장 재생성 요청]", { to, originalSubject });
+      console.log("[🤖 AI reply regeneration requested]", { to, originalSubject });
 
-      // 새로운 AI 답장 생성 요청
+      // Request a new AI reply
       const response = await fetch(
         "http://localhost:5001/api/generate-ai-reply",
         {
@@ -400,12 +400,12 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
           headers: {
             "Content-Type": "application/json",
           },
-          credentials: "include", // ✅ 세션 쿠키 포함
+          credentials: "include", // ✅ include session cookie
           body: JSON.stringify({
-            sender: to, // 수신자가 원래 발신자
+            sender: to, // the recipient was the original sender
             subject: originalSubject,
             body: originalBody,
-            email: email, // ✅ 현재 사용자 이메일 추가
+            email: email, // ✅ add current user email
           }),
         }
       );
@@ -413,40 +413,40 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
       const data = await response.json();
 
       if (response.ok && data.success) {
-        console.log("[✅ AI 답장 재생성 완료]");
+        console.log("[✅ AI reply regenerated]");
 
-        // 새로운 AI 답장으로 본문 업데이트
+        // Update the body with the new AI reply
         const originalPart = bodyLines.slice(originalBodyStart).join("\n");
         setBody(data.ai_reply + "\n" + originalPart);
-        alert("🤖 새로운 AI 답장이 생성되었습니다!");
+        alert("🤖 A new AI reply has been generated!");
       } else {
-        console.error("[❗AI 답장 재생성 실패]", data.error);
+        console.error("[❗AI reply regeneration failed]", data.error);
 
-        // 401 오류 (인증 실패) 처리
+        // Handle 401 (authentication failure)
         if (response.status === 401) {
-          alert("❗ 로그인 세션이 만료되었습니다. 다시 로그인해주세요.");
+          alert("❗ Your login session has expired. Please log in again.");
 
           setTimeout(() => {
             window.location.reload();
           }, 3000);
         } else {
-          alert(`AI 답장 재생성 실패: ${data.error}`);
+          alert(`AI reply regeneration failed: ${data.error}`);
         }
       }
     } catch (error) {
-      console.error("[❗AI 답장 재생성 오류]", error);
-      alert("AI 답장 재생성 중 오류가 발생했습니다.");
+      console.error("[❗AI reply regeneration error]", error);
+      alert("An error occurred while regenerating the AI reply.");
     } finally {
       setIsRegeneratingAI(false);
     }
   };
 
-  // ✅ 문자 수 카운터 함수
+  // ✅ Character count function
   const getCharacterCount = (text) => {
     return text.length;
   };
 
-  // ✅ 긴급도 체크 함수
+  // ✅ Urgency check function
   const getUrgencyLevel = () => {
     const urgentKeywords = ["긴급", "즉시", "급함", "urgent", "asap", "빨리"];
     const bodyLower = body.toLowerCase();
@@ -456,19 +456,19 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
       (keyword) => bodyLower.includes(keyword) || subjectLower.includes(keyword)
     );
 
-    return hasUrgentKeyword ? "🚨 긴급" : "📋 일반";
+    return hasUrgentKeyword ? "🚨 Urgent" : "📋 Normal";
   };
 
-  // 미리보기에서 발송 확인
+  // Confirm sending from preview
   const handlePreviewSend = () => {
     setShowPreview(false);
-    // handleSend를 다시 호출하되, 미리보기는 건너뛰도록 설정
+    // Call handleSend again, but skip the preview
     setTimeout(() => {
       handleSend();
     }, 100);
   };
 
-  // 미리보기 취소
+  // Cancel preview
   const handlePreviewCancel = () => {
     setShowPreview(false);
   };
@@ -484,13 +484,13 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
         }}
       >
         <h2>
-          📨 새 메일 작성
+          📨 New message
           {selectedEmail?.isAIGenerated && (
-            <span style={{ color: "#4CAF50" }}> (🤖 AI 생성)</span>
+            <span style={{ color: "#4CAF50" }}> (🤖 AI generated)</span>
           )}
         </h2>
 
-        {/* ✅ 현재 사용자 표시 */}
+        {/* ✅ Show current user */}
         <div
           style={{
             fontSize: "12px",
@@ -507,18 +507,18 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
       <input
         type="text"
         name="to"
-        placeholder="수신자"
+        placeholder="To"
         value={to}
         onChange={(e) => setTo(e.target.value)}
         className="mail-input"
         disabled={isSending || isRegeneratingAI || isDelayedSending}
       />
 
-      {/* CC 필드 */}
+      {/* CC field */}
       <input
         type="text"
         name="cc"
-        placeholder="참조 (CC)"
+        placeholder="CC"
         value={cc}
         onChange={(e) => setCc(e.target.value)}
         className="mail-input"
@@ -526,11 +526,11 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
         style={{ backgroundColor: includeMe === 'cc' ? '#e8f5e8' : 'inherit' }}
       />
 
-      {/* BCC 필드 */}
+      {/* BCC field */}
       <input
         type="text"
         name="bcc"
-        placeholder="숨은참조 (BCC)"
+        placeholder="BCC"
         value={bcc}
         onChange={(e) => setBcc(e.target.value)}
         className="mail-input"
@@ -541,14 +541,14 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
       <input
         type="text"
         name="subject"
-        placeholder="제목"
+        placeholder="Subject"
         value={subject}
         onChange={(e) => setSubject(e.target.value)}
         className="mail-input"
         disabled={isSending || isRegeneratingAI || isDelayedSending}
       />
 
-      {/* ✅ 메일 정보 표시 */}
+      {/* ✅ Show mail info */}
       <div
         style={{
           display: "flex",
@@ -558,33 +558,33 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
           marginBottom: "10px",
         }}
       >
-        <span>📊 본문 글자 수: {getCharacterCount(body)}</span>
+        <span>📊 Body characters: {getCharacterCount(body)}</span>
         <span>⚡ {getUrgencyLevel()}</span>
-        <span>✏️ 편집기: 일반 텍스트</span>
+        <span>✏️ Editor: plain text</span>
         {includeMe !== 'none' && (
-          <span>👤 나 포함: {includeMe === 'cc' ? '참조' : includeMe === 'bcc' ? '숨은참조' : '없음'}</span>
+          <span>👤 Include me: {includeMe === 'cc' ? 'CC' : includeMe === 'bcc' ? 'BCC' : 'None'}</span>
         )}
         {individualSend === 'enabled' && (
-          <span>📨 개별 발송</span>
+          <span>📨 Individual send</span>
         )}
         {previewMode !== 'none' && (
-          <span>🔍 미리보기: {previewMode === 'all' ? '모든 메일' : previewMode === 'important' ? '중요 메일' : '없음'}</span>
+          <span>🔍 Preview: {previewMode === 'all' ? 'All mail' : previewMode === 'important' ? 'Important mail' : 'None'}</span>
         )}
         {delayedSend === 'enabled' && (
-          <span>🕐 대기 발송: {delayMinutes}분</span>
+          <span>🕐 Delayed send: {delayMinutes} min</span>
         )}
         {isDelayedSending && (
-          <span style={{ color: '#ff9800' }}>⏳ 발송 대기 중...</span>
+          <span style={{ color: '#ff9800' }}>⏳ Waiting to send...</span>
         )}
         {signatureEnabled && (
-          <span>✍️ 서명 포함 (백엔드에서 자동 추가)</span>
+          <span>✍️ Signature included (added automatically by the backend)</span>
         )}
       </div>
 
-      {/* 일반 textarea만 사용 (HTML 에디터 비활성화) */}
+      {/* Use only a plain textarea (HTML editor disabled) */}
       <textarea
           name="body"
-          placeholder="본문"
+          placeholder="Body"
           value={body}
           onChange={(e) => setBody(e.target.value)}
           className="mail-textarea"
@@ -614,7 +614,7 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
             cursor: isSending || isRegeneratingAI || isDelayedSending ? "not-allowed" : "pointer",
           }}
         >
-          {isSending ? "전송 중..." : isDelayedSending ? `🕐 ${delayMinutes}분 후 발송` : delayedSend === 'enabled' ? `🕐 ${delayMinutes}분 후 발송` : "📤 전송"}
+          {isSending ? "Sending..." : isDelayedSending ? `🕐 Sending in ${delayMinutes} min` : delayedSend === 'enabled' ? `🕐 Sending in ${delayMinutes} min` : "📤 Send"}
         </button>
 
         <button
@@ -622,7 +622,7 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
           onClick={onBack}
           disabled={isSending || isRegeneratingAI || isDelayedSending}
         >
-          ⬅️ 뒤로가기
+          ⬅️ Back
         </button>
 
         {selectedEmail?.isAIGenerated && (
@@ -635,7 +635,7 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
             }}
             disabled={isSending || isRegeneratingAI || isDelayedSending}
           >
-            {isRegeneratingAI ? "🔄 생성 중..." : "🔄 AI 답장 다시 생성"}
+            {isRegeneratingAI ? "🔄 Generating..." : "🔄 Regenerate AI reply"}
           </button>
         )}
       </div>
@@ -651,13 +651,13 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
             color: "#2E7D32",
           }}
         >
-          💡 <strong>팁:</strong> AI가 생성한 답장입니다. 내용을 검토하고 필요시
-          수정한 후 전송하세요. "AI 답장 다시 생성" 버튼으로 새로운 답장을
-          생성할 수 있습니다.
+          💡 <strong>Tip:</strong> This reply was generated by AI. Review the content and
+          edit it if needed before sending. Use the "Regenerate AI reply" button to generate
+          a new reply.
         </div>
       )}
 
-      {/* ✅ 개발 모드에서 디버그 정보 표시 */}
+      {/* ✅ Show debug info in development mode */}
       {process.env.NODE_ENV === "development" && selectedEmail && (
         <div
           style={{
@@ -669,17 +669,17 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
             color: "#666",
           }}
         >
-          🔧 <strong>디버그 정보:</strong>
+          🔧 <strong>Debug info:</strong>
           <br />
-          AI 생성: {selectedEmail.isAIGenerated ? "예" : "아니오"}
+          AI generated: {selectedEmail.isAIGenerated ? "Yes" : "No"}
           <br />
-          원본 제목: {selectedEmail.subject || "없음"}
+          Original subject: {selectedEmail.subject || "None"}
           <br />
-          원본 발신자: {selectedEmail.from || "없음"}
+          Original sender: {selectedEmail.from || "None"}
         </div>
       )}
 
-      {/* 발송 전 미리보기 모달 */}
+      {/* Preview-before-send modal */}
       {showPreview && (
         <div style={{
           position: 'fixed',
@@ -711,7 +711,7 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
               borderBottom: '1px solid #eee',
               paddingBottom: '12px'
             }}>
-              <h3 style={{ margin: 0, color: '#2d3748' }}>📧 발송 전 미리보기</h3>
+              <h3 style={{ margin: 0, color: '#2d3748' }}>📧 Preview before sending</h3>
               <button 
                 onClick={handlePreviewCancel}
                 style={{
@@ -728,23 +728,23 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
             
             <div style={{ marginBottom: '16px' }}>
               <div style={{ marginBottom: '12px' }}>
-                <strong>보낸 사람:</strong> {senderSettings.senderName ? `${senderSettings.senderName} (${email})` : email}
+                <strong>From:</strong> {senderSettings.senderName ? `${senderSettings.senderName} (${email})` : email}
               </div>
               <div style={{ marginBottom: '12px' }}>
-                <strong>받는 사람:</strong> {to}
+                <strong>To:</strong> {to}
               </div>
               {cc && (
                 <div style={{ marginBottom: '12px' }}>
-                  <strong>참조:</strong> {cc}
+                  <strong>CC:</strong> {cc}
                 </div>
               )}
               {bcc && (
                 <div style={{ marginBottom: '12px' }}>
-                  <strong>숨은참조:</strong> {bcc}
+                  <strong>BCC:</strong> {bcc}
                 </div>
               )}
               <div style={{ marginBottom: '12px' }}>
-                <strong>제목:</strong> {subject}
+                <strong>Subject:</strong> {subject}
               </div>
             </div>
 
@@ -755,7 +755,7 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
               marginBottom: '16px',
               border: '1px solid #e2e8f0'
             }}>
-              <h4 style={{ margin: '0 0 8px 0', color: '#2d3748' }}>📝 본문 내용</h4>
+              <h4 style={{ margin: '0 0 8px 0', color: '#2d3748' }}>📝 Body</h4>
               <div style={{
                 whiteSpace: 'pre-wrap',
                 fontFamily: fontSettings.fontFamily === '기본글꼴' ? 'inherit' : fontSettings.fontFamily,
@@ -775,9 +775,9 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
               marginBottom: '16px',
               flexWrap: 'wrap'
             }}>
-              <span>📊 글자 수: {getCharacterCount(body)}</span>
+              <span>📊 Characters: {getCharacterCount(body)}</span>
               <span>⚡ {getUrgencyLevel()}</span>
-              {individualSend === 'enabled' && <span>📨 개별 발송</span>}
+              {individualSend === 'enabled' && <span>📨 Individual send</span>}
             </div>
 
             <div style={{
@@ -795,7 +795,7 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
                   cursor: 'pointer'
                 }}
               >
-                취소
+                Cancel
               </button>
               <button
                 onClick={handlePreviewSend}
@@ -808,7 +808,7 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
                   cursor: 'pointer'
                 }}
               >
-                📤 발송
+                📤 Send
               </button>
             </div>
           </div>

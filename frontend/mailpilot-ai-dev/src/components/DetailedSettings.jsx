@@ -4,13 +4,13 @@ import './Settings.css';
 const DetailedSettings = ({ onClose }) => {
   const [structure, setStructure] = useState({});
   const [settings, setSettings] = useState({});
-  const [pendingChanges, setPendingChanges] = useState({}); // 저장되지 않은 변경사항
+  const [pendingChanges, setPendingChanges] = useState({}); // unsaved changes
   const [loading, setLoading] = useState(true);
   const [activeCategory, setActiveCategory] = useState('GENERAL');
   const [activeSubcategory, setActiveSubcategory] = useState('READ');
   const [saving, setSaving] = useState(false);
 
-  // 설정 구조와 데이터 불러오기
+  // Load settings structure and data
   useEffect(() => {
     fetchSettingsStructure();
     fetchAllSettings();
@@ -18,20 +18,20 @@ const DetailedSettings = ({ onClose }) => {
 
   const fetchSettingsStructure = async () => {
     try {
-      console.log('[🎯 프론트] 설정 구조 요청 시작');
+      console.log('[🎯 Frontend] settings structure request started');
       const response = await fetch('http://localhost:5001/api/settings/structure', {
         credentials: 'include'
       });
       const data = await response.json();
       
       if (data.success) {
-        console.log('[🎯 프론트] 설정 구조 로드 성공:', Object.keys(data.structure));
+        console.log('[🎯 Frontend] settings structure loaded:', Object.keys(data.structure));
         setStructure(data.structure);
       } else {
-        console.error('[🎯 프론트] 설정 구조 로드 실패:', data.error);
+        console.error('[🎯 Frontend] settings structure load failed:', data.error);
       }
     } catch (error) {
-      console.error('[🎯 프론트] 설정 구조 불러오기 실패:', error);
+      console.error('[🎯 Frontend] failed to load settings structure:', error);
     }
   };
 
@@ -39,7 +39,7 @@ const DetailedSettings = ({ onClose }) => {
     try {
       const userEmail = localStorage.getItem('email');
       if (!userEmail) {
-        console.error('[DetailedSettings] 사용자 이메일이 없습니다.');
+        console.error('[DetailedSettings] no user email.');
         setLoading(false);
         return;
       }
@@ -53,13 +53,13 @@ const DetailedSettings = ({ onClose }) => {
         setSettings(data.settings);
       }
     } catch (error) {
-      console.error('[설정] 데이터 불러오기 실패:', error);
+      console.error('[Settings] failed to load data:', error);
     } finally {
       setLoading(false);
     }
   };
 
-  // 변경사항이 있는지 확인
+  // Check whether there are changes
   const hasChanges = () => {
     return Object.entries(pendingChanges).some(([pendingKey, pendingValue]) => {
       const [category, subcategory, fieldName] = pendingKey.split('.');
@@ -68,7 +68,7 @@ const DetailedSettings = ({ onClose }) => {
     });
   };
 
-  // 실제 변경사항 개수 계산
+  // Count actual changes
   const getChangeCount = () => {
     return Object.entries(pendingChanges).filter(([pendingKey, pendingValue]) => {
       const [category, subcategory, fieldName] = pendingKey.split('.');
@@ -77,23 +77,23 @@ const DetailedSettings = ({ onClose }) => {
     }).length;
   };
 
-  // 현재 값 가져오기 (저장된 값 + 변경사항)
+  // Get current value (saved value + changes)
   const getCurrentValue = (category, subcategory, fieldName, fieldInfo) => {
     const pendingKey = `${category}.${subcategory}.${fieldName}`;
     if (pendingChanges[pendingKey] !== undefined) {
       return pendingChanges[pendingKey];
     }
     const savedValue = settings[category]?.[subcategory]?.[fieldName];
-    // 값이 없으면 기본값 사용
+    // Use default if no value
     if (savedValue === undefined || savedValue === null) {
       return fieldInfo?.default;
     }
     return savedValue;
   };
 
-  // 필드 변경 (로컬 상태만 업데이트)
+  // Field change (update local state only)
   const handleFieldChange = (category, subcategory, fieldName, value) => {
-    console.log(`[🎯 프론트] 설정 변경 (로컬): ${category}/${subcategory}/${fieldName} = ${value}`);
+    console.log(`[🎯 Frontend] settings change (local): ${category}/${subcategory}/${fieldName} = ${value}`);
     const pendingKey = `${category}.${subcategory}.${fieldName}`;
     
     setPendingChanges(prev => ({
@@ -102,17 +102,17 @@ const DetailedSettings = ({ onClose }) => {
     }));
   };
 
-  // 모든 변경사항 저장
+  // Save all changes
   const handleSaveAll = async () => {
     if (!hasChanges()) return;
     
-    console.log('[🎯 프론트] 모든 변경사항 저장 시작');
+    console.log('[🎯 Frontend] saving all changes');
     setSaving(true);
     
     try {
       const userEmail = localStorage.getItem('email');
       
-      // 실제로 변경된 것만 필터링
+      // Filter only actual changes
       const actualChanges = Object.entries(pendingChanges).filter(([pendingKey, pendingValue]) => {
         const [category, subcategory, fieldName] = pendingKey.split('.');
         const savedValue = settings[category]?.[subcategory]?.[fieldName];
@@ -123,7 +123,7 @@ const DetailedSettings = ({ onClose }) => {
         const [category, subcategory, fieldName] = pendingKey.split('.');
         const url = `http://localhost:5001/api/settings/${category}/${subcategory}/${fieldName}`;
         
-        console.log(`[🎯 프론트] API 요청: PUT ${url} = ${value}`);
+        console.log(`[🎯 Frontend] API request: PUT ${url} = ${value}`);
         
         const response = await fetch(url, {
           method: 'PUT',
@@ -140,11 +140,11 @@ const DetailedSettings = ({ onClose }) => {
         const data = await response.json();
         
         if (!data.success) {
-          throw new Error(`${category}/${subcategory}/${fieldName} 저장 실패: ${data.error}`);
+          throw new Error(`Failed to save ${category}/${subcategory}/${fieldName}: ${data.error}`);
         }
       }
       
-      // 성공시 실제 설정에 반영하고 변경사항 초기화
+      // On success, apply to actual settings and reset changes
       const newSettings = { ...settings };
       for (const [pendingKey, value] of actualChanges) {
         const [category, subcategory, fieldName] = pendingKey.split('.');
@@ -156,34 +156,34 @@ const DetailedSettings = ({ onClose }) => {
       setSettings(newSettings);
       setPendingChanges({});
       
-      console.log('[✅ 프론트] 모든 설정 저장 완료');
+      console.log('[✅ Frontend] all settings saved');
       
-      // 설정 업데이트 이벤트 발생 (WriteMail 등 다른 컴포넌트에 알림)
+      // Dispatch settings update event (notifies other components such as WriteMail)
       window.dispatchEvent(new Event('settingsUpdated'));
       
-      alert('✅ 설정이 저장되었습니다.');
+      alert('✅ Settings saved.');
       
     } catch (error) {
-      console.error('[❌ 프론트] 설정 저장 실패:', error);
-      alert('❌ 설정 저장 실패: ' + error.message);
+      console.error('[❌ Frontend] failed to save settings:', error);
+      alert('❌ Failed to save settings: ' + error.message);
     } finally {
       setSaving(false);
     }
   };
 
-  // 변경사항 취소
+  // Cancel changes
   const handleCancelChanges = () => {
-    console.log('[🎯 프론트] 변경사항 취소');
+    console.log('[🎯 Frontend] changes cancelled');
     setPendingChanges({});
   };
 
-  // 필드 렌더링
+  // Render field
   const renderField = (category, subcategory, fieldName, fieldInfo) => {
     const fieldId = `${category}-${subcategory}-${fieldName}`;
     const currentValue = getCurrentValue(category, subcategory, fieldName, fieldInfo);
     const pendingKey = `${category}.${subcategory}.${fieldName}`;
     
-    // 변경 상태 확인: pendingChanges에 있고, 저장된 값과 다른 경우에만 변경으로 표시
+    // Check change state: mark as changed only if in pendingChanges and different from the saved value
     const savedValue = settings[category]?.[subcategory]?.[fieldName];
     const pendingValue = pendingChanges[pendingKey];
     const hasChange = pendingValue !== undefined && pendingValue !== savedValue;
@@ -271,7 +271,7 @@ const DetailedSettings = ({ onClose }) => {
               value={currentValue !== undefined && currentValue !== null ? currentValue : (fieldInfo.default || '')}
               onChange={(e) => {
                 const value = e.target.value;
-                // 빈 문자열이면 undefined로 처리, 아니면 숫자로 변환
+                // Treat empty string as undefined, otherwise convert to number
                 handleChange(value === '' ? undefined : parseInt(value));
               }}
               disabled={saving}
@@ -325,7 +325,7 @@ const DetailedSettings = ({ onClose }) => {
         );
 
       case 'signature_list':
-        // getCurrentValue를 사용하여 변경사항 포함된 값 가져오기
+        // Use getCurrentValue to get the value including changes
         const currentSignatures = getCurrentValue(activeCategory, activeSubcategory, 'signatures', fieldInfo) || [];
         const currentSignature = currentSignatures[0] || {};
         const signatureEnabled = getCurrentValue(activeCategory, activeSubcategory, 'enabled', { default: true });
@@ -334,7 +334,7 @@ const DetailedSettings = ({ onClose }) => {
           <div key={fieldName} className="setting-item">
             <label className="setting-label">{fieldInfo.label}</label>
             
-            {/* 서명 사용 여부 */}
+            {/* Signature enabled */}
             <div className="signature-toggle" style={{ marginBottom: '15px' }}>
               <label>
                 <input
@@ -344,19 +344,19 @@ const DetailedSettings = ({ onClose }) => {
                     handleFieldChange(activeCategory, activeSubcategory, 'enabled', e.target.checked);
                   }}
                 />
-                서명 사용
+                Use signature
               </label>
             </div>
 
-            {/* 서명 내용 입력 */}
+            {/* Signature content input */}
             <div className="signature-content">
-              <label>서명 내용:</label>
+              <label>Signature content:</label>
               <textarea
                 value={currentSignature.content || ''}
                 onChange={(e) => {
                   const updatedSignature = {
                     id: 1,
-                    name: '내 서명',
+                    name: 'My signature',
                     content: e.target.value,
                     html_content: '',
                     is_html: false,
@@ -365,7 +365,7 @@ const DetailedSettings = ({ onClose }) => {
                   };
                   handleFieldChange(activeCategory, activeSubcategory, 'signatures', [updatedSignature]);
                 }}
-                placeholder="REDACTED&#10;MailPilot AI 개발팀&#10;redacted@example.com&#10;010-1234-5678"
+                placeholder="John Doe&#10;MailPilot AI Team&#10;john@example.com&#10;010-1234-5678"
                 rows={6}
                 style={{
                   width: '100%',
@@ -387,7 +387,7 @@ const DetailedSettings = ({ onClose }) => {
     }
   };
 
-  // 테마 섹션 렌더링
+  // Render theme section
   const renderThemeSection = () => {
     const currentTheme = getCurrentValue('GENERAL', 'THEME', 'appearance', { default: 'light' });
     const hasChange = pendingChanges['GENERAL.THEME.appearance'] !== undefined && 
@@ -396,11 +396,11 @@ const DetailedSettings = ({ onClose }) => {
     return (
       <div className="settings-sections">
         <div className="settings-section">
-          <h4>🌙 테마 설정</h4>
+          <h4>🌙 Theme settings</h4>
           <div className="section-fields">
             <div className={`setting-item ${hasChange ? 'changed' : ''}`}>
               <label className="setting-label">
-                테마 모드
+                Theme mode
                 {hasChange && <span className="change-indicator">●</span>}
               </label>
               <div className="radio-group">
@@ -413,7 +413,7 @@ const DetailedSettings = ({ onClose }) => {
                     onChange={(e) => handleFieldChange('GENERAL', 'THEME', 'appearance', 'light')}
                     disabled={saving}
                   />
-                  ☀️ 라이트 모드
+                  ☀️ Light mode
                 </label>
                 <label className="radio-option">
                   <input
@@ -424,7 +424,7 @@ const DetailedSettings = ({ onClose }) => {
                     onChange={(e) => handleFieldChange('GENERAL', 'THEME', 'appearance', 'dark')}
                     disabled={saving}
                   />
-                  🌙 다크 모드
+                  🌙 Dark mode
                 </label>
                 <label className="radio-option">
                   <input
@@ -435,7 +435,7 @@ const DetailedSettings = ({ onClose }) => {
                     onChange={(e) => handleFieldChange('GENERAL', 'THEME', 'appearance', 'auto')}
                     disabled={saving}
                   />
-                  🔄 시스템 설정 따르기
+                  🔄 Follow system setting
                 </label>
               </div>
             </div>
@@ -445,9 +445,9 @@ const DetailedSettings = ({ onClose }) => {
     );
   };
 
-  // 섹션 렌더링
+  // Render section
   const renderSection = (category, subcategory) => {
-    // 테마 섹션은 특별 처리
+    // Special handling for the theme section
     if (category === 'GENERAL' && subcategory === 'THEME') {
       return renderThemeSection();
     }
@@ -456,7 +456,7 @@ const DetailedSettings = ({ onClose }) => {
     const settingsData = settings[category]?.[subcategory] || {};
 
     if (!subcategoryData || !subcategoryData.sections) {
-      return <div>설정을 불러오는 중...</div>;
+      return <div>Loading settings...</div>;
     }
 
     return (
@@ -466,7 +466,7 @@ const DetailedSettings = ({ onClose }) => {
             <h4>{sectionData.name}</h4>
             <div className="section-fields">
               {Object.entries(sectionData.fields).map(([fieldName, fieldInfo]) => {
-                // showIf 조건 체크
+                // Check showIf condition
                 if (fieldInfo.showIf) {
                   const [conditionField, conditionValue] = Object.entries(fieldInfo.showIf)[0];
                   if (settingsData[conditionField] !== conditionValue) {
@@ -493,7 +493,7 @@ const DetailedSettings = ({ onClose }) => {
       <div className="settings-overlay">
         <div className="settings-container">
           <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
-            <p>설정을 불러오는 중...</p>
+            <p>Loading settings...</p>
           </div>
         </div>
       </div>
@@ -504,20 +504,20 @@ const DetailedSettings = ({ onClose }) => {
     <div className="settings-overlay">
       <div className="settings-container detailed-settings">
         <div className="settings-header">
-          <h2>설정</h2>
+          <h2>Settings</h2>
           <button className="close-btn" onClick={onClose}>✕</button>
         </div>
 
         <div className="settings-content">
           <div className="settings-sidebar">
             <ul>
-              {/* 일반 설정 */}
+              {/* General settings */}
               <li className={activeCategory === 'GENERAL' ? 'active' : ''}>
                 <div 
                   className="category-title"
                   onClick={() => setActiveCategory('GENERAL')}
                 >
-                  일반
+                  General
                 </div>
                 {activeCategory === 'GENERAL' && (
                   <ul className="subcategory-list">
@@ -525,31 +525,31 @@ const DetailedSettings = ({ onClose }) => {
                       className={activeSubcategory === 'READ' ? 'active' : ''}
                       onClick={() => setActiveSubcategory('READ')}
                     >
-                      읽기
+                      Read
                     </li>
                     <li 
                       className={activeSubcategory === 'WRITE' ? 'active' : ''}
                       onClick={() => setActiveSubcategory('WRITE')}
                     >
-                      쓰기
+                      Write
                     </li>
                     <li 
                       className={activeSubcategory === 'THEME' ? 'active' : ''}
                       onClick={() => setActiveSubcategory('THEME')}
                     >
-                      테마
+                      Theme
                     </li>
                   </ul>
                 )}
               </li>
 
-              {/* 내 메일 설정 */}
+              {/* My mail settings */}
               <li className={activeCategory === 'MY_EMAIL' ? 'active' : ''}>
                 <div 
                   className="category-title"
                   onClick={() => setActiveCategory('MY_EMAIL')}
                 >
-                  내 메일
+                  My mail
                 </div>
                 {activeCategory === 'MY_EMAIL' && (
                   <ul className="subcategory-list">
@@ -557,7 +557,7 @@ const DetailedSettings = ({ onClose }) => {
                       className={activeSubcategory === 'SIGNATURE_MANAGEMENT' ? 'active' : ''}
                       onClick={() => setActiveSubcategory('SIGNATURE_MANAGEMENT')}
                     >
-                      서명 관리
+                      Signatures
                     </li>
                   </ul>
                 )}
@@ -570,7 +570,7 @@ const DetailedSettings = ({ onClose }) => {
               <h3>
                 {structure[activeCategory]?.[activeSubcategory]?.name || activeSubcategory}
               </h3>
-              {saving && <span className="saving-indicator">저장 중...</span>}
+              {saving && <span className="saving-indicator">Saving...</span>}
             </div>
             
             {renderSection(activeCategory, activeSubcategory)}
@@ -581,7 +581,7 @@ const DetailedSettings = ({ onClose }) => {
           <div className="footer-left">
             {hasChanges() && (
               <span className="changes-indicator">
-                🔄 {getChangeCount()}개 변경사항
+                🔄 {getChangeCount()} changes
               </span>
             )}
           </div>
@@ -591,16 +591,16 @@ const DetailedSettings = ({ onClose }) => {
               onClick={handleCancelChanges}
               disabled={!hasChanges() || saving}
             >
-              취소
+              Cancel
             </button>
             <button 
               className="btn-save" 
               onClick={handleSaveAll}
               disabled={!hasChanges() || saving}
             >
-              {saving ? '저장 중...' : '저장'}
+              {saving ? 'Saving...' : 'Save'}
             </button>
-            <button className="btn-close" onClick={onClose}>닫기</button>
+            <button className="btn-close" onClick={onClose}>Close</button>
           </div>
         </div>
       </div>

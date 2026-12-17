@@ -1,4 +1,4 @@
-/* 다크 테마 스타일 */
+/* Dark theme styles */
 :root {
   --bg-primary: #ffffff;
   --bg-secondary: #f5f5f5;
@@ -33,20 +33,20 @@
   --shadow: rgba(0, 0, 0, 0.5);
 }
 
-/* 기본 요소들에 CSS 변수 적용 */
+/* Apply CSS variables to base elements */
 body {
   background-color: var(--bg-primary);
   color: var(--text-primary);
   transition: background-color 0.3s ease, color 0.3s ease;
 }
 
-/* 앱 컨테이너 */
+/* App container */
 .app-container {
   background-color: var(--bg-primary);
   color: var(--text-primary);
 }
 
-/* 사이드바 */
+/* Sidebar */
 .sidebar {
   background-color: var(--sidebar-bg);
   border-right: 1px solid var(--border-color);
@@ -70,12 +70,12 @@ body {
   color: #4285f4;
 }
 
-/* 메인 패널 */
+/* Main panel */
 .main-panel {
   background-color: var(--bg-primary);
 }
 
-/* 검색바 */
+/* Search bar */
 .search-bar {
   background-color: var(--bg-secondary);
   border-bottom: 1px solid var(--border-color);
@@ -91,7 +91,7 @@ body {
   color: var(--text-secondary);
 }
 
-/* 메일 리스트 */
+/* Mail list */
 .mail-list {
   background-color: var(--bg-primary);
 }
@@ -122,7 +122,7 @@ body {
   color: var(--text-secondary);
 }
 
-/* 메일 상세 */
+/* Mail detail */
 .mail-detail {
   background-color: var(--bg-primary);
   color: var(--text-primary);
@@ -142,7 +142,7 @@ body {
   color: var(--text-primary);
 }
 
-/* 버튼 */
+/* Buttons */
 button, .btn {
   background-color: var(--button-bg);
   color: var(--text-primary);
@@ -173,7 +173,7 @@ button:hover, .btn:hover {
   background-color: var(--button-hover);
 }
 
-/* 모달 */
+/* Modal */
 .modal-overlay {
   background-color: rgba(0, 0, 0, 0.7);
 }
@@ -184,7 +184,7 @@ button:hover, .btn:hover {
   box-shadow: 0 10px 40px var(--shadow);
 }
 
-/* 입력 필드 */
+/* Input fields */
 input[type="text"],
 input[type="email"],
 input[type="password"],
@@ -201,7 +201,7 @@ textarea::placeholder {
   color: var(--text-secondary);
 }
 
-/* 챗봇 */
+/* Chatbot */
 .chatbot-container {
   background-color: var(--bg-primary);
 }
@@ -240,7 +240,7 @@ textarea::placeholder {
   background-color: var(--mail-item-hover);
 }
 
-/* 스크롤바 */
+/* Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -259,7 +259,7 @@ textarea::placeholder {
   background: var(--text-primary);
 }
 
-/* 테이블 */
+/* Table */
 table {
   background-color: var(--bg-primary);
   color: var(--text-primary);
@@ -280,7 +280,7 @@ tr:hover {
   background-color: var(--bg-hover);
 }
 
-/* 링크 */
+/* Links */
 a {
   color: #4285f4;
 }
@@ -289,7 +289,7 @@ a:hover {
   color: #357ae8;
 }
 
-/* 카드 컴포넌트 */
+/* Card component */
 .card {
   background-color: var(--mail-item-bg);
   border: 1px solid var(--border-color);

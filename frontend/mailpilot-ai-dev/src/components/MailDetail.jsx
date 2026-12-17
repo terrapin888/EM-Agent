@@ -2,14 +2,14 @@ import React, { useState, useEffect } from "react";
 import "./MailDetail.css";
 
 const MailDetail = ({ email, onDeleteEmail, onNextEmail, emailList }) => {
-  // 외부 콘텐츠 표시 설정 - 항상 표시로 기본 설정
+  // External content display setting - always shown by default
   const [externalContent, setExternalContent] = useState('always'); // 'confirm', 'always'
   const [showExternalContent, setShowExternalContent] = useState(true);
   
-  // 다음 메일 자동 표시 설정
+  // Auto-show next mail setting
   const [autoShowNext, setAutoShowNext] = useState(false);
 
-  // 설정 불러오기
+  // Load settings
   useEffect(() => {
     fetchReadSettings();
   }, []);
@@ -18,7 +18,7 @@ const MailDetail = ({ email, onDeleteEmail, onNextEmail, emailList }) => {
     try {
       const userEmail = localStorage.getItem('email');
       if (!userEmail) {
-        console.error('[MailDetail] 사용자 이메일이 없습니다.');
+        console.error('[MailDetail] no user email.');
         return;
       }
       
@@ -28,26 +28,26 @@ const MailDetail = ({ email, onDeleteEmail, onNextEmail, emailList }) => {
       const data = await response.json();
       
       if (data.success && data.settings) {
-        console.log('[📧 MailDetail] 읽기 설정 로드:', data.settings);
+        console.log('[📧 MailDetail] read settings loaded:', data.settings);
         
-        // 외부 콘텐츠는 항상 표시하도록 강제 설정
+        // Force external content to always be shown
         setExternalContent('always');
         setShowExternalContent(true);
         
-        // 다음 메일 자동 표시 설정 적용
+        // Apply auto-show next mail setting
         if (data.settings.autoShowNext !== undefined) {
-          console.log('[📧 MailDetail] 다음 메일 자동 표시 설정 적용:', data.settings.autoShowNext);
+          console.log('[📧 MailDetail] applying auto-show next mail setting:', data.settings.autoShowNext);
           setAutoShowNext(data.settings.autoShowNext);
         }
       }
     } catch (error) {
-      console.error('[MailDetail] 설정 불러오기 실패:', error);
+      console.error('[MailDetail] failed to load settings:', error);
     }
   };
 
-  // 콘텐츠 처리 - 항상 모든 콘텐츠 표시
+  // Content handling - always show all content
   const processContent = (content) => {
-    return content; // 모든 콘텐츠를 그대로 표시
+    return content; // show all content as-is
   };
 
   if (!email)
@@ -55,25 +55,25 @@ const MailDetail = ({ email, onDeleteEmail, onNextEmail, emailList }) => {
       <div className="mail-detail empty">
         <div className="empty-state">
           <div className="empty-icon">📭</div>
-          <h3>메일을 선택해주세요</h3>
-          <p>왼쪽에서 메일을 선택하면 여기에 내용이 표시됩니다.</p>
+          <h3>Select a mail</h3>
+          <p>Select a mail on the left to see its content here.</p>
         </div>
       </div>
     );
 
-  // ✅ 배열인지 단일 객체인지 확인
+  // ✅ Check whether it is an array or a single object
   const isMultiple = Array.isArray(email);
   const emails = isMultiple ? email : [email];
 
   if (isMultiple) {
-    // ✅ 메일이 여러 개인 경우 (첫 로딩 또는 새로고침)
+    // ✅ Multiple mails (first load or refresh)
     return (
       <div className="mail-detail">
         <div className="detail-header">
           <div className="header-icon">📧</div>
           <div className="header-text">
-            <h2> 새로운 메일 {emails.length}개</h2>
-            <p>새로운 메일들을 확인하세요</p>
+            <h2> {emails.length} new mails</h2>
+            <p>Check your new mails</p>
           </div>
         </div>
 
@@ -96,11 +96,11 @@ const MailDetail = ({ email, onDeleteEmail, onNextEmail, emailList }) => {
 
                 <div className="email-meta">
                   <div className="meta-item">
-                    <span className="meta-label">보낸 사람</span>
+                    <span className="meta-label">From</span>
                     <span className="meta-value">{emailItem.from}</span>
                   </div>
                   <div className="meta-item">
-                    <span className="meta-label">받은 시간</span>
+                    <span className="meta-label">Received</span>
                     <span className="meta-value">{emailItem.date}</span>
                   </div>
                 </div>
@@ -109,17 +109,17 @@ const MailDetail = ({ email, onDeleteEmail, onNextEmail, emailList }) => {
               <div className="ai-summary-section">
                 <div className="summary-header">
                   <span className="ai-icon">🧠</span>
-                  <span className="summary-title">AI 요약</span>
+                  <span className="summary-title">AI summary</span>
                 </div>
                 <div className="summary-content" dangerouslySetInnerHTML={{__html: processContent(emailItem.summary)}} />
               </div>
 
-              {/* ✅ 첨부파일 요약 추가 */}
+              {/* ✅ Added attachment summary */}
               {emailItem.attachment_summary && (
                 <div className="attachment-summary-section">
                   <div className="summary-header">
                     <span className="ai-icon">📄</span>
-                    <span className="summary-title">첨부파일 요약</span>
+                    <span className="summary-title">Attachment summary</span>
                   </div>
                   <div className="summary-content attachment-summary" dangerouslySetInnerHTML={{__html: processContent(emailItem.attachment_summary)}} />
                 </div>
@@ -130,7 +130,7 @@ const MailDetail = ({ email, onDeleteEmail, onNextEmail, emailList }) => {
       </div>
     );
   } else {
-    // ✅ 단일 메일인 경우 (기존 로직 유지)
+    // ✅ Single mail (keeps existing logic)
     const singleEmail = emails[0];
     return (
       <div className="mail-detail">
@@ -147,11 +147,11 @@ const MailDetail = ({ email, onDeleteEmail, onNextEmail, emailList }) => {
 
         <div className="single-email-meta">
           <div className="meta-item">
-            <span className="meta-label">보낸 사람</span>
+            <span className="meta-label">From</span>
             <span className="meta-value">{singleEmail.from}</span>
           </div>
           <div className="meta-item">
-            <span className="meta-label">받은 시간</span>
+            <span className="meta-label">Received</span>
             <span className="meta-value">{singleEmail.date}</span>
           </div>
         </div>
@@ -160,17 +160,17 @@ const MailDetail = ({ email, onDeleteEmail, onNextEmail, emailList }) => {
         <div className="ai-summary-section single">
           <div className="summary-header">
             <span className="ai-icon">🧠</span>
-            <span className="summary-title">AI 요약</span>
+            <span className="summary-title">AI summary</span>
           </div>
           <div className="summary-content" dangerouslySetInnerHTML={{__html: processContent(singleEmail.summary)}} />
         </div>
 
-        {/* ✅ 첨부파일 요약 추가 (단일 메일) */}
+        {/* ✅ Added attachment summary (single mail) */}
         {singleEmail.attachment_summary && (
           <div className="attachment-summary-section single">
             <div className="summary-header">
               <span className="ai-icon">📄</span>
-              <span className="summary-title">첨부파일 요약</span>
+              <span className="summary-title">Attachment summary</span>
             </div>
             <div className="summary-content attachment-summary" dangerouslySetInnerHTML={{__html: processContent(singleEmail.attachment_summary)}} />
           </div>
