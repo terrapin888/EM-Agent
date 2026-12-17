@@ -466,7 +466,7 @@ const Settings = ({ onClose }) => {
                     <label>Model path</label>
                     <input 
                       type="text"
-                      placeholder="C:/Users/<user>/Downloads/model.onnx"
+                      placeholder="models/onnx_model/model.onnx"
                       value={settings.ai.modelPath}
                       onChange={(e) => handleChange('ai', 'modelPath', e.target.value)}
                     />

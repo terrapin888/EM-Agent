@@ -12,7 +12,7 @@ from services.genie_qwen import genie_analyze_intent, qwen_prompt_command, _ensu
 
 # Choose whether to use the Nomic API or ONNX
 USE_ONNX = True  # True: use ONNX model, False: use Nomic API
-ONNX_MODEL_PATH = "C:/Users/<user>/Downloads/nomic_embed_text.onnx/model.onnx/model.onnx"
+ONNX_MODEL_PATH = "models/onnx_model/nomic_embed_text/model.onnx"
 
 # For API fallback
 try:

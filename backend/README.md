@@ -28,13 +28,13 @@ This desktop app was developed using React and Flask frameworks with Tauri, runn
 
 ## Team Members
 
-| Name | Email | Qualcomm ID |
-|------|-------|-------------|
-| REDACTED | redacted@example.com | redacted@example.com |
-| REDACTED | redacted@example.com | redacted@example.com |
-| REDACTED | redacted@example.com | redacted@example.com |
-| REDACTED | redacted@example.com | redacted@example.com |
-| REDACTED | redacted@example.com | redacted@example.com |
+| Name |
+|------|
+| REDACTED |
+| REDACTED |
+| REDACTED |
+| REDACTED |
+| REDACTED |
 
 ---
 
