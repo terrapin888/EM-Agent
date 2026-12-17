@@ -19,3 +19,6 @@ node_modules/
 
 # Local Claude Code settings
 .claude/settings.local.json
+
+# Local agent instructions
+CLAUDE.md
