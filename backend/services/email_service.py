@@ -15,44 +15,44 @@ class EmailService:
         self.ai_models = ai_models
     
     def connect_imap(self, username, password):
-        """IMAP 연결"""
+        """IMAP connection"""
         try:
-            print(f"[🔍 디버그] IMAP 서버 연결 중: {self.config.GMAIL_IMAP_SERVER}")
+            print(f"[🔍 Debug] connecting to IMAP server: {self.config.GMAIL_IMAP_SERVER}")
             mail = imaplib.IMAP4_SSL(self.config.GMAIL_IMAP_SERVER)
             
-            print(f"[🔍 디버그] 로그인 시도 중: {username}")
+            print(f"[🔍 Debug] attempting login: {username}")
             mail.login(username, password)
             
-            print(f"[🔍 디버그] 받은편지함 선택 중...")
+            print(f"[🔍 Debug] selecting inbox...")
             mail.select("inbox")
             
-            print(f"[✅ IMAP 연결 완료]")
+            print(f"[✅ IMAP connected]")
             return mail
         except Exception as e:
-            print(f"[❗IMAP 연결 실패] {str(e)}")
+            print(f"[❗IMAP connection failed] {str(e)}")
             raise
     
     def connect_smtp(self, username, password):
-        """SMTP 연결"""
+        """SMTP connection"""
         try:
             server = smtplib.SMTP_SSL(self.config.GMAIL_SMTP_SERVER, self.config.SMTP_PORT)
             server.login(username, password)
             return server
         except Exception as e:
-            print(f"[❗SMTP 연결 실패] {str(e)}")
+            print(f"[❗SMTP connection failed] {str(e)}")
             raise
     
     def fetch_emails(self, username, password, count=5, after_date=None):
-        """받은메일 가져오기"""
+        """Fetch inbox mails"""
         self.username = username
         mail = self.connect_imap(username, password)
         
         try:
-            mail.select("inbox")  # 받은편지함 선택
+            mail.select("inbox")  # select inbox
             status, data = mail.search(None, "ALL")
             all_mail_ids = data[0].split()
             mail_ids = all_mail_ids[-count:]
-            mail_ids.reverse()  # 최신순
+            mail_ids.reverse()  # newest first
             
             emails = []
             for msg_id in mail_ids:
@@ -66,31 +66,31 @@ class EmailService:
             mail.logout()
     
     def fetch_sent_emails(self, username, password, count=5, after_date=None):
-        """보낸메일 가져오기 (AI 처리 없음)"""
+        """Fetch sent mails (no AI processing)"""
         self.username = username
         
         try:
-            print(f"[🔍 디버그] IMAP 서버 연결 중: {self.config.GMAIL_IMAP_SERVER}")
+            print(f"[🔍 Debug] connecting to IMAP server: {self.config.GMAIL_IMAP_SERVER}")
             mail = imaplib.IMAP4_SSL(self.config.GMAIL_IMAP_SERVER)
             
-            print(f"[🔍 디버그] 로그인 시도 중: {username}")
+            print(f"[🔍 Debug] attempting login: {username}")
             mail.login(username, password)
             
-            # 보낸편지함 선택 (Gmail에서는 '[Gmail]/보낸편지함' 또는 '[Gmail]/Sent Mail')
+            # Select sent folder (in Gmail, the Korean-locale sent folder or '[Gmail]/Sent Mail')
             folder_selected = False
             
-            # 먼저 사용 가능한 폴더 목록 확인
+            # First check the available folder list
             try:
-                print("[🔍 폴더 목록 확인]")
+                print("[🔍 Checking folder list]")
                 status, folders = mail.list()
-                for folder in folders[:10]:  # 처음 10개만 출력
+                for folder in folders[:10]:  # print only the first 10
                     print(f"[📁] {folder.decode()}")
             except Exception as e:
-                print(f"[⚠️ 폴더 목록 조회 실패] {str(e)}")
+                print(f"[⚠️ Failed to list folders] {str(e)}")
             
-            # 폴더명 시도 순서 (실제 Gmail 폴더명 사용)
+            # Folder name attempt order (uses actual Gmail folder names)
             folders_to_try = [
-                '"[Gmail]/&vPSwuNO4ycDVaA-"',  # Gmail 한글 보낸편지함
+                '"[Gmail]/&vPSwuNO4ycDVaA-"',  # Gmail sent folder (Korean locale)
                 'sent',
                 'SENT',
                 'Sent', 
@@ -100,24 +100,24 @@ class EmailService:
             
             for folder_name in folders_to_try:
                 try:
-                    print(f"[🔍 폴더 시도] {folder_name}")
+                    print(f"[🔍 Trying folder] {folder_name}")
                     result = mail.select(folder_name)
                     if result[0] == 'OK':
-                        print(f"[📤 보낸편지함] {folder_name} 선택 완료")
+                        print(f"[📤 Sent folder] {folder_name} selected")
                         folder_selected = True
                         break
                 except Exception as e:
-                    print(f"[⚠️ 폴더 실패] {folder_name}: {str(e)}")
+                    print(f"[⚠️ Folder failed] {folder_name}: {str(e)}")
                     continue
             
             if not folder_selected:
-                print("[❗보낸편지함] 모든 폴더 선택 실패")
+                print("[❗Sent folder] failed to select any folder")
                 return []
             
             status, data = mail.search(None, "ALL")
             all_mail_ids = data[0].split()
             mail_ids = all_mail_ids[-count:]
-            mail_ids.reverse()  # 최신순
+            mail_ids.reverse()  # newest first
             
             emails = []
             for msg_id in mail_ids:
@@ -125,21 +125,21 @@ class EmailService:
                 if email_data:
                     emails.append(email_data)
             
-            print(f"[📤 보낸메일] {len(emails)}개 가져오기 완료")
+            print(f"[📤 Sent mails] fetched {len(emails)}")
             return emails
         finally:
             try:
                 mail.close()
                 mail.logout()
             except Exception as e:
-                print(f"[⚠️ IMAP 연결 종료 오류] {str(e)}")
+                print(f"[⚠️ IMAP logout error] {str(e)}")
                 try:
                     mail.logout()
                 except:
                     pass
     
     def _process_email(self, mail, msg_id, after_date=None, mail_type='inbox'):
-        """개별 이메일 처리 - Gmail 원본 데이터만 반환"""
+        """Process a single email - returns raw Gmail data only"""
         try:
             status, msg_data = mail.fetch(msg_id, "(RFC822)")
             if not msg_data or not msg_data[0]:
@@ -147,59 +147,59 @@ class EmailService:
             
             msg = email_module.message_from_bytes(msg_data[0][1])
             
-            # 제목 디코딩
+            # Decode subject
             subject = self._decode_header(msg.get("Subject", ""))
             
-            # 발신자 정보
-            # From 헤더 디코딩 추가
+            # Sender info
+            # Also decode the From header
             raw_from = msg.get("From", "")
             decoded_from = self._decode_header(raw_from)
             name, addr = parseaddr(decoded_from)
             from_field = f"{name} <{addr}>" if name else addr
             
-            # 날짜 처리
+            # Date handling
             raw_date = msg.get("Date", "")
             date_obj, date_str = self._parse_date(raw_date)
             
-            # 날짜 필터링
+            # Date filtering
             if after_date and date_obj:
                 if date_obj <= after_date:
                     return None
             
-            # 본문 추출
+            # Extract body
             body = self._extract_body(msg)
 
-            # ✅ Message-ID 헤더를 고유 식별자로 사용 (IMAP UID 대신)
+            # ✅ Use the Message-ID header as unique identifier (instead of IMAP UID)
             message_id_header = msg.get("Message-ID", "")
             if message_id_header:
-                # Message-ID에서 < > 제거하고 해시로 단축
+                # Strip < > from Message-ID and shorten with a hash
                 import hashlib
                 clean_id = message_id_header.strip('<>')
-                mail_id_str = hashlib.sha256(clean_id.encode()).hexdigest()[:16]  # 16자리 해시
+                mail_id_str = hashlib.sha256(clean_id.encode()).hexdigest()[:16]  # 16-char hash
                 print(f"[🔍 Message-ID → Hash] {clean_id} → {mail_id_str}")
             else:
-                # Message-ID가 없는 경우 fallback (드문 경우)
+                # Fallback when Message-ID is missing (rare)
                 imap_uid = str(msg_id.decode()) if isinstance(msg_id, bytes) else str(msg_id)
                 mail_id_str = f"imap_{imap_uid}"
-                print(f"[⚠️ Message-ID 없음, IMAP UID 사용] {mail_id_str}")
+                print(f"[⚠️ No Message-ID, using IMAP UID] {mail_id_str}")
             
             return {
-                "id": mail_id_str,  # 문자열로 통일
+                "id": mail_id_str,  # unified as string
                 "subject": subject,
                 "from": from_field,
                 "date": date_str,
-                "date_obj": date_obj,  # 정확한 날짜 객체 추가
+                "date_obj": date_obj,  # added exact date object
                 "body": body,
                 "raw_message": msg,
-                "mail_type": mail_type  # 'inbox' 또는 'sent'
+                "mail_type": mail_type  # 'inbox' or 'sent'
             }
             
         except Exception as e:
-            print(f"[⚠️ 이메일 처리 오류] {str(e)}")
+            print(f"[⚠️ Email processing error] {str(e)}")
             return None
     
     def _decode_header(self, raw_header):
-        """헤더 디코딩"""
+        """Decode header"""
         try:
             decoded_parts = decode_header(raw_header)
             if decoded_parts and decoded_parts[0]:
@@ -209,29 +209,29 @@ class EmailService:
                     return decoded_header[0].decode(encoding)
                 else:
                     return str(decoded_header[0])
-            return "(제목 없음)"
+            return "(No subject)"
         except Exception:
-            return raw_header if raw_header else "(제목 없음)"
+            return raw_header if raw_header else "(No subject)"
     
     def _parse_date(self, raw_date):
-        """날짜 파싱"""
+        """Parse date"""
         try:
             date_obj = parsedate_to_datetime(raw_date)
                         
-            # 한국시간으로 변환
+            # Convert to Korea Standard Time
             if date_obj.tzinfo:
                 kst = timezone(timedelta(hours=9))
-                date_obj = date_obj.astimezone(kst)  # ← kst로 전부 변환
+                date_obj = date_obj.astimezone(kst)  # ← convert everything to KST
 
             date_obj = date_obj.replace(tzinfo=None)                
             date_str = date_obj.strftime("%Y-%m-%d %H:%M:%S")
             return date_obj, date_str
         except Exception as e:
-            print(f"[⚠️ 날짜 파싱 오류] {raw_date}: {e}")
+            print(f"[⚠️ Date parse error] {raw_date}: {e}")
             return None, raw_date[:19] if len(raw_date) >= 19 else raw_date
     
     def _extract_body(self, msg):
-        """본문 추출"""
+        """Extract body"""
         body = ""
         try:
             if msg.is_multipart():
@@ -249,11 +249,11 @@ class EmailService:
             return ""
     
     def send_email(self, username, password, to, subject, body, from_header=None, is_html=False):
-        """이메일 발송"""
+        """Send email"""
         server = self.connect_smtp(username, password)
         
         try:
-            # HTML 또는 일반 텍스트 메시지 생성
+            # Build HTML or plain-text message
             if is_html:
                 from email.mime.multipart import MIMEMultipart
                 from email.mime.text import MIMEText
@@ -263,7 +263,7 @@ class EmailService:
                 msg["From"] = from_header if from_header else username
                 msg["To"] = to
                 
-                # HTML 파트 추가
+                # Add HTML part
                 html_part = MIMEText(body, 'html', 'utf-8')
                 msg.attach(html_part)
             else:
@@ -273,13 +273,13 @@ class EmailService:
                 msg["To"] = to
             
             server.send_message(msg)
-            print(f"[📤 메일 전송 성공] {username} -> {to}")
+            print(f"[📤 Mail sent] {username} -> {to}")
             return True
         finally:
             server.quit()
     
     def search_emails(self, username, password, search_query, max_results=50):
-        """이메일 검색"""
+        """Search emails"""
         mail = self.connect_imap(username, password)
         
         try:
@@ -309,12 +309,12 @@ class EmailService:
             mail.logout()
     
     def _matches_search(self, email_data, search_query):
-        """검색 쿼리 매칭"""
+        """Match search query"""
         search_text = f"{email_data['subject']} {email_data['from']} {email_data['body']}".lower()
         search_lower = search_query.lower()
         
-        # 여러 키워드 중 하나라도 매칭되면 포함
+        # Include if any of the keywords match
         keywords = search_lower.split()
         return any(keyword in search_text for keyword in keywords)
     
-    # ✅ AI 요약 기능 제거 - email_routes.py에서 처리
+    # ✅ AI summary removed - handled in email_routes.py

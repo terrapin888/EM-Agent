@@ -3,28 +3,28 @@ from datetime import datetime, timedelta
 import dateutil.parser
 
 class DateUtils:
-    # 날짜 패턴들
+    # Date patterns
     DATE_PATTERNS = [
-        r'(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일',  # 2024년 12월 25일
-        r'(\d{1,2})월\s*(\d{1,2})일',              # 12월 25일
+        r'(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일',  # full date, e.g. 2024-12-25
+        r'(\d{1,2})월\s*(\d{1,2})일',              # month/day, e.g. 12-25
         r'(\d{1,2})/(\d{1,2})',                    # 12/25
         r'(\d{4}-\d{1,2}-\d{1,2})',               # 2024-12-25
-        r'(오늘|내일|모레)',                        # 상대적 날짜
-        r'(다음주|이번주|다다음주)',                 # 상대적 주
-        r'(월요일|화요일|수요일|목요일|금요일|토요일|일요일)'  # 요일
+        r'(오늘|내일|모레)',                        # relative day
+        r'(다음주|이번주|다다음주)',                 # relative week
+        r'(월요일|화요일|수요일|목요일|금요일|토요일|일요일)'  # weekday
     ]
     
     TIME_PATTERNS = [
         r'(\d{1,2}):(\d{2})',                      # 14:30
-        r'(\d{1,2})시\s*(\d{1,2})?분?',           # 2시 30분
-        r'(오전|오후)\s*(\d{1,2})시',              # 오전 10시
+        r'(\d{1,2})시\s*(\d{1,2})?분?',           # hour/minute, e.g. 2:30
+        r'(오전|오후)\s*(\d{1,2})시',              # AM/PM hour, e.g. 10 AM
     ]
     
     @classmethod
     def parse_korean_date(cls, date_str):
-        """한국어 날짜 문자열을 datetime으로 변환"""
+        """Convert a Korean date string to datetime"""
         try:
-            # 상대적 날짜 처리
+            # Handle relative dates
             today = datetime.now()
             
             if '오늘' in date_str:
@@ -36,7 +36,7 @@ class DateUtils:
             elif '다음주' in date_str:
                 return today + timedelta(days=7)
             
-            # 숫자 날짜 처리
+            # Handle numeric dates
             korean_date_match = re.search(r'(\d{4})?년?\s*(\d{1,2})월\s*(\d{1,2})일', date_str)
             if korean_date_match:
                 year = korean_date_match.group(1) or today.year
@@ -44,7 +44,7 @@ class DateUtils:
                 day = int(korean_date_match.group(3))
                 return datetime(int(year), month, day)
             
-            # 다른 형식들도 시도
+            # Try other formats too
             return dateutil.parser.parse(date_str, fuzzy=True)
             
         except Exception as e:
@@ -52,9 +52,9 @@ class DateUtils:
     
     @classmethod
     def parse_korean_time(cls, time_str):
-        """한국어 시간 문자열 파싱"""
+        """Parse a Korean time string"""
         try:
-            # 오전/오후 처리
+            # Handle AM/PM
             if '오전' in time_str:
                 hour_match = re.search(r'(\d{1,2})시', time_str)
                 if hour_match:
@@ -69,7 +69,7 @@ class DateUtils:
                         hour += 12
                     return f"{hour:02d}:00"
             
-            # 24시간 형식
+            # 24-hour format
             time_match = re.search(r'(\d{1,2}):(\d{2})', time_str)
             if time_match:
                 return f"{int(time_match.group(1)):02d}:{time_match.group(2)}"
@@ -81,7 +81,7 @@ class DateUtils:
     
     @classmethod
     def extract_dates_from_text(cls, text):
-        """텍스트에서 날짜 추출"""
+        """Extract dates from text"""
         dates = []
         
         for pattern in cls.DATE_PATTERNS:
@@ -104,7 +104,7 @@ class DateUtils:
     
     @classmethod
     def extract_times_from_text(cls, text):
-        """텍스트에서 시간 추출"""  
+        """Extract times from text"""  
         times = []
         
         for pattern in cls.TIME_PATTERNS:
@@ -127,7 +127,7 @@ class DateUtils:
     
     @staticmethod
     def format_date_korean(date_obj):
-        """datetime을 한국어 형식으로 포매팅"""
+        """Format datetime in Korean format"""
         if not date_obj:
             return ""
         
@@ -138,7 +138,7 @@ class DateUtils:
     
     @staticmethod
     def days_until(target_date):
-        """목표 날짜까지 남은 일수 계산"""
+        """Calculate days remaining until target date"""
         if isinstance(target_date, str):
             try:
                 target_date = datetime.fromisoformat(target_date.replace('Z', '+00:00')).replace(tzinfo=None)

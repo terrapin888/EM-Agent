@@ -1,58 +1,58 @@
 from services.genie_qwen import genie_reply
 
 class ReplyService:
-    """AI 답장 생성 전용 서비스"""
+    """Service dedicated to AI reply generation"""
     
     def __init__(self, ai_models):
-        """ReplyService 초기화"""
+        """Initialize ReplyService"""
         self.ai_models = ai_models
-        print("[🤖 ReplyService 초기화 완료]")
+        print("[🤖 ReplyService initialized]")
     
     def generate_ai_reply(self, sender, subject, body, current_user_email, user_intent=""):
-        """AI 답장 생성 (사용자 의도 반영, Qwen 1.5-1.8B 로컬 모델 사용)"""
+        """Generate AI reply (reflects user intent, uses local Qwen 1.5-1.8B model)"""
         try:
-            intent_log = f", 의도: {user_intent}" if user_intent else ""
-            print(f"[🤖 AI 답장 요청] User: {current_user_email}, From: {sender}{intent_log}")
+            intent_log = f", intent: {user_intent}" if user_intent else ""
+            print(f"[🤖 AI reply requested] User: {current_user_email}, From: {sender}{intent_log}")
             
-            # Qwen 로컬 모델 로딩 확인
+            # Check local Qwen model is loaded
             if not self.ai_models.load_qwen_model():
-                return {'error': 'Qwen 모델을 로드할 수 없습니다.'}, 500
+                return {'error': 'Unable to load Qwen model.'}, 500
             
-            # 이전 메일 기록에서 톤 분석
+            # Analyze tone from previous mail history
             tone_analysis = self._analyze_previous_email_tone(current_user_email, sender)
             
-            # 프롬프트 생성 (사용자 의도 + 톤 분석 포함)
+            # Build prompt (including user intent + tone analysis)
             user_prompt = self._build_ai_reply_prompt_for_qwen(sender, subject, body, user_intent, tone_analysis)
 
             try:
                 generated_text = genie_reply(user_prompt)
-                print(f"[프롬포트]{generated_text}")
+                print(f"[Prompt]{generated_text}")
 
-                # 프롬프트 부분 제거하고 답장만 추출
+                # Strip the prompt and extract only the reply
                 if "<|im_start|>assistant" in generated_text:
                     ai_reply = generated_text.split("<|im_start|>assistant")[-1].strip()
                 elif "assistant" in generated_text:
                     ai_reply = generated_text.split("assistant")[-1].strip()
                 else:
-                    # 프롬프트 길이만큼 제거
+                    # Remove by prompt length
                     ai_reply = generated_text[len(user_prompt):].strip()
-                    # 만약 여전히 빈 문자열이면 전체 텍스트 사용
+                    # If still empty, use the full text
                     if not ai_reply:
                         ai_reply = generated_text.strip()
                 
-                # 불필요한 부분 정리
+                # Clean up unnecessary parts
                 ai_reply = ai_reply.strip()
                 if ai_reply.startswith('"') and ai_reply.endswith('"'):
                     ai_reply = ai_reply[1:-1]
 
-                print(f"[프롬포트]{ai_reply}")
+                print(f"[Prompt]{ai_reply}")
                 
-                print(f"[✅ NPU AI 답장 생성 완료] User: {current_user_email}, 길이: {len(ai_reply)}자")
+                print(f"[✅ NPU AI reply generated] User: {current_user_email}, length: {len(ai_reply)} chars")
 
                 return {'success': True, 'ai_reply': ai_reply}, 200
 
             except Exception as ge:
-                print(f"[⚠️ NPU 답장 실패, Hf답장 시작] {ge}")
+                print(f"[⚠️ NPU reply failed, starting HF reply] {ge}")
 
             try:
                 inputs = self.ai_models.qwen_tokenizer(user_prompt, return_tensors="pt").to(self.ai_models.qwen_model.device)
@@ -69,39 +69,39 @@ class ReplyService:
                         pad_token_id=self.ai_models.qwen_tokenizer.pad_token_id
                     )
             
-                # 입력 부분 제거하고 생성된 답장만 추출
+                # Strip the input and extract only the generated reply
                 generated_text = self.ai_models.qwen_tokenizer.decode(outputs[0], skip_special_tokens=True)
             
-                # "assistant" 이후 텍스트만 가져오기
+                # Take only the text after "assistant"
                 if "assistant" in generated_text:
                     ai_reply = generated_text.split("assistant")[-1].strip()
                 else:
                     ai_reply = generated_text[len(user_prompt):].strip()
                 
-                # 불필요한 부분 정리
+                # Clean up unnecessary parts
                 ai_reply = ai_reply.strip()
                 if ai_reply.startswith('"') and ai_reply.endswith('"'):
                     ai_reply = ai_reply[1:-1]
                 
-                print(f"[✅ AI 답장 생성 완료] User: {current_user_email}, 길이: {len(ai_reply)}자")
+                print(f"[✅ AI reply generated] User: {current_user_email}, length: {len(ai_reply)} chars")
             
                 return {'success': True, 'ai_reply': ai_reply}, 200
 
             except Exception as ex:
-                print(f"[❗AI 답장 생성 실패] {str(ex)}")
-                return {'error': f'AI 답장 생성 실패: {str(ex)}'}, 500
+                print(f"[❗AI reply generation failed] {str(ex)}")
+                return {'error': f'AI reply generation failed: {str(ex)}'}, 500
 
         except Exception as e:
-            print(f"[❗AI 답장 생성 실패] {str(e)}")
-            return {'error': f'AI 답장 생성 실패: {str(e)}'}, 500
+            print(f"[❗AI reply generation failed] {str(e)}")
+            return {'error': f'AI reply generation failed: {str(e)}'}, 500
     
     def _analyze_previous_email_tone(self, current_user_email, sender_email):
-        """이전 메일 기록에서 톤 분석"""
+        """Analyze tone from previous mail history"""
         try:
             from models.tables import Mail
             from models.db import db
             
-            # 발신자와 수신자 간의 이전 메일 기록 조회
+            # Fetch previous mail history between sender and recipient
             previous_mails = Mail.query.filter(
                 db.and_(
                     Mail.user_email == current_user_email,
@@ -112,7 +112,7 @@ class ReplyService:
             if not previous_mails:
                 return "formal"
             
-            # 이전 메일 샘플 텍스트 수집
+            # Collect sample text from previous mails
             sample_texts = []
             for mail in previous_mails:
                 if mail.body and len(mail.body.strip()) > 20:
@@ -122,7 +122,7 @@ class ReplyService:
             if not sample_texts:
                 return "formal"
             
-            # Qwen으로 톤 분석
+            # Analyze tone with Qwen
             analysis_prompt = f"""\
 <|im_start|>system
 "당신은 이메일 톤 분석 전문가입니다. "
@@ -145,10 +145,10 @@ class ReplyService:
 <|im_start|>assistant
 """
             try:
-                # 1) NPU(Genie) 경로
+                # 1) NPU (Genie) path
                 tone_result = genie_reply(analysis_prompt)
-                print(f"[✅ Genie 사용] : NPU를 활용한 톤추출 - {tone_result}")
-                # 톤 추출
+                print(f"[✅ Using Genie] : tone extraction on NPU - {tone_result}")
+                # Extract tone
                 if "formal" in tone_result.lower():
                     return "formal"
                 elif "casual" in tone_result.lower():
@@ -159,7 +159,7 @@ class ReplyService:
                     return "formal"
                 
             except Exception as ge:
-                print(f"[⚠️ Genie 톤 분석 실패, Hf분석 시작] {ge}")
+                print(f"[⚠️ Genie tone analysis failed, starting HF analysis] {ge}")
             
             try:
                 inputs = self.ai_models.qwen_tokenizer(analysis_prompt, return_tensors="pt").to(self.ai_models.qwen_model.device)
@@ -176,7 +176,7 @@ class ReplyService:
             
                 tone_result = self.ai_models.qwen_tokenizer.decode(outputs[0], skip_special_tokens=True)
             
-                # 톤 추출
+                # Extract tone
                 if "formal" in tone_result.lower():
                     return "formal"
                 elif "casual" in tone_result.lower():
@@ -187,29 +187,29 @@ class ReplyService:
                     return "formal"
 
             except Exception as ex:
-                print(f"[⚠️ 톤 분석 오류] {str(ex)}")
+                print(f"[⚠️ Tone analysis error] {str(ex)}")
                 return "formal"
 
         except Exception as e:
-            print(f"[⚠️ 톤 분석 오류] {str(e)}")
+            print(f"[⚠️ Tone analysis error] {str(e)}")
             return "formal"
     
     def _build_ai_reply_prompt_for_qwen(self, sender, subject, body, user_intent="", tone_analysis=None):
-        """Qwen 모델용 AI 답장 프롬프트 생성 (사용자 의도 + 톤 분석 반영)"""
+        """Build AI reply prompt for Qwen model (reflects user intent + tone analysis)"""
         
-        # 사용자 의도에서 언어와 내용 분석
+        # Analyze language and content from user intent
         language_instruction = "in English"
         content_guidance = ""
         
         if user_intent:
             user_intent_lower = user_intent.lower()
             
-            # 언어 감지
+            # Detect language
             korean_keywords = ['한국어', '한글', '한국말', '너무', '정말', '그리고', '하지만', '때문에']
             if any(keyword in user_intent_lower for keyword in korean_keywords) or any(ord(char) > 127 for char in user_intent):
                 language_instruction = "in Korean"
             
-            # 내용 안내
+            # Content guidance
             if "거절" in user_intent_lower or "decline" in user_intent_lower:
                 content_guidance = "You should politely decline or say no to the request."
             elif "수락" in user_intent_lower or "accept" in user_intent_lower:
@@ -219,7 +219,7 @@ class ReplyService:
             elif "감사" in user_intent_lower or "thank" in user_intent_lower:
                 content_guidance = "You should express gratitude and appreciation."
         
-        # 톤 설정
+        # Tone settings
         tone_instruction = ""
         if tone_analysis == "casual":
             tone_instruction = "Use a friendly and casual tone."
@@ -228,7 +228,7 @@ class ReplyService:
         else:
             tone_instruction = "Use a polite and formal tone."
         
-        # 프롬프트 구성
+        # Build prompt
         prompt = f"""<|im_start|>system
 You are a professional email assistant. Write a proper email reply {language_instruction}.
 

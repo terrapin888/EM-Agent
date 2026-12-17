@@ -2,7 +2,7 @@ from flask import Blueprint, request, jsonify
 from datetime import datetime
 import json
 from models.tables import db, Mail, Todo
-#0824 추가
+#0824 added
 from services.genie_qwen import genie_summarize_email, genie_extract_search_target
 
 def create_email_routes(email_service, ai_models, session_manager, attachment_service, todo_service):
@@ -11,25 +11,25 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
 
     @email_bp.route('/api/emails/stored', methods=['POST'])
     def get_stored_emails():
-        """DB에서 저장된 이메일 조회 (페이지네이션 지원)"""
+        """Fetch stored emails from DB (supports pagination)"""
         try:
             data = request.get_json()
             email = data.get("email")
-            page = data.get("page", 1)  # 페이지 번호 (기본값: 1)
-            offset = data.get("offset", 0)  # 오프셋 (기본값: 0)
+            page = data.get("page", 1)  # page number (default: 1)
+            offset = data.get("offset", 0)  # offset (default: 0)
 
             if not session_manager.session_exists(email):
-                return jsonify({"error": "로그인이 필요합니다."}), 401
+                return jsonify({"error": "Login required."}), 401
 
-            from models.tables import Mail, UserSettings  # ✅ 필요시 상단으로 이동
+            from models.tables import Mail, UserSettings  # ✅ move to top if needed
 
-            # 사용자 설정에서 페이지당 표시할 메일 수 가져오기 (페이지네이션용)
+            # Get emails-per-page from user settings (for pagination)
             settings = UserSettings.get_or_create(email, 'GENERAL', 'READ')
             items_per_page = settings.settings_data.get('itemsPerPage', 10) if settings else 10
             
-            print(f"[📊 DB메일] {email}의 페이지당 표시할 메일 수 설정: {items_per_page} (페이지: {page}, 오프셋: {offset})")
+            print(f"[📊 DBMail] emails-per-page setting for {email}: {items_per_page} (page: {page}, offset: {offset})")
 
-            # 페이지네이션 적용
+            # Apply pagination
             calculated_offset = (page - 1) * items_per_page + offset
             
             mails = Mail.query.filter_by(user_email=email)\
@@ -37,7 +37,7 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                             .offset(calculated_offset)\
                             .limit(items_per_page).all()
             
-            # 전체 메일 수 조회 (페이지네이션 정보용)
+            # Get total mail count (for pagination info)
             total_count = Mail.query.filter_by(user_email=email).count()
 
             result = [{
@@ -69,22 +69,22 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
             })
 
         except Exception as e:
-            print(f"[❗DB 메일 조회 오류] {str(e)}")
+            print(f"[❗DB mail fetch error] {str(e)}")
             return jsonify({"error": str(e)}), 500
     
     @email_bp.route('/api/emails/sent', methods=['POST'])
     def get_sent_emails():
-        """보낸메일 가져오기 (AI 처리 없음)"""
+        """Fetch sent mails (no AI processing)"""
         try:
             data = request.get_json()
             email = data.get("email")
             count = data.get("count", 5)
-            app_password = data.get("app_password")  # 앱 비밀번호 직접 받기
+            app_password = data.get("app_password")  # receive app password directly
             
             if not session_manager.session_exists(email):
-                return jsonify({"error": "로그인이 필요합니다."}), 401
+                return jsonify({"error": "Login required."}), 401
             
-            # DB에서 기존 보낸메일 확인 (중복 체크용)
+            # Check existing sent mails in DB (for duplicate check)
             from models.tables import Mail
             existing_sent_mails_dict = {}
             existing_sent_mails = Mail.query.filter_by(
@@ -92,7 +92,7 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                 mail_type='sent'
             ).all()
             
-            # 기존 메일을 딕셔너리로 변환 (mail_id를 키로)
+            # Convert existing mails to a dict (keyed by mail_id)
             for mail in existing_sent_mails:
                 existing_sent_mails_dict[mail.mail_id] = {
                     "id": mail.mail_id,
@@ -101,43 +101,43 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                     "date": mail.date.strftime('%Y-%m-%d %H:%M:%S'),
                     "body": mail.body[:1000],
                     "tag": "보낸",
-                    "summary": "(보낸 메일)",
+                    "summary": "(Sent mail)",
                     "classification": "sent",
                     "attachments": [],
                     "has_attachments": False,
                     "attachment_summary": ""
                 }
             
-            print(f"[📤 DB 기존 보낸메일] {len(existing_sent_mails_dict)}개 확인")
+            print(f"[📤 DB existing sent mails] {len(existing_sent_mails_dict)} found")
             
-            # DB에 없으면 Gmail에서 가져오기
-            print(f"[📤 Gmail 보낸메일] 가져오기 시작...")
+            # Fetch from Gmail if not in DB
+            print(f"[📤 Gmail sent mails] starting fetch...")
             
             if not app_password:
-                return jsonify({"error": "앱 비밀번호가 필요합니다."}), 400
+                return jsonify({"error": "App password is required."}), 400
             
             try:
-                # 보낸메일 가져오기 (AI 처리 없음)
+                # Fetch sent mails (no AI processing)
                 sent_emails = email_service.fetch_sent_emails(
-                    email,  # 이메일 직접 사용 
-                    app_password,  # 앱 비밀번호 직접 사용
+                    email,  # use email directly
+                    app_password,  # use app password directly
                     count=count
                 )
                 
                 if sent_emails:
-                    # Gmail 보낸메일과 DB 기존 메일 통합 처리
+                    # Merge Gmail sent mails with existing DB mails
                     processed_emails = []
                     new_emails_saved = 0
                     
                     for email_data in sent_emails:
                         email_id = str(email_data['id'])
                         
-                        # ✅ 기존 메일인지 확인
+                        # ✅ Check whether mail already exists
                         if email_id in existing_sent_mails_dict:
-                            print(f"[🔄 기존 메일] {email_data['subject'][:30]}...")
+                            print(f"[🔄 Existing mail] {email_data['subject'][:30]}...")
                             processed_emails.append(existing_sent_mails_dict[email_id])
                         else:
-                            # ✅ 새 메일만 DB에 저장
+                            # ✅ Save only new mails to DB
                             try:
                                 new_mail = Mail(
                                     mail_id=email_id,
@@ -147,24 +147,24 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                                     date=email_data["date_obj"],
                                     body=email_data["body"],
                                     tag="보낸",
-                                    summary="(보낸 메일)",
+                                    summary="(Sent mail)",
                                     classification="sent",
                                     raw_message=email_data.get('raw_message', ''),
                                     attachments_data='{"summary":"","count":0,"has_attachments":false,"files":[]}',
                                     mail_type='sent'
                                 )
                                 db.session.add(new_mail)
-                                db.session.commit()  # 즉시 커밋으로 중복 방지
-                                print(f"[💾 새 보낸메일 저장] {email_data['subject'][:30]}...")
+                                db.session.commit()  # commit immediately to prevent duplicates
+                                print(f"[💾 New sent mail saved] {email_data['subject'][:30]}...")
                                 new_emails_saved += 1
                             except Exception as save_error:
                                 db.session.rollback()
                                 if "Duplicate entry" in str(save_error):
-                                    print(f"[🔄 중복 감지 건너뛰기] {email_data['subject'][:30]}...")
+                                    print(f"[🔄 Duplicate detected, skipping] {email_data['subject'][:30]}...")
                                 else:
-                                    print(f"[❗ 저장 오류] {email_data['subject'][:30]}...: {str(save_error)}")
+                                    print(f"[❗ Save error] {email_data['subject'][:30]}...: {str(save_error)}")
                             
-                            # 응답용 데이터 추가
+                            # Add data for response
                             processed_emails.append({
                                 "id": email_data["id"],
                                 "subject": email_data["subject"],
@@ -172,14 +172,14 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                                 "date": email_data["date"],
                                 "body": email_data["body"][:1000],
                                 "tag": "보낸",
-                                "summary": "(보낸 메일)",
+                                "summary": "(Sent mail)",
                                 "classification": "sent",
                                 "attachments": [],
                                 "has_attachments": False,
                                 "attachment_summary": ""
                             })
                     
-                    print(f"[📤 보낸메일] 총 {len(processed_emails)}개 처리 완료 (신규 저장: {new_emails_saved}개)")
+                    print(f"[📤 Sent mails] {len(processed_emails)} processed (newly saved: {new_emails_saved})")
                     
                     return jsonify({
                         "emails": processed_emails,
@@ -191,32 +191,32 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                         "emails": [],
                         "source": "gmail_sent",
                         "count": 0,
-                        "message": "보낸메일이 없습니다."
+                        "message": "No sent mails."
                     })
                     
             except Exception as e:
-                print(f"[❗보낸메일 가져오기 오류] {str(e)}")
-                return jsonify({"error": f"보낸메일 가져오기 실패: {str(e)}"}), 500
+                print(f"[❗Sent mail fetch error] {str(e)}")
+                return jsonify({"error": f"Failed to fetch sent mails: {str(e)}"}), 500
                 
         except Exception as e:
-            print(f"[❗보낸메일 API 오류] {str(e)}")
+            print(f"[❗Sent mail API error] {str(e)}")
             return jsonify({"error": str(e)}), 500
     
     @email_bp.route('/api/summary', methods=['POST'])
     def get_email_summary():
-        """이메일 목록 가져오기 (첨부파일 처리 포함)"""
+        """Fetch email list (including attachment processing)"""
         try:
             data = request.get_json()
             username = data.get("email")
             app_password = data.get("app_password")
             
-            # 사용자 세션 확인
+            # Check user session
             if not session_manager.session_exists(username):
-                return jsonify({"error": "로그인이 필요합니다."}), 401
+                return jsonify({"error": "Login required."}), 401
             
-            print(f"[📧 메일 요청] 사용자: {username}")
+            print(f"[📧 Mail request] user: {username}")
             
-            # 날짜 필터링 처리
+            # Handle date filtering
             after_date = data.get("after")
             after_dt = None
             if after_date:
@@ -224,44 +224,44 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                     after_date_clean = after_date.replace("Z", "+00:00")
                     after_dt = datetime.fromisoformat(after_date_clean)
                     after_dt = after_dt.replace(tzinfo=None)
-                    print(f"[📅 필터링 기준] {after_dt} 이후 메일만 가져옴")
+                    print(f"[📅 Filter cutoff] fetching only mails after {after_dt}")
                 except Exception as e:
-                    print("[⚠️ after_date 파싱 실패]", e)
+                    print("[⚠️ Failed to parse after_date]", e)
             
-            # 사용자 설정에서 Gmail 가져오기 개수와 DB 저장 개수 가져오기
+            # Get Gmail fetch count and DB save count from user settings
             from models.tables import UserSettings
             settings = UserSettings.get_or_create(username, 'GENERAL', 'READ')
             
-            print(f"[📊 메일수] {username}의 READ 설정 데이터: {settings.settings_data}")
+            print(f"[📊 MailCount] READ settings data for {username}: {settings.settings_data}")
             
-            # 프론트엔드에서 count 파라미터를 받았으면 우선 사용 (Gmail fetch count)
+            # Prefer the count parameter from the frontend if provided (Gmail fetch count)
             gmail_fetch_count = data.get('count') or (settings.settings_data.get('gmailFetchCount', 1) if settings else 1)
             
-            print(f"[📊 메일수] Gmail 가져오기: {gmail_fetch_count}개")
-            print(f"[📊 메일수] DB 저장: 새 메일 모두 저장 (중복 제외)")
+            print(f"[📊 MailCount] Gmail fetch: {gmail_fetch_count}")
+            print(f"[📊 MailCount] DB save: save all new mails (excluding duplicates)")
             
-            # Gmail에서는 설정된 개수만큼 가져오되, DB 저장은 DB 저장 개수로 제한
+            # Fetch the configured number from Gmail, but limit DB saves to the DB save count
             count = gmail_fetch_count
             
-            print(f"[📊 메일수] 실제 Gmail에서 가져올 메일 수: {count} (after_dt={after_dt is not None})")
+            print(f"[📊 MailCount] actual number of mails to fetch from Gmail: {count} (after_dt={after_dt is not None})")
             
-            # 1. Gmail에서 원본 메일 가져오기 (AI 처리 없음)
-            print(f"[🔍 디버그] Gmail 연결 시도 중...")
+            # 1. Fetch raw mails from Gmail (no AI processing)
+            print(f"[🔍 Debug] attempting Gmail connection...")
             try:
                 raw_emails = email_service.fetch_emails(username, app_password, count, after_dt)
-                print(f"[📥 Gmail] {len(raw_emails)}개 원본 메일 가져옴")
+                print(f"[📥 Gmail] fetched {len(raw_emails)} raw mails")
             except Exception as gmail_error:
-                print(f"[❗ Gmail 연결 실패] {str(gmail_error)}")
-                return jsonify({"error": f"Gmail 연결 실패: {str(gmail_error)}"}), 500
+                print(f"[❗ Gmail connection failed] {str(gmail_error)}")
+                return jsonify({"error": f"Gmail connection failed: {str(gmail_error)}"}), 500
             
-            # 2. DB에서 기존 메일들 조회
-            print(f"[🔍 디버그] DB에서 기존 메일 조회 중...")
+            # 2. Fetch existing mails from DB
+            print(f"[🔍 Debug] fetching existing mails from DB...")
             from models.tables import Mail
             existing_mails = {}
             try:
-                # DB 세션 상태 확인 및 복구
+                # Check and recover DB session state
                 try:
-                    db.session.rollback()  # 이전 에러로 인한 세션 정리
+                    db.session.rollback()  # clean up session after a previous error
                 except:
                     pass
                     
@@ -280,12 +280,12 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                     "has_attachments": json.loads(mail.attachments_data).get('has_attachments', False) if mail.attachments_data else False,
                     "attachment_summary": json.loads(mail.attachments_data).get('summary', '') if mail.attachments_data else ""
                 } for mail in db_mails}
-                print(f"[💾 DB] {len(existing_mails)}개 기존 메일 확인")
+                print(f"[💾 DB] {len(existing_mails)} existing mails found")
             except Exception as e:
-                print(f"[⚠️ DB 조회 실패] {str(e)}")
+                print(f"[⚠️ DB fetch failed] {str(e)}")
                 existing_mails = {}
             
-            # 3. ✅ 통합 처리: Gmail 메일별로 DB 확인 후 AI 처리 결정
+            # 3. ✅ Unified processing: check DB per Gmail mail, then decide on AI processing
             processed_emails = []
             new_emails_processed = 0
             
@@ -293,22 +293,22 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                 try:
                     email_id = str(email_data['id'])
                     
-                    # 🔍 디버깅: Gmail ID와 DB ID 비교 로그 추가
-                    print(f"[🔍 ID 비교] Gmail 메일 ID: {email_id}, 제목: {email_data['subject'][:30]}...")
-                    print(f"[🔍 기존 DB IDs] {list(existing_mails.keys())[:3]}...") # 첫 3개만 표시
+                    # 🔍 Debug: log Gmail ID vs DB ID comparison
+                    print(f"[🔍 ID compare] Gmail mail ID: {email_id}, subject: {email_data['subject'][:30]}...")
+                    print(f"[🔍 Existing DB IDs] {list(existing_mails.keys())[:3]}...") # show first 3 only
                     
-                    # ✅ DB에 있는 메일인지 확인
+                    # ✅ Check whether mail is in DB
                     if email_id in existing_mails:
-                        print(f"[♾️ DB 사용 - ID 매칭됨] {email_data['subject'][:30]}...")
+                        print(f"[♾️ Using DB - ID matched] {email_data['subject'][:30]}...")
                         processed_emails.append(existing_mails[email_id])
                         continue
                     
-                    # ✅ 새 메일 → AI 처리 + DB 저장
+                    # ✅ New mail -> AI processing + DB save
                     mail_type = email_data.get('mail_type', 'inbox')
                     
                     if mail_type == 'sent':
-                        print(f"[📤 보낸메일 - AI 처리 건너뛰기] {email_data['subject'][:30]}...")
-                        # 보낸메일은 기본 정보만 저장
+                        print(f"[📤 Sent mail - skipping AI processing] {email_data['subject'][:30]}...")
+                        # Save only basic info for sent mails
                         classification_result = {'classification': 'sent'}
                         attachments_json = {
                             "summary": "",
@@ -319,20 +319,20 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                         summary = ""
                         todos_json = {"todos": []}
                     else:
-                        print(f"[🤖 AI 처리 시작] {email_data['subject'][:30]}...")
+                        print(f"[🤖 AI processing started] {email_data['subject'][:30]}...")
                         new_emails_processed += 1
                         
-                        # ✅ AI 분류
-                        print(f"[🔍 AI 분류] {email_data['subject'][:30]}...")
+                        # ✅ AI classification
+                        print(f"[🔍 AI classification] {email_data['subject'][:30]}...")
                         try:
                             classification_result = ai_models.classify_email(email_data['body'])
-                            print(f"[✅ 분류 완료] {classification_result['classification']}")
+                            print(f"[✅ Classification complete] {classification_result['classification']}")
                         except Exception as e:
-                            print(f"[❗ AI 분류 오류] {str(e)}")
+                            print(f"[❗ AI classification error] {str(e)}")
                             classification_result = {'classification': 'unknown'}
                     
-                        # ✅ 첨부파일 처리 (받은메일만, AI 요약 생성 전에 먼저 처리)
-                        print(f"[🔍 첨부파일] {email_data['subject'][:30]}...")
+                        # ✅ Process attachments (inbox only, before generating AI summary)
+                        print(f"[🔍 Attachments] {email_data['subject'][:30]}...")
                         attachments_json = {
                             "summary": "",
                             "count": 0,
@@ -355,25 +355,25 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                                         "has_attachments": True,
                                         "files": attachments
                                     }
-                                    print(f"[✅ 첨부파일] {len(attachments)}개 처리 완료")
+                                    print(f"[✅ Attachments] {len(attachments)} processed")
                                 else:
-                                    print(f"[📎 첨부파일] 없음")
+                                    print(f"[📎 Attachments] none")
                             except Exception as e:
-                                print(f"[❗ 첨부파일 오류] {str(e)}")
+                                print(f"[❗ Attachment error] {str(e)}")
                         else:
-                            print(f"[⚠️ raw_message 없음] {email_data['subject'][:30]}...")
+                            print(f"[⚠️ No raw_message] {email_data['subject'][:30]}...")
                     
-                        # ✅ AI 요약 생성 (받은메일만, OCR 텍스트 포함)
-                        print(f"[🔍 AI 요약] {email_data['subject'][:30]}...")
+                        # ✅ Generate AI summary (inbox only, including OCR text)
+                        print(f"[🔍 AI summary] {email_data['subject'][:30]}...")
                         summary = ""
                         try:
                             if not email_data['body']:
-                                summary = "(본문 없음)"
+                                summary = "(No body)"
                             else:
-                                # OCR 텍스트와 이메일 본문 결합
+                                # Combine OCR text with email body
                                 full_content_for_summary = email_data['body']
                                 
-                                # 이미지 OCR 텍스트 추가
+                                # Add image OCR text
                                 if attachments_json.get('files'):
                                     image_texts = []
                                     for attachment in attachments_json['files']:
@@ -386,22 +386,22 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                                     
                                     if image_texts:
                                         full_content_for_summary += f"\n\n--- 첨부 이미지 텍스트 ---\n" + "\n\n".join(image_texts)
-                                        print(f"[🖼️ 요약용 OCR 통합] {len(image_texts)}개 이미지 텍스트 포함")
+                                        print(f"[🖼️ OCR merged for summary] {len(image_texts)} image texts included")
                                 
-                                # OCR 포함된 내용으로 요약 생성
+                                # Generate summary from content including OCR
                                 summary = _summarize_with_qwen(full_content_for_summary, ai_models)
-                                print(f"[✅ 요약 완료] {summary[:50]}...")
+                                print(f"[✅ Summary complete] {summary[:50]}...")
                         except Exception as e:
-                            print(f"[❗ AI 요약 오류] {str(e)}")
-                            summary = "(요약 생성 실패)"
+                            print(f"[❗ AI summary error] {str(e)}")
+                            summary = "(Summary generation failed)"
                         
-                        # ✅ 할일 추출 (받은메일만) - OCR 텍스트 포함
-                        print(f"[📋 할일 추출] {email_data['subject'][:30]}...")
+                        # ✅ Extract todos (inbox only) - including OCR text
+                        print(f"[📋 Todo extraction] {email_data['subject'][:30]}...")
                         try:
-                            # OCR 텍스트와 이메일 본문 결합
+                            # Combine OCR text with email body
                             full_content_for_todo = email_data['body']
                             
-                            # 이미지 OCR 텍스트 추가
+                            # Add image OCR text
                             if attachments_json.get('files'):
                                 image_texts = []
                                 for attachment in attachments_json['files']:
@@ -414,17 +414,17 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                                 
                                 if image_texts:
                                     full_content_for_todo += f"\n\n--- 첨부 이미지 텍스트 ---\n" + "\n\n".join(image_texts)
-                                    print(f"[🖼️ 할일용 OCR 통합] {len(image_texts)}개 이미지 텍스트 포함")
+                                    print(f"[🖼️ OCR merged for todos] {len(image_texts)} image texts included")
                             
                             todo_result = todo_service.extract_todos_from_email(
-                                email_body=full_content_for_todo,  # OCR 텍스트가 포함된 통합 내용
+                                email_body=full_content_for_todo,  # combined content including OCR text
                                 email_subject=email_data['subject'], 
                                 email_from=email_data['from'],
                                 email_date=email_data['date']
                             )
                             
                             if todo_result['success'] and todo_result['todos']:
-                                # 기존 할일과 중복 체크
+                                # Check duplicates against existing todos
                                 existing_todos = Todo.query.filter_by(user_email=username).all()
                                 existing_keys = {f"{todo.title.lower().strip()}_{todo.type}" for todo in existing_todos}
                                 
@@ -433,7 +433,7 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                                     todo_key = f"{todo['title'].lower().strip()}_{todo['type']}"
                                     
                                     if todo_key not in existing_keys:
-                                        # 중복이 아니면 DB 저장
+                                        # Save to DB if not a duplicate
                                         todo_date = None
                                         if todo.get('date'):
                                             try:
@@ -454,23 +454,23 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                                         )
                                         
                                         db.session.add(new_todo)
-                                        existing_keys.add(todo_key)  # 메모리에서도 중복 방지
+                                        existing_keys.add(todo_key)  # also prevent duplicates in memory
                                         new_todos_count += 1
                                 
                                 if new_todos_count > 0:
                                     db.session.commit()
-                                    print(f"[✅ 할일 추출 완료] {new_todos_count}개 새 할일 생성")
+                                    print(f"[✅ Todo extraction complete] {new_todos_count} new todos created")
                                 else:
-                                    print(f"[📋 할일 추출] 중복 없음, 새 할일 없음")
+                                    print(f"[📋 Todo extraction] all duplicates, no new todos")
                             else:
-                                print(f"[📋 할일 추출] 할일 없음")
+                                print(f"[📋 Todo extraction] no todos")
                                 
                         except Exception as e:
-                            print(f"[❗ 할일 추출 오류] {str(e)}")
-                            # 할일 추출 실패해도 이메일 처리는 계속 진행
+                            print(f"[❗ Todo extraction error] {str(e)}")
+                            # Continue processing the email even if todo extraction fails
                             todos_json = {"todos": []}
                     
-                    # 태그 결정 (받은메일만)
+                    # Determine tag (inbox only)
                     if mail_type == 'inbox':
                         tag = "받은"
                         if "important" in classification_result['classification'].lower():
@@ -480,7 +480,7 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                     else:
                         tag = "보낸"
                     
-                    # 메일 본문 처리 (길이 제한만 적용)
+                    # Process mail body (only length limit applied)
                     body_content = email_data["body"][:1000]
                     
                     processed_email = {
@@ -499,43 +499,43 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                     
                     processed_emails.append(processed_email)
                     
-                    # ✅ DB에 새 메일 저장 (모든 새 메일 저장)
-                    print(f"[💾 DB 저장] {email_data['subject'][:30]}...")
+                    # ✅ Save new mail to DB (save all new mails)
+                    print(f"[💾 DB save] {email_data['subject'][:30]}...")
                     try:
                         new_mail = Mail(
                             mail_id=email_id,
                             user_email=username,
                             subject=email_data["subject"],
                             from_=email_data["from"],
-                            date=email_data["date_obj"],  # 날짜 객체 직접 사용
+                            date=email_data["date_obj"],  # use date object directly
                             body=email_data["body"],
                             tag=tag,
                             summary=summary,
                             classification=classification_result['classification'],
                             raw_message=email_data.get('raw_message', ''),
                             attachments_data=json.dumps(attachments_json, ensure_ascii=False),
-                            mail_type=mail_type  # 'inbox' 또는 'sent'
+                            mail_type=mail_type  # 'inbox' or 'sent'
                         )
                         db.session.add(new_mail)
                         db.session.commit()
-                        print(f"[✅ DB 저장 완료] {email_data['subject'][:30]}...")
+                        print(f"[✅ DB save complete] {email_data['subject'][:30]}...")
                         
                     except Exception as db_error:
-                        print(f"[⚠️ DB 저장 실패] {str(db_error)}")
+                        print(f"[⚠️ DB save failed] {str(db_error)}")
                         try:
                             db.session.rollback()
-                            print(f"[🔄 DB 세션 롤백] 계속 진행...")
+                            print(f"[🔄 DB session rollback] continuing...")
                         except:
                             pass
                     
                 except Exception as e:
-                    print(f"[⚠️ 이메일 처리 오류] {str(e)}")
-                    # DB에 있는지 확인 후 기본 처리
+                    print(f"[⚠️ Email processing error] {str(e)}")
+                    # Check DB, then apply basic processing
                     email_id = str(email_data['id'])
                     if email_id in existing_mails:
                         processed_emails.append(existing_mails[email_id])
                     else:
-                        # 기본 처리된 이메일이라도 포함
+                        # Include even basically-processed emails
                         processed_emails.append({
                             "id": email_data["id"],
                             "subject": email_data["subject"],
@@ -543,24 +543,24 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                             "date": email_data["date"],
                             "body": email_data["body"][:1000],
                             "tag": "받은",
-                            "summary": email_data["body"][:150] + "..." if email_data["body"] else "(처리 실패)",
+                            "summary": email_data["body"][:150] + "..." if email_data["body"] else "(Processing failed)",
                             "classification": "unknown",
                             "attachments": [],
                             "has_attachments": False,
                             "attachment_summary": ""
                         })
             
-            # 최신순 정렬
+            # Sort newest first
             processed_emails.sort(key=lambda x: x['date'], reverse=True)
             
-            # 세션 저장 제거 - 모든 데이터는 DB에 저장됨
+            # Session save removed - all data is stored in DB
             
-            print(f"[📊 결과] 사용자: {username}, 총 {len(processed_emails)}개 메일 (신규 AI 처리: {new_emails_processed}개, DB 사용: {len(processed_emails)-new_emails_processed}개)")
+            print(f"[📊 Result] user: {username}, {len(processed_emails)} mails total (newly AI-processed: {new_emails_processed}, from DB: {len(processed_emails)-new_emails_processed})")
             
             return jsonify({
                 "emails": processed_emails,
                 "user_session": session_manager.get_user_key(username)[:8] + "...",
-                "cache_info": f"DB: {len(processed_emails)-new_emails_processed}개, 신규 처리: {new_emails_processed}개",
+                "cache_info": f"DB: {len(processed_emails)-new_emails_processed}, newly processed: {new_emails_processed}",
                 "fetch_info": {
                     "gmail_fetched": len(raw_emails),
                     "processed": len(processed_emails),
@@ -569,12 +569,12 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
             })
             
         except Exception as e:
-            print("[❗에러 발생]", str(e))
+            print("[❗Error occurred]", str(e))
             return jsonify({"error": str(e)}), 500
     
     @email_bp.route('/api/send', methods=['POST'])
     def send_email():
-        """이메일 발송"""
+        """Send email"""
         try:
             data = request.get_json()
             sender_email = data["email"]
@@ -583,27 +583,27 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
             subject = data["subject"]
             body = data["body"]
             
-            # 사용자 세션 확인
+            # Check user session
             if not session_manager.session_exists(sender_email):
-                return jsonify({"error": "로그인이 필요합니다."}), 401
+                return jsonify({"error": "Login required."}), 401
             
-            # 사용자 설정 가져오기
+            # Get user settings
             from models.tables import UserSettings
             
-            # 쓰기 폰트 설정 가져오기
+            # Get write font settings
             write_settings = UserSettings.get_or_create(sender_email, 'GENERAL', 'WRITE')
             font_family = write_settings.settings_data.get('fontFamily', 'Arial') if write_settings else 'Arial'
             font_size = write_settings.settings_data.get('fontSize', '14px') if write_settings else '14px'
             sender_name = write_settings.settings_data.get('senderName', '') if write_settings else ''
             
-            # HTML 형식으로 폰트 스타일 적용
+            # Apply font style in HTML format
             styled_body = f"""
             <div style="font-family: {font_family}; font-size: {font_size};">
                 {body}
             </div>
             """
             
-            # 서명 추가 (활성화된 경우)
+            # Add signature (if enabled)
             from services.signature_service import SignatureService
             signature_result = SignatureService.get_active_signature(sender_email)
             if signature_result['success'] and signature_result['signature']:
@@ -615,36 +615,36 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                 </div>
                 """
             
-            # 보내는 사람 정보 적용 (Gmail 계정 + 사용자 정의 이름)
+            # Apply sender info (Gmail account + custom name)
             if sender_name:
-                # 이름이 있으면 "이름 <Gmail계정>" 형식으로
+                # If a name is set, use the "Name <Gmail account>" format
                 from_header = f"{sender_name} <{sender_email}>"
             else:
                 from_header = sender_email
             
-            # 이메일 발송 (Gmail 계정 사용)
+            # Send email (using Gmail account)
             success = email_service.send_email(
-                sender_email,  # Gmail 계정 사용
+                sender_email,  # use Gmail account
                 app_password, 
                 to, 
                 subject, 
                 styled_body,
-                from_header=from_header,  # 보내는 사람 헤더 추가
-                is_html=True  # HTML 형식으로 전송
+                from_header=from_header,  # add sender header
+                is_html=True  # send as HTML
             )
             
             if success:
-                return jsonify({"message": "✅ 메일 전송 성공"}), 200
+                return jsonify({"message": "✅ Mail sent successfully"}), 200
             else:
-                return jsonify({"error": "메일 전송 실패"}), 500
+                return jsonify({"error": "Failed to send mail"}), 500
                 
         except Exception as e:
-            print("[❗메일 전송 실패]", str(e))
+            print("[❗Mail send failed]", str(e))
             return jsonify({"error": str(e)}), 500
     
     @email_bp.route('/api/email-search', methods=['POST'])
     def search_emails():
-        """이메일 검색"""
+        """Search emails"""
         try:
             data = request.get_json()
             user_input = data.get("user_input", "").strip()
@@ -652,27 +652,27 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
             app_password = data.get("app_password", "")
             
             if not all([user_input, user_email, app_password]):
-                return jsonify({"error": "사용자 입력, 이메일, 앱 비밀번호가 모두 필요합니다."}), 400
+                return jsonify({"error": "User input, email and app password are all required."}), 400
                 
-            # 사용자 세션 확인
+            # Check user session
             if not session_manager.session_exists(user_email):
-                return jsonify({"error": "로그인이 필요합니다."}), 401
+                return jsonify({"error": "Login required."}), 401
             
-            print(f"[🔍 DB 이메일 검색] 사용자: {user_email}, 검색어: {user_input}")
+            print(f"[🔍 DB email search] user: {user_email}, query: {user_input}")
             
-            # ✅ DB에서 직접 검색 (Gmail IMAP 대신)
+            # ✅ Search DB directly (instead of Gmail IMAP)
             from models.tables import Mail
             
             try:
-                # 검색어 처리 (이메일 주소 또는 키워드)
+                # Handle search query (email address or keyword)
                 import re
                 email_pattern = r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b'
                 email_found = re.search(email_pattern, user_input)
                 
                 if email_found:
-                    # 이메일 주소로 검색
+                    # Search by email address
                     search_email = email_found.group()
-                    print(f"[🎯 이메일 주소 검색] {search_email}")
+                    print(f"[🎯 Email address search] {search_email}")
                     
                     db_results = Mail.query.filter(
                         Mail.user_email == user_email,
@@ -680,8 +680,8 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                     ).order_by(Mail.date.desc()).limit(50).all()
                     
                 else:
-                    # 키워드로 제목/내용 검색
-                    print(f"[🎯 키워드 검색] {user_input}")
+                    # Search subject/body by keyword
+                    print(f"[🎯 Keyword search] {user_input}")
                     
                     db_results = Mail.query.filter(
                         Mail.user_email == user_email,
@@ -692,7 +692,7 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                         )
                     ).order_by(Mail.date.desc()).limit(50).all()
                 
-                # 결과 포맷팅
+                # Format results
                 found_emails = []
                 for mail in db_results:
                     found_emails.append({
@@ -705,10 +705,10 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                         "summary": mail.summary
                     })
                 
-                print(f"[✅ DB 검색 완료] {len(found_emails)}개 결과")
+                print(f"[✅ DB search complete] {len(found_emails)} results")
                 
             except Exception as db_error:
-                print(f"[❗ DB 검색 실패] {str(db_error)}")
+                print(f"[❗ DB search failed] {str(db_error)}")
                 found_emails = []
             
             return jsonify({
@@ -722,69 +722,69 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
             })
             
         except Exception as e:
-            print(f"[❗이메일 검색 오류] {str(e)}")
+            print(f"[❗Email search error] {str(e)}")
             return jsonify({"error": str(e)}), 500
     
     @email_bp.route('/api/delete-email', methods=['POST'])
     def delete_email():
-        """이메일 삭제"""
+        """Delete email"""
         try:
             data = request.get_json()
             user_email = data.get("email")
             email_id = data.get("email_id")
             
             if not user_email or not email_id:
-                return jsonify({"error": "이메일과 메일 ID가 필요합니다."}), 400
+                return jsonify({"error": "Email and mail ID are required."}), 400
             
-            # 사용자 세션 확인
+            # Check user session
             if not session_manager.session_exists(user_email):
-                return jsonify({"error": "로그인이 필요합니다."}), 401
+                return jsonify({"error": "Login required."}), 401
             
-            print(f"[🗑️ 메일 삭제 요청] 사용자: {user_email}, 메일 ID: {email_id}")
+            print(f"[🗑️ Mail delete requested] user: {user_email}, mail ID: {email_id}")
             
-            # DB에서 메일 조회 및 삭제
+            # Find and delete mail in DB
             from models.tables import Mail
             
-            # 메일 ID로 조회 시도
+            # Try finding by mail ID
             mail_to_delete = None
             try:
-                # 먼저 숫자 ID로 시도
+                # Try numeric ID first
                 mail_to_delete = Mail.query.filter_by(
                     user_email=user_email,
                     mail_id=int(email_id)
                 ).first()
             except ValueError:
-                # 숫자가 아니면 제목으로 조회
+                # If not numeric, find by subject
                 mail_to_delete = Mail.query.filter_by(
                     user_email=user_email,
                     subject=email_id
                 ).first()
             
             if not mail_to_delete:
-                return jsonify({"error": "삭제할 메일을 찾을 수 없습니다."}), 404
+                return jsonify({"error": "Mail to delete not found."}), 404
             
-            # 메일 삭제
+            # Delete mail
             deleted_subject = mail_to_delete.subject
             db.session.delete(mail_to_delete)
             db.session.commit()
             
-            print(f"[✅ 메일 삭제 완료] 제목: {deleted_subject}")
+            print(f"[✅ Mail deleted] subject: {deleted_subject}")
             
             return jsonify({
                 "success": True,
-                "message": "메일이 삭제되었습니다.",
+                "message": "Mail deleted.",
                 "deleted_subject": deleted_subject
             })
             
         except Exception as e:
-            print(f"[❗메일 삭제 오류] {str(e)}")
+            print(f"[❗Mail delete error] {str(e)}")
             db.session.rollback()
             return jsonify({"error": str(e)}), 500
     
     return email_bp
 
 # def extract_search_target_with_qwen(text, ai_models):
-#     """Qwen을 이용하여 검색 대상 추출"""
+#     """Extract search target using Qwen"""
 #     try:
 #         prompt = (
 #             "<|im_start|>system\nYou are an email assistant. "
@@ -808,7 +808,7 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
         
 #         decoded_output = ai_models.qwen_tokenizer.decode(outputs[0], skip_special_tokens=True)
         
-#         # "assistant" 이후 텍스트만 가져옴
+#         # Take only the text after "assistant"
 #         if "assistant" in decoded_output:
 #             after_assistant = decoded_output.split("assistant")[-1].strip()
 #             prefix = "The user is referring to "
@@ -819,33 +819,33 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
 #         return text
         
 #     except Exception as e:
-#         print(f"[⚠️ Qwen 추출 오류] {str(e)}")
+#         print(f"[⚠️ Qwen extraction error] {str(e)}")
 #         words = text.split()
 #         return " ".join(words[-2:]) if len(words) >= 2 else text
 
 # def _summarize_with_qwen(text, ai_models):
-#     """Qwen 1.5-1.8B 모델로 이메일 본문 요약"""
+#     """Summarize email body with Qwen 1.5-1.8B model"""
 #     try:
-#         # AI 모델이 있는지 확인 후 사용
+#         # Use AI model if available
 #         if ai_models and ai_models.load_qwen_model():
 #             try:
-#                 # 텍스트 길이 제한
+#                 # Text length limit
 #                 safe_text = text[:800]
                 
 #                 prompt = f"""<|im_start|>system
-# 당신은 이메일 요약 전문가입니다.
+# You are an email summarization expert.
 # <|im_end|>
 # <|im_start|>user
-# 다음 이메일 본문을 간단히 요약해주세요:
+# Please briefly summarize the following email body:
 
 # {safe_text}
 
-# 요약 지침:
-# 1. 핵심 내용만 2-3문장으로 요약
-# 2. 80자 이내로 간결하게
-# 3. 한국어로 응답
+# Summary guidelines:
+# 1. Summarize only the key content in 2-3 sentences
+# 2. Keep it concise, within 80 characters
+# 3. Respond in Korean
 
-# 요약:
+# Summary:
 # <|im_end|>
 # <|im_start|>assistant
 # """
@@ -866,7 +866,7 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                 
 #                 generated_text = ai_models.qwen_tokenizer.decode(outputs[0], skip_special_tokens=True)
                 
-#                 # "assistant" 이후 텍스트만 가져오기
+#                 # Take only the text after "assistant"
 #                 if "assistant" in generated_text:
 #                     summary = generated_text.split("assistant")[-1].strip()
 #                 else:
@@ -875,30 +875,30 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
 #                 return summary if summary else text[:150] + "..."
                 
 #             except Exception as e:
-#                 print(f"[⚠️ Qwen 이메일 요약 실패] {str(e)}")
+#                 print(f"[⚠️ Qwen email summary failed] {str(e)}")
         
-#         # Qwen 실패 시 간단한 요약
+#         # Simple summary if Qwen fails
 #         sentences = text.split('.')
 #         important_sentences = [s.strip() for s in sentences[:2] if len(s.strip()) > 10]
 #         return '. '.join(important_sentences) + '.' if important_sentences else text[:150] + "..."
         
 #     except Exception as e:
-#         print(f"[⚠️ 이메일 요약 오류] {str(e)}")
+#         print(f"[⚠️ Email summary error] {str(e)}")
 #         return text[:150] + "..." if len(text) > 150 else text
 
 
-#0824 수정
+#0824 modified
 def extract_search_target_with_qwen(text, ai_models):
-    """Qwen으로 검색 대상 추출 (Genie·NPU 우선, 실패 시 기존 HF)"""
+    """Extract search target with Qwen (Genie/NPU first, falls back to existing HF on failure)"""
     try:
-        # 1) NPU(Genie) 경로
-        print("search NPU 성공")
+        # 1) NPU (Genie) path
+        print("search NPU succeeded")
         return genie_extract_search_target(text)
     except Exception as ge:
-        print(f"[⚠️ Genie 추출 실패] {ge}")
+        print(f"[⚠️ Genie extraction failed] {ge}")
 
     try:
-        # 2) 기존(HF) 경로 (네 기존 코드 그대로)
+        # 2) Existing (HF) path (existing code unchanged)
         prompt = (
             "<|im_start|>system\nYou are an email assistant. "
             "Your job is to extract the email address or name the user is referring to. "
@@ -925,23 +925,23 @@ def extract_search_target_with_qwen(text, ai_models):
                 return result
         return text
     except Exception as e:
-        print(f"[⚠️ Qwen 추출 오류] {str(e)}")
+        print(f"[⚠️ Qwen extraction error] {str(e)}")
         words = text.split()
         return " ".join(words[-2:]) if len(words) >= 2 else text
 
 
 
 def _summarize_with_qwen(text, ai_models):
-    """Qwen 기반 이메일 요약 (Genie·NPU 우선, 실패 시 HF → 규칙기반)"""
+    """Qwen-based email summary (Genie/NPU first, then HF, then rule-based on failure)"""
     try:
-        # 1) NPU(Genie) 경로
-        print("summary NPU 성공")
+        # 1) NPU (Genie) path
+        print("summary NPU succeeded")
         return genie_summarize_email(text, max_words=25, max_chars=800)
     except Exception as ge:
-        print(f"[⚠️ Genie 요약 실패] {ge}")
+        print(f"[⚠️ Genie summary failed] {ge}")
 
     try:
-        # 2) 기존(HF) 경로 (네 기존 코드 그대로)
+        # 2) Existing (HF) path (existing code unchanged)
         if ai_models and ai_models.load_qwen_model():
             safe_text = text[:800]
             prompt = f"""<|im_start|>system
@@ -980,9 +980,9 @@ def _summarize_with_qwen(text, ai_models):
                 summary = generated_text[len(prompt):].strip()
             return summary if summary else text[:150] + "..."
     except Exception as e:
-        print(f"[⚠️ Qwen 이메일 요약 실패] {str(e)}")
+        print(f"[⚠️ Qwen email summary failed] {str(e)}")
 
-    # 3) 최종 fallback
+    # 3) Final fallback
     sentences = text.split('.')
     important = [s.strip() for s in sentences[:2] if len(s.strip()) > 10]
     return '. '.join(important) + '.' if important else (text[:150] + "..." if len(text) > 150 else text)

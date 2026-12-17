@@ -1,4 +1,4 @@
-# services/attachment_service.py - 첨부파일 처리 서비스
+# services/attachment_service.py - attachment processing service
 
 import os
 import io
@@ -7,59 +7,59 @@ import hashlib
 from pathlib import Path
 import numpy as np
 
-#0824 수정
+#0824 modified
 from services.genie_qwen import genie_summarize_document
-#0824 끝
+#0824 end
 
-# 선택적 임포트 - 없는 라이브러리는 비활성화
+# Optional imports - disable features for missing libraries
 try:
     from PIL import Image
     PIL_AVAILABLE = True
 except ImportError:
     PIL_AVAILABLE = False
-    print("[⚠️ PIL/Pillow 없음 - 이미지 처리 비활성화]")
+    print("[⚠️ PIL/Pillow not installed - image processing disabled]")
 
 try:
     import pdfplumber
     PDFPLUMBER_AVAILABLE = True
 except ImportError:
     PDFPLUMBER_AVAILABLE = False
-    print("[⚠️ pdfplumber 없음 - PDF 처리 비활성화]")
+    print("[⚠️ pdfplumber not installed - PDF processing disabled]")
 
 try:
     import PyPDF2
     PYPDF2_AVAILABLE = True
 except ImportError:
     PYPDF2_AVAILABLE = False
-    print("[⚠️ PyPDF2 없음 - PDF 백업 처리 비활성화]")
+    print("[⚠️ PyPDF2 not installed - PDF fallback processing disabled]")
 
 try:
     from docx import Document
     DOCX_AVAILABLE = True
 except ImportError:
     DOCX_AVAILABLE = False
-    print("[⚠️ python-docx 없음 - Word 문서 처리 비활성화]")
+    print("[⚠️ python-docx not installed - Word document processing disabled]")
 
 try:
     from pptx import Presentation
     PPTX_AVAILABLE = True
 except ImportError:
     PPTX_AVAILABLE = False
-    print("[⚠️ python-pptx 없음 - PowerPoint 처리 비활성화]")
+    print("[⚠️ python-pptx not installed - PowerPoint processing disabled]")
 
 try:
     import pandas as pd
     PANDAS_AVAILABLE = True
 except ImportError:
     PANDAS_AVAILABLE = False
-    print("[⚠️ pandas 없음 - Excel 처리 비활성화]")
+    print("[⚠️ pandas not installed - Excel processing disabled]")
 
 try:
     from pdf2image import convert_from_bytes
     PDF2IMAGE_AVAILABLE = True
 except ImportError:
     PDF2IMAGE_AVAILABLE = False
-    print("[⚠️ pdf2image 없음 - PDF OCR 처리 비활성화]")
+    print("[⚠️ pdf2image not installed - PDF OCR processing disabled]")
 
 class AttachmentService:
     def __init__(self, config, ai_models):
@@ -67,7 +67,7 @@ class AttachmentService:
         self.ai_models = ai_models
         self.attachment_cache = {}
         
-        # 사용 가능한 기능 체크
+        # Check available features
         self.features = {
             'image_processing': PIL_AVAILABLE,
             'pdf_processing': PDFPLUMBER_AVAILABLE or PYPDF2_AVAILABLE,
@@ -79,19 +79,19 @@ class AttachmentService:
             'ocr': hasattr(ai_models, 'load_ocr_model')
         }
         
-        print(f"[📎 첨부파일 서비스 초기화] 사용 가능한 기능: {sum(self.features.values())}/{len(self.features)}")
+        print(f"[📎 Attachment service initialized] available features: {sum(self.features.values())}/{len(self.features)}")
     
     def process_email_attachments(self, email_message, email_subject, email_id):
-        """이메일에서 첨부파일을 추출하고 처리 (캐싱 포함)"""
+        """Extract and process attachments from an email (with caching)"""
         cache_key = f"email_{email_id}"
         
-        # 캐시 확인
+        # Check cache
         if cache_key in self.attachment_cache:
-            print(f"[📎 캐시 사용] {email_subject[:30]}...")
+            print(f"[📎 Using cache] {email_subject[:30]}...")
             return self.attachment_cache[cache_key]
         
         attachments = []
-        print(f"[📎 새로운 첨부파일 처리] {email_subject[:30]}...")
+        print(f"[📎 Processing new attachments] {email_subject[:30]}...")
         
         try:
             for part in email_message.walk():
@@ -100,17 +100,17 @@ class AttachmentService:
                     if attachment_info:
                         attachments.append(attachment_info)
         except Exception as e:
-            print(f"[❗첨부파일 워킹 오류] {str(e)}")
+            print(f"[❗Attachment walk error] {str(e)}")
         
-        # 캐시 저장
+        # Save to cache
         self.attachment_cache[cache_key] = attachments
         self._manage_cache_size()
         
-        print(f"[✅ 첨부파일 처리 완료] {len(attachments)}개 처리됨")
+        print(f"[✅ Attachment processing complete] {len(attachments)} processed")
         return attachments
     
     def _process_single_attachment(self, part, email_subject):
-        """개별 첨부파일 처리"""
+        """Process a single attachment"""
         try:
             filename = self._decode_filename(part.get_filename())
             if not filename:
@@ -130,7 +130,7 @@ class AttachmentService:
                 'extension': file_ext
             }
             
-            # 파일 타입별 처리
+            # Handle by file type
             if file_ext in {'.jpg', '.jpeg', '.png', '.bmp', '.tiff', '.tif', '.webp'}:
                 attachment_info.update(self._process_image(attachment_data, filename))
             elif file_ext == '.pdf' or 'pdf' in mime_type:
@@ -147,11 +147,11 @@ class AttachmentService:
             return attachment_info
             
         except Exception as e:
-            print(f"[❗첨부파일 처리 오류] {filename if 'filename' in locals() else 'Unknown'}: {str(e)}")
+            print(f"[❗Attachment processing error] {filename if 'filename' in locals() else 'Unknown'}: {str(e)}")
             return None
     
     def _decode_filename(self, filename):
-        """파일명 디코딩"""
+        """Decode filename"""
         if not filename:
             return None
         
@@ -170,32 +170,32 @@ class AttachmentService:
         return filename
     
     def _process_image(self, attachment_data, filename):
-        """이미지 처리 (YOLO + OCR)"""
+        """Process image (YOLO + OCR)"""
         try:
             if not PIL_AVAILABLE:
                 return {'type': 'image', 'error': 'PIL not available', 'processing_method': 'disabled'}
             
-            # YOLO 객체 인식 (ONNX 우선, PyTorch 폴백)
+            # YOLO object detection (ONNX first, PyTorch fallback)
             yolo_detections = []
             if self.features['yolo']:
-                # ONNX YOLO 시도
+                # Try ONNX YOLO
                 if hasattr(self.ai_models, 'yolo_onnx_session') and self.ai_models.yolo_onnx_session:
-                    print("[🚀 YOLO ONNX] 객체 탐지 시작...")
+                    print("[🚀 YOLO ONNX] starting object detection...")
                     yolo_detections = self._yolo_detect_objects_onnx(attachment_data)
-                # PyTorch YOLO 폴백
+                # PyTorch YOLO fallback
                 elif self.ai_models.load_yolo_model():
-                    print("[🚀 YOLO PyTorch] 객체 탐지 시작 (폴백)...")
+                    print("[🚀 YOLO PyTorch] starting object detection (fallback)...")
                     yolo_detections = self._yolo_detect_objects(attachment_data)
             
-            # OCR 텍스트 추출
+            # OCR text extraction
             ocr_result = {'text': '', 'success': False}
-            print(f"[🔍 OCR 체크] features['ocr']: {self.features['ocr']}")
+            print(f"[🔍 OCR check] features['ocr']: {self.features['ocr']}")
             if self.features['ocr'] and self.ai_models.load_ocr_model():
-                print(f"[🔍 OCR 시작] {filename}")
+                print(f"[🔍 OCR start] {filename}")
                 ocr_result = self._extract_text_with_ocr(attachment_data, filename)
-                print(f"[🔍 OCR 결과] success: {ocr_result.get('success')}, text length: {len(ocr_result.get('text', ''))}")
+                print(f"[🔍 OCR result] success: {ocr_result.get('success')}, text length: {len(ocr_result.get('text', ''))}")
             else:
-                print(f"[⚠️ OCR 건너뜀] features['ocr']: {self.features['ocr']}")
+                print(f"[⚠️ OCR skipped] features['ocr']: {self.features['ocr']}")
             
             result = {
                 'type': 'image',
@@ -207,7 +207,7 @@ class AttachmentService:
                 'processing_method': f"YOLO({len(yolo_detections)}) + OCR({ocr_result.get('success', False)})"
             }
             
-            # 텍스트 요약 생성
+            # Generate text summary
             if ocr_result.get('success') and ocr_result.get('text'):
                 result['text_summary'] = self._summarize_document(
                     ocr_result['text'], filename, 'image_with_text'
@@ -216,19 +216,19 @@ class AttachmentService:
             return result
             
         except Exception as e:
-            print(f"[❗이미지 처리 오류] {str(e)}")
+            print(f"[❗Image processing error] {str(e)}")
             return {'type': 'image', 'error': str(e), 'processing_method': 'failed'}
     
     def _yolo_detect_objects(self, image_data):
-        """YOLO 객체 인식"""
+        """YOLO object detection"""
         try:
             if not PIL_AVAILABLE:
                 return []
             
-            # 이미지 로드 및 전처리
+            # Load and preprocess image
             image = Image.open(io.BytesIO(image_data))
             
-            # RGBA → RGB 변환
+            # RGBA -> RGB conversion
             if image.mode in ['RGBA', 'LA']:
                 rgb_image = Image.new('RGB', image.size, (255, 255, 255))
                 rgb_image.paste(image, mask=image.split()[-1] if image.mode == 'RGBA' else None)
@@ -238,7 +238,7 @@ class AttachmentService:
             
             image_np = np.array(image)
             
-            # YOLO 추론
+            # YOLO inference
             results = self.ai_models.yolo_model(image_np, conf=0.5)
             
             detections = []
@@ -258,19 +258,19 @@ class AttachmentService:
             return detections
             
         except Exception as e:
-            print(f"[❗YOLO 처리 오류] {str(e)}")
+            print(f"[❗YOLO processing error] {str(e)}")
             return []
     
     def _yolo_detect_objects_onnx(self, image_data):
-        """YOLO ONNX 객체 인식"""
+        """YOLO ONNX object detection"""
         try:
             if not PIL_AVAILABLE:
                 return []
             
-            # 이미지 로드 및 전처리
+            # Load and preprocess image
             image = Image.open(io.BytesIO(image_data))
             
-            # RGBA → RGB 변환
+            # RGBA -> RGB conversion
             if image.mode in ['RGBA', 'LA']:
                 rgb_image = Image.new('RGB', image.size, (255, 255, 255))
                 rgb_image.paste(image, mask=image.split()[-1] if image.mode == 'RGBA' else None)
@@ -280,10 +280,10 @@ class AttachmentService:
             
             image_np = np.array(image)
             
-            # YOLO ONNX 추론
+            # YOLO ONNX inference
             detections = self.ai_models.detect_objects_with_yolo_onnx(image_np)
             
-            # bbox 정보 제거하고 attachment_service에서 사용하는 형식으로 변환
+            # Drop bbox info and convert to the format used by attachment_service
             simplified_detections = []
             for det in detections:
                 simplified_detections.append({
@@ -295,81 +295,81 @@ class AttachmentService:
             return simplified_detections
             
         except Exception as e:
-            print(f"[❗YOLO ONNX 처리 오류] {str(e)}")
+            print(f"[❗YOLO ONNX processing error] {str(e)}")
             return []
     
     def _extract_text_with_ocr(self, attachment_data, filename):
-        """OCR 텍스트 추출"""
+        """OCR text extraction"""
         try:
             if not PIL_AVAILABLE:
-                print(f"[❗OCR] PIL 사용 불가능")
+                print(f"[❗OCR] PIL unavailable")
                 return {'text': '', 'success': False, 'error': 'PIL not available'}
             
-            print(f"[🔍 OCR 시작] 파일명: {filename}, 데이터 크기: {len(attachment_data)} bytes")
+            print(f"[🔍 OCR start] filename: {filename}, data size: {len(attachment_data)} bytes")
             
             image = Image.open(io.BytesIO(attachment_data))
-            print(f"[🔍 OCR] 원본 이미지 모드: {image.mode}, 크기: {image.size}")
+            print(f"[🔍 OCR] original image mode: {image.mode}, size: {image.size}")
             
-            # 이미지 전처리
+            # Image preprocessing
             if image.mode in ['RGBA', 'LA']:
-                print(f"[🔍 OCR] 이미지 모드 변환: {image.mode} -> RGB")
+                print(f"[🔍 OCR] image mode conversion: {image.mode} -> RGB")
                 rgb_image = Image.new('RGB', image.size, (255, 255, 255))
                 rgb_image.paste(image, mask=image.split()[-1] if image.mode == 'RGBA' else None)
                 image = rgb_image
             elif image.mode != 'RGB':
-                print(f"[🔍 OCR] 이미지 모드 변환: {image.mode} -> RGB")
+                print(f"[🔍 OCR] image mode conversion: {image.mode} -> RGB")
                 image = image.convert('RGB')
             
-            print(f"[🔍 OCR] 최종 이미지 모드: {image.mode}, 크기: {image.size}")
+            print(f"[🔍 OCR] final image mode: {image.mode}, size: {image.size}")
             image_np = np.array(image)
-            print(f"[🔍 OCR] numpy 배열 형태: {image_np.shape}, dtype: {image_np.dtype}")
+            print(f"[🔍 OCR] numpy array shape: {image_np.shape}, dtype: {image_np.dtype}")
             
-            # OCR 수행 (ONNX 우선, EasyOCR API 폴백)
+            # Run OCR (ONNX first, EasyOCR API fallback)
             result = None
             
-            # NPU 우선, ONNX 폴백 처리 (extract_text_from_image_onnx가 내부적으로 NPU 우선 처리함)
+            # NPU first, ONNX fallback (extract_text_from_image_onnx handles NPU-first internally)
             if ((hasattr(self.ai_models, 'npu_detector_session') and self.ai_models.npu_detector_session and
                  hasattr(self.ai_models, 'npu_recognizer_session') and self.ai_models.npu_recognizer_session) or
                 (hasattr(self.ai_models, 'easyocr_detector_session') and self.ai_models.easyocr_detector_session and
                  hasattr(self.ai_models, 'easyocr_recognizer_session') and self.ai_models.easyocr_recognizer_session)):
-                print(f"[🚀 OCR] NPU/ONNX 텍스트 추출 시작...")
+                print(f"[🚀 OCR] starting NPU/ONNX text extraction...")
                 result = self.ai_models.extract_text_from_image_onnx(image_np)
                 if result:
-                    print(f"[📋 Attachment] OCR 결과 수신 - {len(result)}개 텍스트 영역")
+                    print(f"[📋 Attachment] OCR result received - {len(result)} text regions")
                     if result:
-                        print(f"[📊 Attachment] 첫 번째 결과: {result[0]}")
+                        print(f"[📊 Attachment] first result: {result[0]}")
                 else:
-                    print(f"[❌ Attachment] OCR 결과 없음")
+                    print(f"[❌ Attachment] no OCR result")
                     result = []
             else:
                 detector_loaded = hasattr(self.ai_models, 'easyocr_detector_session') and self.ai_models.easyocr_detector_session
                 recognizer_loaded = hasattr(self.ai_models, 'easyocr_recognizer_session') and self.ai_models.easyocr_recognizer_session
-                print(f"[❌ OCR] ONNX OCR 모델이 로딩되지 않음 - Detector: {detector_loaded}, Recognizer: {recognizer_loaded}")
+                print(f"[❌ OCR] ONNX OCR model not loaded - Detector: {detector_loaded}, Recognizer: {recognizer_loaded}")
                 result = []
             
             if result:
-                print(f"[🔍 OCR] 첫 번째 결과 예시: {result[0] if result else 'None'}")
+                print(f"[🔍 OCR] first result example: {result[0] if result else 'None'}")
             
             text = ""
             confident_detections = 0
             for i, detection in enumerate(result):
-                print(f"[🔍 OCR] 탐지 {i+1}: {detection}")
+                print(f"[🔍 OCR] detection {i+1}: {detection}")
                 if len(detection) >= 3:
                     text_content = detection[1]
                     confidence = detection[2]
-                    print(f"[🔍 OCR] 텍스트: '{text_content}', 신뢰도: {confidence:.3f}")
+                    print(f"[🔍 OCR] text: '{text_content}', confidence: {confidence:.3f}")
                     if confidence > 0.3:
                         text += text_content + " "
                         confident_detections += 1
-                        print(f"[✅ OCR] 추가됨 (신뢰도 {confidence:.3f}): {text_content}")
+                        print(f"[✅ OCR] added (confidence {confidence:.3f}): {text_content}")
                     else:
-                        print(f"[❌ OCR] 낮은 신뢰도로 제외: {text_content}")
+                        print(f"[❌ OCR] excluded due to low confidence: {text_content}")
             
             final_text = text.strip()
             success = bool(final_text)
             
-            print(f"[🔍 OCR 최종 결과] 성공: {success}, 신뢰도 높은 탐지: {confident_detections}, 최종 텍스트 길이: {len(final_text)}")
-            print(f"[🔍 OCR 최종 텍스트] '{final_text[:100]}{'...' if len(final_text) > 100 else ''}'")
+            print(f"[🔍 OCR final result] success: {success}, confident detections: {confident_detections}, final text length: {len(final_text)}")
+            print(f"[🔍 OCR final text] '{final_text[:100]}{'...' if len(final_text) > 100 else ''}'")
             
             return {
                 'text': final_text,
@@ -380,18 +380,18 @@ class AttachmentService:
             }
             
         except Exception as e:
-            print(f"[❗OCR 예외] {str(e)}")
+            print(f"[❗OCR exception] {str(e)}")
             import traceback
-            print(f"[❗OCR 스택트레이스] {traceback.format_exc()}")
+            print(f"[❗OCR stack trace] {traceback.format_exc()}")
             return {'text': '', 'success': False, 'error': str(e)}
     
     def _process_pdf(self, attachment_data, filename):
-        """PDF 처리"""
+        """Process PDF"""
         if not PDFPLUMBER_AVAILABLE and not PYPDF2_AVAILABLE:
             return {'type': 'document_pdf', 'error': 'PDF libraries not available', 'extraction_success': False}
         
         try:
-            # pdfplumber로 텍스트 추출 시도
+            # Try extracting text with pdfplumber
             if PDFPLUMBER_AVAILABLE:
                 with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as temp_file:
                     temp_file.write(attachment_data)
@@ -414,7 +414,7 @@ class AttachmentService:
                             'pages': len(pdf.pages)
                         }
                         
-                        # 문서 요약 생성
+                        # Generate document summary
                         result['document_summary'] = self._summarize_document(
                             text, filename, 'PDF 보고서'
                         )
@@ -422,25 +422,25 @@ class AttachmentService:
                         return result
                         
                 except Exception as e:
-                    print(f"[⚠️ pdfplumber 실패] {str(e)}")
+                    print(f"[⚠️ pdfplumber failed] {str(e)}")
                 finally:
                     try:
                         os.unlink(temp_file_path)
                     except:
                         pass
             
-            # PyPDF2로 재시도
+            # Retry with PyPDF2
             if PYPDF2_AVAILABLE:
                 return self._process_pdf_fallback(attachment_data, filename)
             
             return {'type': 'document_pdf', 'extraction_success': False, 'error': 'No PDF library available'}
             
         except Exception as e:
-            print(f"[❗PDF 처리 오류] {str(e)}")
+            print(f"[❗PDF processing error] {str(e)}")
             return {'type': 'document_pdf', 'error': str(e), 'extraction_success': False}
     
     def _process_pdf_fallback(self, attachment_data, filename):
-        """PDF 대체 처리 (PyPDF2)"""
+        """PDF fallback processing (PyPDF2)"""
         try:
             with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as temp_file:
                 temp_file.write(attachment_data)
@@ -480,7 +480,7 @@ class AttachmentService:
                 pass
     
     def _process_docx(self, attachment_data, filename):
-        """Word 문서 처리"""
+        """Process Word document"""
         if not DOCX_AVAILABLE:
             return {'type': 'document_word', 'error': 'python-docx not available', 'extraction_success': False}
         
@@ -496,7 +496,7 @@ class AttachmentService:
                 if paragraph.text.strip():
                     text += paragraph.text + "\n"
             
-            # 표 내용도 추출
+            # Also extract table contents
             for table in doc.tables:
                 text += "\n=== 표 데이터 ===\n"
                 for row in table.rows:
@@ -533,7 +533,7 @@ class AttachmentService:
                 pass
     
     def _process_pptx(self, attachment_data, filename):
-        """PowerPoint 처리"""
+        """Process PowerPoint"""
         if not PPTX_AVAILABLE:
             return {'type': 'document_presentation', 'error': 'python-pptx not available', 'extraction_success': False}
         
@@ -588,7 +588,7 @@ class AttachmentService:
                 pass
     
     def _process_xlsx(self, attachment_data, filename):
-        """Excel 처리"""
+        """Process Excel"""
         if not PANDAS_AVAILABLE:
             return {'type': 'document_spreadsheet', 'error': 'pandas not available', 'extraction_success': False}
         
@@ -649,31 +649,31 @@ class AttachmentService:
                 pass
     
 #     def _summarize_document(self, text, filename, file_type):
-#         """문서 요약 생성 (Qwen 1.5-1.8B 모델 사용)"""
+#         """Generate document summary (uses Qwen 1.5-1.8B model)"""
 #         try:
 #             if len(text) > 600:
 #                 text = text[:600]
             
-#             # Qwen 모델로 요약 시도
+#             # Try summarizing with Qwen model
 #             if self.ai_models.load_qwen_model():
 #                 try:
 #                     prompt = f"""<|im_start|>system
-# 당신은 문서 요약 전문가입니다.
+# You are a document summarization expert.
 # <|im_end|>
 # <|im_start|>user
-# 다음은 '{filename}' 파일의 내용입니다. 이 문서를 요약해주세요.
+# Below is the content of the file '{filename}'. Please summarize this document.
 
-# 파일 형식: {file_type}
-# 내용:
+# File type: {file_type}
+# Content:
 # {text}
 
-# 요약 지침:
-# 1. 주요 내용을 3-5개 포인트로 요약
-# 2. 핵심 키워드와 수치 포함
-# 3. 150자 이내로 간결하게
-# 4. 한국어로 응답
+# Summary guidelines:
+# 1. Summarize the main content in 3-5 points
+# 2. Include key keywords and figures
+# 3. Keep it concise, within 150 characters
+# 4. Respond in Korean
 
-# 요약:
+# Summary:
 # <|im_end|>
 # <|im_start|>assistant
 # """
@@ -694,7 +694,7 @@ class AttachmentService:
                     
 #                     generated_text = self.ai_models.qwen_tokenizer.decode(outputs[0], skip_special_tokens=True)
                     
-#                     # "assistant" 이후 텍스트만 가져오기
+#                     # Take only the text after "assistant"
 #                     if "assistant" in generated_text:
 #                         summary = generated_text.split("assistant")[-1].strip()
 #                     else:
@@ -703,27 +703,27 @@ class AttachmentService:
 #                     return summary if summary else text[:200] + "..."
                     
 #                 except Exception as e:
-#                     print(f"[⚠️ Qwen 문서 요약 실패] {str(e)}")
+#                     print(f"[⚠️ Qwen document summary failed] {str(e)}")
             
-#             # Qwen 실패 시 간단한 요약으로 fallback
+#             # Fall back to a simple summary if Qwen fails
 #             sentences = text.split('.')
 #             important_sentences = [s.strip() for s in sentences[:3] if len(s.strip()) > 10]
 #             return '. '.join(important_sentences) + '.' if important_sentences else text[:200] + "..."
                 
 #         except Exception as e:
-#             print(f"[⚠️ 문서 요약 오류] {str(e)}")
+#             print(f"[⚠️ Document summary error] {str(e)}")
 #             return text[:200] + "..." if len(text) > 200 else text
 
-    #0824 수정
+    #0824 modified
      
     def _summarize_document(self, text, filename, file_type):
-        """문서 요약 생성 (Qwen 1.5-1.8B 모델 사용)"""
+        """Generate document summary (uses Qwen 1.5-1.8B model)"""
         try:
-        # 1) NPU(Genie) 경로
-            print("문서 요약 NPU 성공 ")
+        # 1) NPU (Genie) path
+            print("Document summary via NPU succeeded ")
             return genie_summarize_document(text, filename, file_type, max_words=25, max_chars=800)
         except Exception as ge:
-            print(f"[⚠️ Genie 요약 실패] {ge}")
+            print(f"[⚠️ Genie summary failed] {ge}")
 
 
         
@@ -731,7 +731,7 @@ class AttachmentService:
             if len(text) > 600:
                 text = text[:600]
             
-            # Qwen 모델로 요약 시도
+            # Try summarizing with Qwen model
             if self.ai_models.load_qwen_model():
                 try:
                     prompt = f"""<|im_start|>system
@@ -771,7 +771,7 @@ class AttachmentService:
                     
                     generated_text = self.ai_models.qwen_tokenizer.decode(outputs[0], skip_special_tokens=True)
                     
-                    # "assistant" 이후 텍스트만 가져오기
+                    # Take only the text after "assistant"
                     if "assistant" in generated_text:
                         summary = generated_text.split("assistant")[-1].strip()
                     else:
@@ -780,33 +780,33 @@ class AttachmentService:
                     return summary if summary else text[:200] + "..."
                     
                 except Exception as e:
-                    print(f"[⚠️ Qwen 문서 요약 실패] {str(e)}")
+                    print(f"[⚠️ Qwen document summary failed] {str(e)}")
             
-            # Qwen 실패 시 간단한 요약으로 fallback
+            # Fall back to a simple summary if Qwen fails
             sentences = text.split('.')
             important_sentences = [s.strip() for s in sentences[:3] if len(s.strip()) > 10]
             return '. '.join(important_sentences) + '.' if important_sentences else text[:200] + "..."
                 
         except Exception as e:
-            print(f"[⚠️ 문서 요약 오류] {str(e)}")
+            print(f"[⚠️ Document summary error] {str(e)}")
             return text[:200] + "..." if len(text) > 200 else text
       
     
     def _manage_cache_size(self):
-        """캐시 크기 관리"""
+        """Manage cache size"""
         if len(self.attachment_cache) > self.config.MAX_CACHE_SIZE:
             oldest_key = next(iter(self.attachment_cache))
             del self.attachment_cache[oldest_key]
-            print(f"[🗑️ 캐시 정리] 오래된 항목 삭제: {oldest_key}")
+            print(f"[🗑️ Cache cleanup] removing oldest entry: {oldest_key}")
     
     def generate_attachment_summary(self, attachments):
-        """첨부파일 요약 생성"""
+        """Generate attachment summary"""
         if not attachments:
             return ""
         
         total_files = len(attachments)
         
-        # 파일 타입별 분류
+        # Classify by file type
         images = [att for att in attachments if att.get('type') == 'image']
         documents = [att for att in attachments if att.get('type', '').startswith('document_')]
         others = [att for att in attachments if att.get('type') not in ['image'] and not att.get('type', '').startswith('document_')]
@@ -818,12 +818,12 @@ class AttachmentService:
             ocr_texts = [att for att in images if att.get('ocr_success')]
             
             if total_objects > 0:
-                summary_parts.append(f"이미지 {len(images)}개({total_objects}개 객체)")
+                summary_parts.append(f"{len(images)} images ({total_objects} objects)")
             else:
-                summary_parts.append(f"이미지 {len(images)}개")
+                summary_parts.append(f"{len(images)} images")
                 
             if ocr_texts:
-                summary_parts.append(f"텍스트 추출 {len(ocr_texts)}개")
+                summary_parts.append(f"{len(ocr_texts)} text extractions")
         
         if documents:
             doc_types = {}
@@ -844,25 +844,25 @@ class AttachmentService:
                     'spreadsheet': 'Excel'
                 }
                 type_name = type_names.get(doc_type, doc_type.upper())
-                summary_parts.append(f"{type_name} {count}개")
+                summary_parts.append(f"{count} {type_name}")
             
             if successful_extractions > 0:
-                summary_parts.append(f"요약 가능 {successful_extractions}개")
+                summary_parts.append(f"{successful_extractions} summarizable")
         
         if others:
-            summary_parts.append(f"기타 {len(others)}개")
+            summary_parts.append(f"{len(others)} other")
         
         if summary_parts:
-            return f"📎 {total_files}개 파일: " + ", ".join(summary_parts)
+            return f"📎 {total_files} files: " + ", ".join(summary_parts)
         else:
-            return f"📎 {total_files}개 파일"
+            return f"📎 {total_files} files"
     
     def clear_cache(self):
-        """캐시 초기화"""
+        """Clear cache"""
         cache_count = len(self.attachment_cache)
         self.attachment_cache.clear()
         return cache_count
     
     def get_available_features(self):
-        """사용 가능한 기능 목록 반환"""
+        """Return list of available features"""
         return self.features

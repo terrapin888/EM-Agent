@@ -1,27 +1,27 @@
 """
-설정을 실제 이메일 서비스에 적용하는 서비스
+Service that applies settings to the actual email service
 """
 from models.tables import UserSettingsV2
 from models.db import db
 
 class SettingsApplyService:
-    """설정 적용 서비스"""
+    """Settings apply service"""
     
     @staticmethod
     def get_read_settings(user_email):
-        """읽기 설정 가져오기"""
+        """Get read settings"""
         settings = UserSettingsV2.get_or_create(user_email, 'GENERAL', 'READ')
         return settings.settings_data
     
     @staticmethod
     def get_write_settings(user_email):
-        """쓰기 설정 가져오기"""
+        """Get write settings"""
         settings = UserSettingsV2.get_or_create(user_email, 'GENERAL', 'WRITE')
         return settings.settings_data
     
     @staticmethod
     def apply_list_view_settings(user_email):
-        """목록 뷰 설정 적용"""
+        """Apply list view settings"""
         settings = SettingsApplyService.get_read_settings(user_email)
         
         return {
@@ -32,17 +32,17 @@ class SettingsApplyService:
     
     @staticmethod
     def apply_mail_view_settings(user_email):
-        """메일 보기 설정 적용"""
+        """Apply mail view settings"""
         settings = SettingsApplyService.get_read_settings(user_email)
         
         return {
-            'externalContent': 'always',  # 항상 외부 콘텐츠 표시
+            'externalContent': 'always',  # always show external content
             'afterAction': settings.get('afterAction', 'toList')
         }
     
     @staticmethod
     def apply_compose_settings(user_email):
-        """메일 작성 설정 적용"""
+        """Apply mail compose settings"""
         settings = SettingsApplyService.get_write_settings(user_email)
         
         compose_settings = {
@@ -60,7 +60,7 @@ class SettingsApplyService:
             'delayMinutes': settings.get('delayMinutes', 5)
         }
         
-        # 보내는 이메일이 비어있으면 사용자 이메일 사용
+        # Use the user's email if the sender email is empty
         if not compose_settings['senderEmail']:
             compose_settings['senderEmail'] = user_email
             
@@ -68,7 +68,7 @@ class SettingsApplyService:
     
     @staticmethod
     def should_preview_mail(user_email, mail_data):
-        """메일 미리보기 여부 결정"""
+        """Decide whether to preview mail"""
         settings = SettingsApplyService.get_write_settings(user_email)
         preview_mode = settings.get('previewMode', 'none')
         
@@ -77,14 +77,14 @@ class SettingsApplyService:
         elif preview_mode == 'all':
             return True
         elif preview_mode == 'important':
-            # 중요 메일 체크 로직
+            # Important mail check logic
             conditions = settings.get('previewConditions', [])
             
-            # 중요 메일(!) 체크
+            # Check for important mail (!)
             if 'importantMail' in conditions and mail_data.get('important'):
                 return True
             
-            # 외부 수신인 체크
+            # Check for external recipients
             if 'externalRecipient' in conditions:
                 recipients = mail_data.get('recipients', [])
                 sender_domain = user_email.split('@')[1]
@@ -96,7 +96,7 @@ class SettingsApplyService:
     
     @staticmethod
     def get_delayed_send_time(user_email):
-        """대기 발송 시간 가져오기 (분 단위)"""
+        """Get delayed send time (minutes)"""
         settings = SettingsApplyService.get_write_settings(user_email)
         
         if settings.get('delayedSend', 'disabled') == 'enabled':
@@ -105,7 +105,7 @@ class SettingsApplyService:
     
     @staticmethod
     def should_include_me_in_mail(user_email):
-        """나를 포함할지 여부와 방법 반환"""
+        """Return whether and how to include myself"""
         settings = SettingsApplyService.get_write_settings(user_email)
         include_me = settings.get('includeMe', 'none')
         
@@ -116,32 +116,32 @@ class SettingsApplyService:
     
     @staticmethod
     def get_signature_settings(user_email):
-        """서명 설정 가져오기"""
+        """Get signature settings"""
         settings = UserSettingsV2.get_or_create(user_email, 'MY_EMAIL', 'SIGNATURE')
         return settings.settings_data
     
     @staticmethod
     def get_spam_settings(user_email):
-        """스팸 설정 가져오기"""
+        """Get spam settings"""
         settings = UserSettingsV2.get_or_create(user_email, 'MY_EMAIL', 'SPAM_SETTINGS')
         return settings.settings_data
     
     @staticmethod
     def get_auto_classification_settings(user_email):
-        """자동 분류 설정 가져오기"""
+        """Get auto-classification settings"""
         settings = UserSettingsV2.get_or_create(user_email, 'MY_EMAIL', 'AUTO_CLASSIFICATION')
         return settings.settings_data
     
     @staticmethod
     def after_delete_action(user_email):
-        """삭제 후 동작 가져오기"""
+        """Get post-delete action"""
         settings = SettingsApplyService.get_read_settings(user_email)
         return settings.get('afterAction', 'toList')
     
     @staticmethod
     def should_show_external_content(user_email):
-        """외부 콘텐츠 표시 여부"""
-        # 항상 외부 콘텐츠 표시, 경고 없음
+        """Whether to show external content"""
+        # Always show external content, no warning
         return {
             'show': True,
             'confirm': False

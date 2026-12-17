@@ -1,6 +1,6 @@
 
 
-# #0824 수정
+# #0824 modified
 import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM, pipeline
 from ultralytics import YOLO
@@ -9,7 +9,7 @@ import os
 import onnxruntime as ort
 import numpy as np
 
-# ---- 추가 임포트 (서브프로세스/임시파일/직렬화 용) ----
+# ---- Additional imports (for subprocess/tempfile/serialization) ----
 import subprocess
 import tempfile
 import json
@@ -17,21 +17,21 @@ import sys
 import textwrap
 from pathlib import Path
 
-# ONNX 모델 설정
-USE_ONNX = True  # True: ONNX 모델 사용, False: Nomic API 사용
+# ONNX model settings
+USE_ONNX = True  # True: use ONNX model, False: use Nomic API
 ONNX_MODEL_PATH = "C:/EMpilot/MailPilot_back/models/onnx_model/nomic_embed_text/model.onnx"
 EASYOCR_DETECTOR_PATH = "C:/EMpilot/MailPilot_back/models/onnx_model/easyocr-easyocrdetector/model.onnx"
 EASYOCR_RECOGNIZER_PATH = "C:/EMpilot/MailPilot_back/models/onnx_model/easyocr-easyocrrecognizer/model.onnx"
 YOLO_ONNX_PATH = "C:/EMpilot/MailPilot_back/models/onnx_model/yolo/model.onnx"
-USE_EASYOCR_ONNX = True  # True: EasyOCR ONNX 사용, False: EasyOCR API 사용
-USE_YOLO_ONNX = True  # True: YOLO ONNX 사용, False: PyTorch YOLO 사용
+USE_EASYOCR_ONNX = True  # True: use EasyOCR ONNX, False: use EasyOCR API
+USE_YOLO_ONNX = True  # True: use YOLO ONNX, False: use PyTorch YOLO
 
-# ----- NPU(QNN) 외부 실행에 필요한 경로(네 환경에 맞게 기본값 세팅) -----
-QNN_DIR_PATH = r"C:\WoS_AI"  # ORT_QNN_Setup을 했던 루트
-QNN_ONNX_MODEL_PATH = r"C:\WoS_AI\Models\nomic\model.onnx\model.onnx"  # NPU에서 쓸 nomic onnx
-QNN_SETUP_PS1 = r"C:\WoS_AI\Downloads\Setup_Scripts\ort_setup.ps1"     # Activate_ORT_QNN_VENV 있는 스크립트
+# ----- Paths needed for external NPU (QNN) execution (defaults set for your environment) -----
+QNN_DIR_PATH = r"C:\WoS_AI"  # root where ORT_QNN_Setup was done
+QNN_ONNX_MODEL_PATH = r"C:\WoS_AI\Models\nomic\model.onnx\model.onnx"  # nomic onnx used on NPU
+QNN_SETUP_PS1 = r"C:\WoS_AI\Downloads\Setup_Scripts\ort_setup.ps1"     # script containing Activate_ORT_QNN_VENV
 
-# Nomic API (폴백용)
+# Nomic API (fallback)
 try:
     from nomic import embed, login
     NOMIC_API_AVAILABLE = True
@@ -42,99 +42,99 @@ class AIModels:
     def __init__(self, config):
         self.config = config
         
-        # 모델 인스턴스들
+        # Model instances
         self.yolo_model = None
         self.qwen_model = None
         self.qwen_tokenizer = None
         self.ocr_reader = None
         self.summarizer = None
         
-        # ONNX 모델 초기화
+        # Initialize ONNX models
         self.onnx_session = None
         self.bert_tokenizer = None
         self.easyocr_detector_session = None
         self.easyocr_recognizer_session = None
         self.yolo_onnx_session = None
         
-        # NPU 세션 추가 (완전한 NPU 파이프라인)
+        # Add NPU sessions (full NPU pipeline)
         self.npu_detector_session = None
         self.npu_recognizer_session = None
         self.npu_yolo_session = None
         
-        # Nomic ONNX 모델 (GPU 우선, CPU 폴백)
+        # Nomic ONNX model (GPU first, CPU fallback)
         if USE_ONNX and os.path.exists(ONNX_MODEL_PATH):
-            self.onnx_session = self._load_onnx_model(ONNX_MODEL_PATH, "Nomic 임베딩")
+            self.onnx_session = self._load_onnx_model(ONNX_MODEL_PATH, "Nomic embedding")
             if self.onnx_session:
                 try:
-                    # (이름은 그대로 유지) nomic 토크나이저로 교체해 정확도 맞춤
+                    # (name kept as-is) switched to the nomic tokenizer for matching accuracy
                     self.bert_tokenizer = AutoTokenizer.from_pretrained("nomic-ai/nomic-embed-text-v1.5", use_fast=True)
                     self._reset_console_color()
-                    print("[✅ ONNX] Nomic 모델 로딩 완료!")
+                    print("[✅ ONNX] Nomic model loaded!")
                 except Exception as e:
                     self._reset_console_color()
-                    print(f"[❌ ONNX] Nomic 토크나이저 로딩 실패: {e}")
+                    print(f"[❌ ONNX] Failed to load Nomic tokenizer: {e}")
                     self.onnx_session = None
         
-        # EasyOCR ONNX 모델 (GPU 우선, CPU 폴백)
+        # EasyOCR ONNX models (GPU first, CPU fallback)
         if USE_EASYOCR_ONNX:
             if os.path.exists(EASYOCR_DETECTOR_PATH):
                 self.easyocr_detector_session = self._load_onnx_model(EASYOCR_DETECTOR_PATH, "EasyOCR Detector")
                 if self.easyocr_detector_session:
-                    print("[✅ EasyOCR] Detector 모델 로딩 완료!")
+                    print("[✅ EasyOCR] Detector model loaded!")
                 else:
-                    print("[❌ EasyOCR] Detector 모델 로딩 실패!")
+                    print("[❌ EasyOCR] Failed to load Detector model!")
                 self._reset_console_color()
             else:
-                print(f"[❌ EasyOCR] Detector 모델 파일 없음: {EASYOCR_DETECTOR_PATH}")
+                print(f"[❌ EasyOCR] Detector model file not found: {EASYOCR_DETECTOR_PATH}")
             
             if os.path.exists(EASYOCR_RECOGNIZER_PATH):
                 self.easyocr_recognizer_session = self._load_onnx_model(EASYOCR_RECOGNIZER_PATH, "EasyOCR Recognizer")
                 if self.easyocr_recognizer_session:
-                    print("[✅ EasyOCR] Recognizer 모델 로딩 완료!")
+                    print("[✅ EasyOCR] Recognizer model loaded!")
                 else:
-                    print("[❌ EasyOCR] Recognizer 모델 로딩 실패!")
+                    print("[❌ EasyOCR] Failed to load Recognizer model!")
                 self._reset_console_color()
             else:
-                print(f"[❌ EasyOCR] Recognizer 모델 파일 없음: {EASYOCR_RECOGNIZER_PATH}")
+                print(f"[❌ EasyOCR] Recognizer model file not found: {EASYOCR_RECOGNIZER_PATH}")
         
-        # YOLO ONNX 모델 (GPU 우선, CPU 폴백)
+        # YOLO ONNX model (GPU first, CPU fallback)
         if USE_YOLO_ONNX and os.path.exists(YOLO_ONNX_PATH):
             try:
-                self.yolo_onnx_session = self._load_onnx_model(YOLO_ONNX_PATH, "YOLOv11 객체탐지")
+                self.yolo_onnx_session = self._load_onnx_model(YOLO_ONNX_PATH, "YOLOv11 object detection")
             except Exception as e:
-                print(f"[⚠️ YOLO] GPU 로딩 실패, CPU로 재시도: {e}")
-                # CPU로만 로드
+                print(f"[⚠️ YOLO] GPU load failed, retrying on CPU: {e}")
+                # Load on CPU only
                 self.yolo_onnx_session = ort.InferenceSession(
                     YOLO_ONNX_PATH,
                     providers=['CPUExecutionProvider']
                 )
-                print("[✅ YOLO] CPU 로딩 완료!")
-            self._reset_console_color()  # YOLO 로딩 후에도 색상 리셋
+                print("[✅ YOLO] Loaded on CPU!")
+            self._reset_console_color()  # reset colors after YOLO loading too
         
-        # NPU 세션 로딩 시도 (QNN 직접 사용)
+        # Try loading NPU sessions (using QNN directly)
         if USE_EASYOCR_ONNX:
             if os.path.exists(EASYOCR_DETECTOR_PATH) and os.path.exists(EASYOCR_RECOGNIZER_PATH):
                 self._try_load_npu_sessions()
         
-        # Nomic API 로그인 (폴백용)
+        # Nomic API login (fallback)
         if NOMIC_API_AVAILABLE and not self.onnx_session:
             try:
                 login(token=config.NOMIC_TOKEN)
-                print("[✅ Nomic API 로그인 완료]")
+                print("[✅ Nomic API login complete]")
             except:
-                print("[⚠️ Nomic API 로그인 실패]")
+                print("[⚠️ Nomic API login failed]")
     
     def _reset_console_color(self):
-        """콘솔 색상 리셋 (ONNX 에러 후 색상 복구)"""
+        """Reset console colors (restore colors after ONNX errors)"""
         import sys
         if sys.platform == "win32":
             import os
-            os.system('')  # Windows 콘솔 ANSI 활성화
-        print('\033[0m', end='')  # ANSI 리셋 코드
+            os.system('')  # enable ANSI on Windows console
+        print('\033[0m', end='')  # ANSI reset code
     
     def _load_onnx_model(self, model_path, model_name):
-        """ONNX 모델 로딩 (GPU 우선, CPU 폴백)"""
-        # ONNX 로그 레벨을 WARNING으로 설정 (에러 메시지 숨김)
+        """Load ONNX model (GPU first, CPU fallback)"""
+        # Set ONNX log level to WARNING (hide error messages)
         ort.set_default_logger_severity(3)  # 0=VERBOSE, 1=INFO, 2=WARNING, 3=ERROR, 4=FATAL
         
         providers_to_try = [
@@ -145,7 +145,7 @@ class AIModels:
         for provider_name, provider_options in providers_to_try:
             try:
                 device_type = "GPU" if "CUDA" in provider_name else "CPU"
-                print(f"[🚀 ONNX] {model_name} 모델 로딩 시도 ({device_type})...")
+                print(f"[🚀 ONNX] attempting to load {model_name} model ({device_type})...")
                 
                 session = ort.InferenceSession(
                     model_path,
@@ -153,30 +153,30 @@ class AIModels:
                     provider_options=[provider_options]
                 )
                 
-                # 실제 사용 중인 프로바이더 확인
+                # Check the provider actually in use
                 actual_provider = session.get_providers()[0]
                 actual_device = "GPU" if "CUDA" in actual_provider else "CPU"
                 
                 self._reset_console_color()
-                print(f"[✅ ONNX] {model_name} 모델 로딩 완료! ({actual_device}: {actual_provider})")
+                print(f"[✅ ONNX] {model_name} model loaded! ({actual_device}: {actual_provider})")
                 
                 return session
                 
             except Exception as e:
-                # GPU 실패는 조용히 처리, CPU 실패만 로그
+                # Handle GPU failures quietly, log only CPU failures
                 if "CUDA" not in provider_name:
-                    print(f"[❌ ONNX] {model_name} {device_type} 로딩 실패: {e}")
+                    print(f"[❌ ONNX] {model_name} {device_type} load failed: {e}")
                 continue
         
-        print(f"[❌ ONNX] {model_name} 모델 로딩 실패 - 모든 프로바이더 시도함")
+        print(f"[❌ ONNX] {model_name} model load failed - tried all providers")
         return None
     
     def _try_load_npu_sessions(self):
-        """NPU 세션 로딩 시도 (메인 프로세스에서 직접)"""
+        """Try loading NPU sessions (directly in the main process)"""
         try:
-            print("[🚀 NPU] 메인 프로세스에서 NPU 세션 로딩 시도...")
+            print("[🚀 NPU] attempting to load NPU sessions in main process...")
             
-            # QNN 세션 옵션
+            # QNN session options
             so = ort.SessionOptions()
             so.add_session_config_entry("session.disable_cpu_ep_fallback", "0")
             
@@ -185,94 +185,94 @@ class AIModels:
                 "htp_performance_mode": "high_performance",
             }
             
-            # Detector 세션 생성
+            # Create Detector session
             try:
-                print("[🚀 NPU] Detector 세션 생성 중...")
+                print("[🚀 NPU] creating Detector session...")
                 self.npu_detector_session = ort.InferenceSession(
                     EASYOCR_DETECTOR_PATH,
                     sess_options=so,
                     providers=["QNNExecutionProvider"],
                     provider_options=[ep_opts]
                 )
-                print("[✅ NPU] Detector 세션 생성 완료!")
+                print("[✅ NPU] Detector session created!")
             except Exception as e:
-                print(f"[❌ NPU] Detector 세션 실패: {e}")
+                print(f"[❌ NPU] Detector session failed: {e}")
                 self.npu_detector_session = None
             
-            # NPU Recognizer 세션 생성
+            # Create NPU Recognizer session
             try:
-                print("[🚀 NPU] Recognizer 세션 생성 중...")
+                print("[🚀 NPU] creating Recognizer session...")
                 self.npu_recognizer_session = ort.InferenceSession(
                     EASYOCR_RECOGNIZER_PATH,
                     sess_options=so,
                     providers=["QNNExecutionProvider"],
                     provider_options=[ep_opts]
                 )
-                print("[✅ NPU] Recognizer 세션 생성 완료!")
+                print("[✅ NPU] Recognizer session created!")
             except Exception as e:
-                print(f"[❌ NPU] Recognizer 세션 실패: {e}")
+                print(f"[❌ NPU] Recognizer session failed: {e}")
                 self.npu_recognizer_session = None
             
-            # YOLO NPU 세션 생성 (선택사항)
+            # Create YOLO NPU session (optional)
             if os.path.exists(YOLO_ONNX_PATH):
                 try:
-                    print("[🚀 NPU] YOLO 세션 생성 중...")
+                    print("[🚀 NPU] creating YOLO session...")
                     self.npu_yolo_session = ort.InferenceSession(
                         YOLO_ONNX_PATH,
                         sess_options=so,
                         providers=["QNNExecutionProvider"],
                         provider_options=[ep_opts]
                     )
-                    print("[✅ NPU] YOLO 세션 생성 완료!")
+                    print("[✅ NPU] YOLO session created!")
                 except Exception as e:
-                    print(f"[❌ NPU] YOLO 세션 실패: {e}")
+                    print(f"[❌ NPU] YOLO session failed: {e}")
                     self.npu_yolo_session = None
             
             if self.npu_detector_session and self.npu_recognizer_session:
-                print("[🎉 NPU] 완전한 NPU 파이프라인 세션 준비 완료!")
+                print("[🎉 NPU] full NPU pipeline sessions ready!")
             else:
-                print("[⚠️ NPU] 일부 NPU 세션 로딩 실패")
+                print("[⚠️ NPU] some NPU sessions failed to load")
                 
         except Exception as e:
-            print(f"[❌ NPU] 메인 프로세스 NPU 로딩 실패: {e}")
-            # NPU 세션 모두 None으로 설정
+            print(f"[❌ NPU] main process NPU loading failed: {e}")
+            # Set all NPU sessions to None
             self.npu_detector_session = None
             self.npu_recognizer_session = None
             self.npu_yolo_session = None
     
     def load_yolo_model(self):
-        """YOLO 모델 로딩"""
+        """Load YOLO model"""
         if self.yolo_model is None:
             try:
-                print("[🤖 YOLOv8 모델 로딩 시작]")
+                print("[🤖 Loading YOLOv8 model]")
                 self.yolo_model = YOLO(self.config.YOLO_MODEL)
-                print("[✅ YOLOv8 모델 로딩 완료]")
+                print("[✅ YOLOv8 model loaded]")
                 return True
             except Exception as e:
-                print(f"[❗YOLO 모델 로딩 실패] {str(e)}")
+                print(f"[❗YOLO model load failed] {str(e)}")
                 return False
         return True
     
     def load_qwen_model(self):
-        """Qwen 모델 로딩 (GPU 우선, CPU 폴백)"""
+        """Load Qwen model (GPU first, CPU fallback)"""
         if self.qwen_model is None:
-            print("[🤖 Qwen 모델 로딩 시작]")
+            print("[🤖 Loading Qwen model]")
             
-            # 토크나이저 로딩
+            # Load tokenizer
             try:
                 self.qwen_tokenizer = AutoTokenizer.from_pretrained(
                     self.config.QWEN_MODEL, 
                     trust_remote_code=True
                 )
-                print("[✅ Qwen 토크나이저 로딩 완료]")
+                print("[✅ Qwen tokenizer loaded]")
             except Exception as e:
-                print(f"[❌ Qwen 토크나이저 로딩 실패] {str(e)}")
+                print(f"[❌ Qwen tokenizer load failed] {str(e)}")
                 return False
             
-            # 모델 로딩 (GPU 우선 시도)
+            # Load model (try GPU first)
             if torch.cuda.is_available():
                 try:
-                    print("[🚀 Qwen] GPU 로딩 시도...")
+                    print("[🚀 Qwen] attempting GPU load...")
                     self.qwen_model = AutoModelForCausalLM.from_pretrained(
                         self.config.QWEN_MODEL,
                         torch_dtype=torch.float16,
@@ -281,14 +281,14 @@ class AIModels:
                     )
                     self.qwen_model.to("cuda")
                     self.qwen_model.eval()
-                    print("[✅ Qwen] GPU 로딩 완료!")
+                    print("[✅ Qwen] Loaded on GPU!")
                     return True
                 except Exception as e:
-                    print(f"[⚠️ Qwen] GPU 로딩 실패, CPU로 폴백: {str(e)}")
+                    print(f"[⚠️ Qwen] GPU load failed, falling back to CPU: {str(e)}")
             
-            # CPU 폴백
+            # CPU fallback
             try:
-                print("[🚀 Qwen] CPU 로딩 시도...")
+                print("[🚀 Qwen] attempting CPU load...")
                 self.qwen_model = AutoModelForCausalLM.from_pretrained(
                     self.config.QWEN_MODEL,
                     torch_dtype=torch.float32,
@@ -297,163 +297,163 @@ class AIModels:
                 )
                 self.qwen_model.to("cpu")
                 self.qwen_model.eval()
-                print("[✅ Qwen] CPU 로딩 완료!")
+                print("[✅ Qwen] Loaded on CPU!")
                 return True
             except Exception as e:
-                print(f"[❌ Qwen] CPU 로딩도 실패: {str(e)}")
+                print(f"[❌ Qwen] CPU load also failed: {str(e)}")
                 return False
         return True
     
     def load_ocr_model(self):
-        """OCR 모델 로딩 (ONNX 우선, EasyOCR API 폴백)"""
-        # ONNX 모델이 이미 로딩되어 있으면
+        """Load OCR model (ONNX first, EasyOCR API fallback)"""
+        # If ONNX models are already loaded
         if self.easyocr_detector_session and self.easyocr_recognizer_session:
             return True
             
-        # EasyOCR API 폴백
+        # EasyOCR API fallback
         if self.ocr_reader is None:
             try:
-                print("[📖 EasyOCR API 모델 로딩 시작 (폴백)]")
+                print("[📖 Loading EasyOCR API model (fallback)]")
                 self.ocr_reader = easyocr.Reader(['ko', 'en'])
-                print("[✅ EasyOCR API 모델 로딩 완료]")
+                print("[✅ EasyOCR API model loaded]")
                 return True
             except Exception as e:
-                print(f"[❗EasyOCR API 모델 로딩 실패] {str(e)}")
+                print(f"[❗EasyOCR API model load failed] {str(e)}")
                 return False
         return True
     
     def _preprocess_image_for_onnx(self, image_np):
-        """ONNX OCR을 위한 이미지 전처리"""
+        """Preprocess image for ONNX OCR"""
         import cv2
         
-        # 이미지 크기 조정 (ONNX 모델 요구사항: 608x800)
+        # Resize image (ONNX model requirement: 608x800)
         target_height, target_width = 608, 800
         
-        # 이미지를 정확한 크기로 리사이즈
+        # Resize image to the exact size
         resized = cv2.resize(image_np, (target_width, target_height))
-        print(f"[🔧 ONNX OCR] 이미지 리사이즈: {image_np.shape[:2]} → {resized.shape[:2]}")
+        print(f"[🔧 ONNX OCR] image resize: {image_np.shape[:2]} → {resized.shape[:2]}")
         
-        # 정규화 (0-255 -> 0-1)
+        # Normalize (0-255 -> 0-1)
         normalized = resized.astype(np.float32) / 255.0
         
-        # CHW 형식으로 변환 (Height, Width, Channel -> Channel, Height, Width)
+        # Convert to CHW format (Height, Width, Channel -> Channel, Height, Width)
         transposed = np.transpose(normalized, (2, 0, 1))
         
-        # 배치 차원 추가 (1, C, H, W)
+        # Add batch dimension (1, C, H, W)
         batched = np.expand_dims(transposed, axis=0)
         
-        print(f"[🔧 ONNX OCR] 최종 입력 형태: {batched.shape}")
+        print(f"[🔧 ONNX OCR] final input shape: {batched.shape}")
         return batched
     
     def _postprocess_ocr_result(self, onnx_output, original_image_shape):
-        """ONNX OCR 결과 후처리"""
+        """Post-process ONNX OCR results"""
         detections = []
         
         try:
-            # ONNX 출력: results [1, 304, 400, 2], features [1, 32, 304, 400]
+            # ONNX outputs: results [1, 304, 400, 2], features [1, 32, 304, 400]
             results = onnx_output[0]  # [1, 304, 400, 2]
             features = onnx_output[1]  # [1, 32, 304, 400]
             
-            print(f"[🔧 ONNX OCR] 결과 형태: {results.shape}, 특징 형태: {features.shape}")
+            print(f"[🔧 ONNX OCR] results shape: {results.shape}, features shape: {features.shape}")
             
-            # 텍스트 영역 탐지 (간단한 임계값 기반)
-            # results의 마지막 차원이 [score, class] 또는 [x, y] 좌표일 가능성
+            # Detect text regions (simple threshold-based)
+            # The last dimension of results is likely [score, class] or [x, y] coordinates
             batch_results = results[0]  # [304, 400, 2]
             
-            # 임계값 이상의 영역 찾기
+            # Find regions above the threshold
             threshold = 0.5
             text_regions = []
             
             for i in range(batch_results.shape[0]):
                 for j in range(batch_results.shape[1]):
-                    score = batch_results[i, j, 0]  # 첫 번째 값을 신뢰도로 가정
+                    score = batch_results[i, j, 0]  # assume first value is confidence
                     if score > threshold:
-                        # 좌표 계산 (원본 이미지 크기로 스케일링)
+                        # Compute coordinates (scaled to original image size)
                         orig_h, orig_w = original_image_shape[:2]
-                        x = j * orig_w / 400  # 400은 모델 출력 너비
-                        y = i * orig_h / 304  # 304는 모델 출력 높이
+                        x = j * orig_w / 400  # 400 is model output width
+                        y = i * orig_h / 304  # 304 is model output height
                         
-                        # EasyOCR 형식으로 변환: [좌표, 텍스트, 신뢰도]
+                        # Convert to EasyOCR format: [coords, text, confidence]
                         detection = [
-                            [[x, y], [x+20, y], [x+20, y+10], [x, y+10]],  # 바운딩 박스
-                            f"Text_{len(text_regions)}",  # 더미 텍스트 (실제 OCR 필요)
+                            [[x, y], [x+20, y], [x+20, y+10], [x, y+10]],  # bounding box
+                            f"Text_{len(text_regions)}",  # dummy text (real OCR needed)
                             float(score)
                         ]
                         text_regions.append(detection)
             
-            print(f"[✅ ONNX OCR] {len(text_regions)}개 텍스트 영역 탐지됨")
-            return text_regions[:10]  # 최대 10개만 반환
+            print(f"[✅ ONNX OCR] {len(text_regions)} text regions detected")
+            return text_regions[:10]  # return at most 10
             
         except Exception as e:
-            print(f"[❌ ONNX OCR] 후처리 실패: {e}")
+            print(f"[❌ ONNX OCR] post-processing failed: {e}")
             return []
     
     def extract_text_from_image_onnx(self, image_np):
-        """EasyOCR 방식으로 이미지에서 텍스트 추출 (NPU 우선, 낮은 임계값)"""
-        print(f"[🔍 DEBUG] Detector 세션: {self.easyocr_detector_session is not None}")
-        print(f"[🔍 DEBUG] Recognizer 세션: {self.easyocr_recognizer_session is not None}")
+        """Extract text from image the EasyOCR way (NPU first, low threshold)"""
+        print(f"[🔍 DEBUG] Detector session: {self.easyocr_detector_session is not None}")
+        print(f"[🔍 DEBUG] Recognizer session: {self.easyocr_recognizer_session is not None}")
         
-        # 1. 메인 프로세스 완전한 NPU 파이프라인 우선 시도
+        # 1. Try the full NPU pipeline in the main process first
         if self.npu_detector_session and self.npu_recognizer_session:
             try:
-                print("[🚀 NPU Direct] 완전한 NPU 파이프라인 실행...")
+                print("[🚀 NPU Direct] running full NPU pipeline...")
                 result = self._process_with_npu_direct(image_np)
-                if result is not None:  # 빈 리스트도 성공으로 처리
-                    print("[✅ NPU Direct] 성공")
+                if result is not None:  # treat empty list as success too
+                    print("[✅ NPU Direct] succeeded")
                     return result
             except Exception as e:
-                print(f"[⚠️ NPU Direct] 실패, 서브프로세스 시도: {e}")
+                print(f"[⚠️ NPU Direct] failed, trying subprocess: {e}")
         
-        # 2. 서브프로세스 NPU 시도 (폴백)
+        # 2. Try NPU via subprocess (fallback)
         try:
-            print("[🚀 NPU Subprocess] 서브프로세스 NPU 실행...")
+            print("[🚀 NPU Subprocess] running NPU in subprocess...")
             result = self._run_npu_easyocr_via_subprocess(image_np)
-            if result is not None:  # 빈 리스트도 성공으로 처리
-                print("[✅ NPU Subprocess] 성공")
+            if result is not None:  # treat empty list as success too
+                print("[✅ NPU Subprocess] succeeded")
                 return result
         except Exception as e:
-            print(f"[⚠️ NPU Subprocess] 실패, ONNX로 폴백: {e}")
+            print(f"[⚠️ NPU Subprocess] failed, falling back to ONNX: {e}")
         
-        # 2. ONNX 폴백
+        # 2. ONNX fallback
         if not self.easyocr_detector_session or not self.easyocr_recognizer_session:
-            print("[❌ OCR DEBUG] ONNX 모델 세션이 None입니다")
+            print("[❌ OCR DEBUG] ONNX model session is None")
             return None
         
-        print("[🚀 EasyOCR ONNX] 폴백 처리 시작...")
+        print("[🚀 EasyOCR ONNX] starting fallback processing...")
         try:
             return self._process_with_simple_pipeline(image_np)
         except Exception as e:
-            print(f"[❌ EasyOCR ONNX] 실패, 기존 방식으로 폴백: {e}")
+            print(f"[❌ EasyOCR ONNX] failed, falling back to legacy method: {e}")
             return self._process_with_manual_method(image_np)
     
     def load_summarizer(self):
-        """요약 모델 로딩 (비활성화 - Qwen 사용)"""
-        print("[ℹ️ BART 요약 모델 비활성화됨 - Qwen 사용]")
-        return False  # 항상 False 반환하여 Qwen 사용 강제
+        """Load summarization model (disabled - uses Qwen)"""
+        print("[ℹ️ BART summarization model disabled - using Qwen]")
+        return False  # always return False to force Qwen
     
-    # ---------------- NPU 선시도: 외부 QNN venv에서 임베딩 생성 ----------------
+    # ---------------- NPU first: generate embeddings in external QNN venv ----------------
     def _run_npu_embed_via_subprocess(self, texts):
         """
-        QNN 전용 venv를 PowerShell에서 활성화한 뒤,
-        별도 임시 파이썬 스크립트를 실행해 NPU(HTP)로 임베딩을 생성.
-        성공하면 float32 ndarray 리스트를 반환, 실패하면 None.
+        After activating the QNN-only venv in PowerShell,
+        runs a separate temporary Python script to generate embeddings on the NPU (HTP).
+        Returns a list of float32 ndarrays on success, None on failure.
         """
         try:
-            # 임시 파일 준비
+            # Prepare temp files
             with tempfile.TemporaryDirectory() as td:
                 td_path = Path(td)
                 in_json = td_path / "input.json"
                 out_npy = td_path / "embeddings.npy"
                 script_py = td_path / "npu_embed_runner.py"
 
-                # 입력 데이터 저장
+                # Save input data
                 payload = {
                     "texts": texts,
                     "onnx_model_path": QNN_ONNX_MODEL_PATH
                 }
                 in_json.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
 
-                # 임시 파이썬 스크립트 작성 (네가 준 NPU 코드 + I/O)
+                # Write temp Python script (provided NPU code + I/O)
                 script_code = textwrap.dedent(rf"""
                     import json, sys, numpy as np, onnxruntime as ort, time
                     from transformers import AutoTokenizer
@@ -492,7 +492,7 @@ class AIModels:
 
                     name_tokens = "input_tokens" if "input_tokens" in in_names else pick(in_names, "tokens")
                     name_mask   = "attention_masks" if "attention_masks" in in_names else pick(in_names, "mask")
-                    assert name_tokens and name_mask, f"입력 이름 매핑 실패: {{in_names}}"
+                    assert name_tokens and name_mask, f"Failed to map input names: {{in_names}}"
 
                     tokenizer = AutoTokenizer.from_pretrained("nomic-ai/nomic-embed-text-v1.5", use_fast=True)
                     MAX_LEN = 128
@@ -504,7 +504,7 @@ class AIModels:
                             name_mask:   e["attention_mask"].astype(np.float32),
                         }}
 
-                    # 워밍업
+                    # Warm-up
                     if len(texts) > 0:
                         wf = enc_one(texts[0])
                         for _ in range(2): _ = session.run([out_name], wf)
@@ -512,26 +512,26 @@ class AIModels:
                     embs = []
                     for t in texts:
                         out = session.run([out_name], enc_one(t))[0]  # (1, D)
-                        embs.append(out[0].astype(np.float32))        # raw embedding (정규화 없음)
+                        embs.append(out[0].astype(np.float32))        # raw embedding (not normalized)
 
                     arr = np.stack(embs, axis=0)  # (N, D)
                     np.save(out_npy, arr)
                 """).strip()
                 script_py.write_text(script_code, encoding="utf-8")
 
-                # PowerShell 명령 구성: QNN venv 활성화 → 워킹 디렉토리 이동 → 파이썬 실행
+                # Build PowerShell command: activate QNN venv -> change working dir -> run Python
                 ps_cmd = (
                     f"& {{"
                     f"  cd '{QNN_DIR_PATH}'; "
                     f"  . '{QNN_SETUP_PS1}'; "
                     f"  Activate_ORT_QNN_VENV -rootDirPath '{QNN_DIR_PATH}'; "
-                    f"  Set-Location '{os.getcwd()}'; "  # 백엔드 워킹디렉토리 유지
+                    f"  Set-Location '{os.getcwd()}'; "  # keep backend working directory
                     f"  $env:PYTHONUTF8='1'; "
                     f"  python '{script_py}'; "
                     f"}}"
                 )
 
-                # 실행
+                # Run
                 result = subprocess.run(
                     ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps_cmd],
                     stdout=subprocess.PIPE,
@@ -540,47 +540,47 @@ class AIModels:
                     timeout=300
                 )
 
-                # 로그 출력(참고)
+                # Log output (for reference)
                 if result.stdout:
                     print("[ℹ️ NPU stdout]", result.stdout.strip())
                 if result.stderr:
                     print("[ℹ️ NPU stderr]", result.stderr.strip())
 
-                # 결과 확인
+                # Check result
                 if result.returncode == 0 and out_npy.exists():
                     embs = np.load(out_npy).astype(np.float32)
-                    # list[np.ndarray]로 변환 (기존 반환 형식과 호환)
+                    # Convert to list[np.ndarray] (compatible with existing return format)
                     return [embs[i] for i in range(embs.shape[0])]
                 else:
-                    print(f"[⚠️ NPU] 서브프로세스 실패(returncode={result.returncode})")
+                    print(f"[⚠️ NPU] subprocess failed (returncode={result.returncode})")
                     return None
 
         except Exception as e:
-            print(f"[⚠️ NPU] 실행 실패: {e}")
+            print(f"[⚠️ NPU] execution failed: {e}")
             return None
 
     def _get_embeddings(self, texts):
-        """텍스트 임베딩 생성 (ONNX 우선, API 폴백)
-        - 먼저 NPU(QNN) 외부 실행을 시도
-        - 실패하면 기존 경로(현재 venv의 ONNX 세션 → Nomic API)로 폴백
+        """Generate text embeddings (ONNX first, API fallback)
+        - First try external NPU (QNN) execution
+        - On failure, fall back to the existing path (ONNX session in current venv -> Nomic API)
         """
-        # 1) NPU(QNN) 외부 실행 선시도
+        # 1) Try external NPU (QNN) execution first
         try:
-            print("[🚀 NPU] 외부 QNN venv에서 임베딩 시도...")
+            print("[🚀 NPU] attempting embeddings in external QNN venv...")
             npu_embs = self._run_npu_embed_via_subprocess(texts)
             if npu_embs and len(npu_embs) == len(texts):
-                print("[✅ NPU] 임베딩 생성 성공 (QNN/HTP)")
+                print("[✅ NPU] embeddings generated (QNN/HTP)")
                 return {'embeddings': npu_embs}
             else:
-                print("[ℹ️ NPU] 임베딩 미생성 또는 개수 불일치 → 폴백 진행")
+                print("[ℹ️ NPU] embeddings not generated or count mismatch -> falling back")
         except Exception as e:
-            print(f"[⚠️ NPU] 예외 발생 → 폴백: {e}")
+            print(f"[⚠️ NPU] exception occurred -> falling back: {e}")
 
-        # 2) 현재 venv의 ONNX 세션 사용 (GPU → CPU)
+        # 2) Use ONNX session in current venv (GPU -> CPU)
         if self.onnx_session and self.bert_tokenizer:
-            # ONNX 모델 사용
+            # Use ONNX model
             try:
-                print(f"[🚀 ONNX] 임베딩 생성 시작 - {len(texts)}개 텍스트")
+                print(f"[🚀 ONNX] starting embedding generation - {len(texts)} texts")
                 embeddings = []
                 for i, text in enumerate(texts):
                     inputs = self.bert_tokenizer(
@@ -596,21 +596,21 @@ class AIModels:
                         "attention_masks": inputs["attention_mask"].astype(np.float32)
                     })
                     embeddings.append(outputs[0][0])
-                    print(f"[✅ ONNX] 텍스트 {i+1}/{len(texts)} 임베딩 완료 (차원: {len(outputs[0][0])})")
+                    print(f"[✅ ONNX] text {i+1}/{len(texts)} embedded (dim: {len(outputs[0][0])})")
                 
-                print(f"[🎉 ONNX] 전체 임베딩 생성 완료!")
+                print(f"[🎉 ONNX] all embeddings generated!")
                 return {'embeddings': embeddings}
             except Exception as e:
-                print(f"[⚠️ ONNX] 임베딩 생성 실패: {e}")
+                print(f"[⚠️ ONNX] embedding generation failed: {e}")
         
-        # 3) Nomic API 사용 (폴백)
+        # 3) Use Nomic API (fallback)
         if NOMIC_API_AVAILABLE:
             return embed.text(texts, model='nomic-embed-text-v1', task_type='classification')
         else:
-            raise Exception("임베딩 모델을 사용할 수 없습니다.")
+            raise Exception("No embedding model available.")
     
     def classify_email(self, text):
-        """이메일 분류"""
+        """Classify email"""
         try:
             text_inputs = [text] + self.config.CANDIDATE_LABELS
             result = self._get_embeddings(text_inputs)
@@ -629,14 +629,14 @@ class AIModels:
             }
             
         except Exception as e:
-            print(f"[⚠️ 분류 실패] {str(e)}")
+            print(f"[⚠️ Classification failed] {str(e)}")
             return {'classification': 'unknown', 'confidence': 0.0}
     
     def _run_npu_easyocr_via_subprocess(self, image_np):
         """
-        QNN venv를 PowerShell에서 활성화한 뒤,
-        별도 임시 파이썬 스크립트를 실행해 NPU(HTP)로 EasyOCR을 실행.
-        성공하면 텍스트 영역 리스트를 반환, 실패하면 None.
+        After activating the QNN venv in PowerShell,
+        runs a separate temporary Python script to run EasyOCR on the NPU (HTP).
+        Returns a list of text regions on success, None on failure.
         """
         try:
             import tempfile, json, os
@@ -649,25 +649,25 @@ class AIModels:
                 script_py = td_path / "npu_easyocr_runner.py"
                 img_path = td_path / "input_image.npy"
                 
-                # 이미지 저장
+                # Save image
                 np.save(img_path, image_np)
                 
-                # EasyOCR Reader 문자셋 가져오기
+                # Get EasyOCR Reader charset
                 if not hasattr(self, '_easyocr_reader'):
                     import easyocr
                     self._easyocr_reader = easyocr.Reader(['en'], gpu=False)
-                    print(f"[🔍 EasyOCR] Reader 초기화 완료 - 문자셋: {len(self._easyocr_reader.character)}개")
+                    print(f"[🔍 EasyOCR] Reader initialized - charset: {len(self._easyocr_reader.character)} chars")
                 
-                # 입력 데이터 저장 (문자셋 포함)
+                # Save input data (including charset)
                 payload = {
                     "image_path": str(img_path),
                     "detector_path": EASYOCR_DETECTOR_PATH,
                     "recognizer_path": EASYOCR_RECOGNIZER_PATH,
-                    "charset": list(self._easyocr_reader.character)  # 실제 EasyOCR 문자셋 전달
+                    "charset": list(self._easyocr_reader.character)  # pass the actual EasyOCR charset
                 }
                 in_json.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
                 
-                # NPU EasyOCR 스크립트 작성
+                # Write NPU EasyOCR script
                 script_code = textwrap.dedent(rf"""
                     import json, sys, numpy as np, onnxruntime as ort, cv2
                     from pathlib import Path
@@ -676,13 +676,13 @@ class AIModels:
                     out_json = r"{out_json}"
                     
                     try:
-                        # 입력 로드
+                        # Load input
                         data = json.loads(open(in_json, "r", encoding="utf-8").read())
                         image_np = np.load(data["image_path"])
                         detector_path = data["detector_path"]
                         recognizer_path = data["recognizer_path"]
                         
-                        # QNN 세션 옵션
+                        # QNN session options
                         so = ort.SessionOptions()
                         so.add_session_config_entry("session.disable_cpu_ep_fallback", "0")
                         
@@ -691,7 +691,7 @@ class AIModels:
                             "htp_performance_mode": "high_performance",
                         }}
                         
-                        # Detector 세션
+                        # Detector session
                         detector_session = ort.InferenceSession(
                             detector_path,
                             sess_options=so,
@@ -699,7 +699,7 @@ class AIModels:
                             provider_options=[ep_opts]
                         )
                         
-                        # Recognizer 세션
+                        # Recognizer session
                         recognizer_session = ort.InferenceSession(
                             recognizer_path,
                             sess_options=so,
@@ -707,9 +707,9 @@ class AIModels:
                             provider_options=[ep_opts]
                         )
                         
-                        print("[NPU EasyOCR] 모델 로딩 완료")
+                        print("[NPU EasyOCR] models loaded")
                         
-                        # EasyOCR 전처리 (기존 로직 복사)
+                        # EasyOCR preprocessing (copied from existing logic)
                         from easyocr.craft_utils import getDetBoxes, adjustResultCoordinates
                         from easyocr.imgproc import normalizeMeanVariance
                         
@@ -719,49 +719,49 @@ class AIModels:
                         transposed = np.transpose(normalized, (2, 0, 1))
                         batched = np.expand_dims(transposed, axis=0).astype(np.float32)
                         
-                        # Detector 실행
+                        # Run Detector
                         detector_output = detector_session.run(None, {{"image": batched}})
                         results = detector_output[0]
                         
-                        # Detector 후처리
+                        # Detector post-processing
                         score_text = results[0][:, :, 0]
                         score_link = results[0][:, :, 1]
                         
-                        print(f"[🔍 NPU DEBUG] 스코어 범위: text={{score_text.min():.4f}}~{{score_text.max():.4f}}, link={{score_link.min():.4f}}~{{score_link.max():.4f}}")
-                        print(f"[🔍 NPU DEBUG] 스코어 형태: text={{score_text.shape}}, link={{score_link.shape}}")
+                        print(f"[🔍 NPU DEBUG] score range: text={{score_text.min():.4f}}~{{score_text.max():.4f}}, link={{score_link.min():.4f}}~{{score_link.max():.4f}}")
+                        print(f"[🔍 NPU DEBUG] score shape: text={{score_text.shape}}, link={{score_link.shape}}")
                         
-                        # 0.01 이상인 픽셀 개수 확인
+                        # Count pixels >= 0.01
                         high_text_count = np.sum(score_text > 0.01)
                         high_link_count = np.sum(score_link > 0.01) 
-                        print(f"[🔍 NPU DEBUG] 0.01 이상 픽셀: text={{high_text_count}}, link={{high_link_count}}")
+                        print(f"[🔍 NPU DEBUG] pixels >= 0.01: text={{high_text_count}}, link={{high_link_count}}")
                         
                         boxes, polys, mapper = getDetBoxes(
                             score_text, score_link,
                             text_threshold=0.2, link_threshold=0.15, low_text=0.15, poly=False
                         )
                         
-                        print(f"[🔍 NPU DEBUG] getDetBoxes 결과: {{len(boxes)}}개 박스")
+                        print(f"[🔍 NPU DEBUG] getDetBoxes result: {{len(boxes)}} boxes")
                         if len(boxes) > 0:
-                            print(f"[🔍 NPU DEBUG] 첫 번째 박스: {{boxes[0] if boxes[0] is not None else 'None'}}")
+                            print(f"[🔍 NPU DEBUG] first box: {{boxes[0] if boxes[0] is not None else 'None'}}")
                         
                         if len(boxes) == 0:
                             with open(out_json, "w", encoding="utf-8") as f:
                                 json.dump({{"success": True, "text_regions": []}}, f)
                             sys.exit(0)
                         
-                        # 좌표 조정 (백업 파일 방식)
+                        # Adjust coordinates (backup file approach)
                         orig_h, orig_w = image_np.shape[:2]
                         ratio_w = orig_w / target_width
                         ratio_h = orig_h / target_height
                         boxes = adjustResultCoordinates(boxes, ratio_w, ratio_h)
                         
-                        # 각 박스에서 텍스트 인식 (실제 Recognizer 사용)
+                        # Recognize text in each box (using the actual Recognizer)
                         text_regions = []
-                        for i, box in enumerate(boxes):  # 모든 박스 처리
+                        for i, box in enumerate(boxes):  # process all boxes
                             if box is None or len(box) != 4:
                                 continue
                                 
-                            # 박스 좌표 추출
+                            # Extract box coordinates
                             xs = [p[0] for p in box]
                             ys = [p[1] for p in box]
                             x1, x2 = int(min(xs)), int(max(xs))
@@ -770,75 +770,75 @@ class AIModels:
                             if (x2 - x1) < 5 or (y2 - y1) < 5:
                                 continue
                             
-                            # 이미지 크롭
+                            # Crop image
                             cropped = image_np[y1:y2, x1:x2]
                             if cropped.size == 0:
                                 continue
                             
-                            # Recognizer로 실제 텍스트 인식
+                            # Recognize actual text with Recognizer
                             try:
-                                # 그레이스케일 변환
+                                # Convert to grayscale
                                 if len(cropped.shape) == 3:
                                     gray_image = cv2.cvtColor(cropped, cv2.COLOR_BGR2GRAY)
                                 else:
                                     gray_image = cropped
                                 
-                                # PIL Image로 변환
+                                # Convert to PIL Image
                                 from PIL import Image
                                 pil_image = Image.fromarray(gray_image).convert('L')
                                 
-                                # Recognizer 입력 크기 (64x1000)
+                                # Recognizer input size (64x1000)
                                 imgH, imgW = 64, 1000
                                 
-                                # 비율 유지하며 리사이즈
-                                h, w = pil_image.size[1], pil_image.size[0]  # PIL은 (w, h)
+                                # Resize while keeping aspect ratio
+                                h, w = pil_image.size[1], pil_image.size[0]  # PIL uses (w, h)
                                 ratio = min(imgW / w, imgH / h)
                                 new_w = int(w * ratio)
                                 new_h = int(h * ratio)
                                 
                                 resized = pil_image.resize((new_w, new_h), Image.LANCZOS)
                                 
-                                # 패딩 추가 (중앙 정렬)
+                                # Add padding (center aligned)
                                 padded = Image.new('L', (imgW, imgH), color=0)
                                 paste_x = (imgW - new_w) // 2
                                 paste_y = (imgH - new_h) // 2
                                 padded.paste(resized, (paste_x, paste_y))
                                 
-                                # NumPy 배열로 변환 및 정규화
+                                # Convert to NumPy array and normalize
                                 img_array = np.array(padded).astype(np.float32) / 255.0
                                 
-                                # 배치 및 채널 차원 추가 (1, 1, 64, 1000)
+                                # Add batch and channel dimensions (1, 1, 64, 1000)
                                 input_tensor = np.expand_dims(np.expand_dims(img_array, 0), 0)
                                 
-                                # Recognizer 실행
+                                # Run Recognizer
                                 recognizer_outputs = recognizer_session.run(None, {{"image": input_tensor}})
                                 
-                                # 원본 ai_models.py와 동일한 방식으로 디코딩
+                                # Decode the same way as the original ai_models.py
                                 try:
-                                    # EasyOCR Reader 초기화 (converter 가져오기 위해)
+                                    # Initialize EasyOCR Reader (to get the converter)
                                     import easyocr
                                     import torch
                                     import torch.nn.functional as F
                                     
                                     temp_reader = easyocr.Reader(['en'], gpu=False)
                                     
-                                    # 출력을 PyTorch Tensor로 변환
+                                    # Convert output to a PyTorch Tensor
                                     output = recognizer_outputs[0]
                                     preds = torch.from_numpy(output).float()
                                     
-                                    print(f"[🔍 NPU CTC] 입력 형태: {{preds.shape}}")
+                                    print(f"[🔍 NPU CTC] input shape: {{preds.shape}}")
                                     
-                                    # Softmax 적용 (원본과 동일)
+                                    # Apply softmax (same as original)
                                     preds = F.softmax(preds, dim=2)
                                     
-                                    # Greedy 디코딩 (원본과 동일)
+                                    # Greedy decoding (same as original)
                                     _, preds_index = preds.max(2)
                                     
-                                    # 길이 정보 생성
+                                    # Build length info
                                     batch_size = preds.size(0)
                                     preds_size = torch.IntTensor([preds.size(1)] * batch_size)
                                     
-                                    # 실제 EasyOCR Converter로 디코딩 (원본과 동일)
+                                    # Decode with the actual EasyOCR converter (same as original)
                                     converter = temp_reader.converter
                                     preds_str = converter.decode_greedy(
                                         preds_index.view(-1).data.cpu().detach().numpy(), 
@@ -846,11 +846,11 @@ class AIModels:
                                     )
                                     
                                     recognized_text = preds_str[0] if preds_str else ""
-                                    print(f"[✅ NPU CTC] 원본 방식 디코딩: '{{recognized_text}}'")
+                                    print(f"[✅ NPU CTC] decoded the original way: '{{recognized_text}}'")
                                     
                                 except Exception as converter_e:
-                                    print(f"[⚠️ NPU CTC] EasyOCR converter 실패, 간소화 방식 사용: {{converter_e}}")
-                                    # 폴백: 간소화된 CTC 디코딩
+                                    print(f"[⚠️ NPU CTC] EasyOCR converter failed, using simplified method: {{converter_e}}")
+                                    # Fallback: simplified CTC decoding
                                     output_probs = recognizer_outputs[0][0]
                                     predicted_ids = np.argmax(output_probs, axis=1)
                                     charset = data.get("charset", [])
@@ -873,7 +873,7 @@ class AIModels:
                                     ])
                                     print(f"[✅ NPU OCR] Box {{i+1}}: '{{recognized_text}}'")
                                 else:
-                                    # 빈 텍스트인 경우 더미로 대체
+                                    # Replace empty text with a dummy
                                     text_regions.append([
                                         [[x1, y1], [x2, y1], [x2, y2], [x1, y2]],
                                         f"NPU_Text_{{i+1}}",
@@ -881,15 +881,15 @@ class AIModels:
                                     ])
                                     
                             except Exception as recog_e:
-                                print(f"[⚠️ NPU OCR] Recognizer 실패 (Box {{i+1}}): {{recog_e}}")
-                                # 실패 시 더미 텍스트
+                                print(f"[⚠️ NPU OCR] Recognizer failed (Box {{i+1}}): {{recog_e}}")
+                                # Dummy text on failure
                                 text_regions.append([
                                     [[x1, y1], [x2, y1], [x2, y2], [x1, y2]],
                                     f"NPU_Text_{{i+1}}",
                                     0.3
                                 ])
                         
-                        # 결과 저장
+                        # Save results
                         with open(out_json, "w", encoding="utf-8") as f:
                             json.dump({{"success": True, "text_regions": text_regions}}, f)
                         
@@ -900,7 +900,7 @@ class AIModels:
                 
                 script_py.write_text(script_code, encoding="utf-8")
                 
-                # PowerShell 명령 (Nomic과 동일한 구조)
+                # PowerShell command (same structure as Nomic)
                 ps_cmd = (
                     f"& {{"
                     f"  cd '{QNN_DIR_PATH}'; "
@@ -912,7 +912,7 @@ class AIModels:
                     f"}}"
                 )
                 
-                # 실행
+                # Run
                 result = subprocess.run(
                     ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps_cmd],
                     stdout=subprocess.PIPE,
@@ -921,30 +921,30 @@ class AIModels:
                     timeout=300
                 )
                 
-                # 결과 확인
+                # Check result
                 if result.returncode == 0 and out_json.exists():
                     output_data = json.loads(out_json.read_text(encoding="utf-8"))
                     if output_data.get("success"):
-                        print(f"[✅ NPU EasyOCR] {len(output_data['text_regions'])}개 영역 탐지됨")
+                        print(f"[✅ NPU EasyOCR] {len(output_data['text_regions'])} regions detected")
                         return output_data["text_regions"]
                     else:
-                        print(f"[❌ NPU EasyOCR] 스크립트 오류: {output_data.get('error')}")
+                        print(f"[❌ NPU EasyOCR] script error: {output_data.get('error')}")
                 else:
-                    print(f"[⚠️ NPU EasyOCR] 프로세스 실패(returncode={result.returncode})")
+                    print(f"[⚠️ NPU EasyOCR] process failed (returncode={result.returncode})")
                     if result.stderr:
                         print(f"[stderr] {result.stderr}")
                 
                 return None
                 
         except Exception as e:
-            print(f"[⚠️ NPU EasyOCR] 실행 실패: {e}")
+            print(f"[⚠️ NPU EasyOCR] execution failed: {e}")
             return None
     
     def _run_npu_yolo_via_subprocess(self, image_np):
         """
-        QNN venv를 PowerShell에서 활성화한 뒤,
-        별도 임시 파이썬 스크립트를 실행해 NPU(HTP)로 YOLO를 실행.
-        성공하면 탐지 결과 리스트를 반환, 실패하면 None.
+        After activating the QNN venv in PowerShell,
+        runs a separate temporary Python script to run YOLO on the NPU (HTP).
+        Returns a list of detections on success, None on failure.
         """
         try:
             import tempfile, json, os
@@ -957,17 +957,17 @@ class AIModels:
                 script_py = td_path / "npu_yolo_runner.py"
                 img_path = td_path / "input_image.npy"
                 
-                # 이미지 저장
+                # Save image
                 np.save(img_path, image_np)
                 
-                # 입력 데이터 저장
+                # Save input data
                 payload = {
                     "image_path": str(img_path),
                     "yolo_path": YOLO_ONNX_PATH
                 }
                 in_json.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
                 
-                # NPU YOLO 스크립트 작성
+                # Write NPU YOLO script
                 script_code = textwrap.dedent(rf"""
                     import json, sys, numpy as np, onnxruntime as ort, cv2
                     from pathlib import Path
@@ -976,12 +976,12 @@ class AIModels:
                     out_json = r"{out_json}"
                     
                     try:
-                        # 입력 로드
+                        # Load input
                         data = json.loads(open(in_json, "r", encoding="utf-8").read())
                         image_np = np.load(data["image_path"])
                         yolo_path = data["yolo_path"]
                         
-                        # QNN 세션 옵션
+                        # QNN session options
                         so = ort.SessionOptions()
                         so.add_session_config_entry("session.disable_cpu_ep_fallback", "0")
                         
@@ -990,7 +990,7 @@ class AIModels:
                             "htp_performance_mode": "high_performance",
                         }}
                         
-                        # YOLO 세션
+                        # YOLO session
                         yolo_session = ort.InferenceSession(
                             yolo_path,
                             sess_options=so,
@@ -998,47 +998,47 @@ class AIModels:
                             provider_options=[ep_opts]
                         )
                         
-                        print("[NPU YOLO] 모델 로딩 완료")
+                        print("[NPU YOLO] model loaded")
                         
-                        # YOLO 전처리 (기존 로직 복사)
+                        # YOLO preprocessing (copied from existing logic)
                         input_size = 640
                         original_height, original_width = image_np.shape[:2]
                         
-                        # 비율 유지하면서 리사이즈
+                        # Resize while keeping aspect ratio
                         scale = min(input_size / original_width, input_size / original_height)
                         new_width = int(original_width * scale)
                         new_height = int(original_height * scale)
                         
-                        # 리사이즈
+                        # Resize
                         resized = cv2.resize(image_np, (new_width, new_height))
                         
-                        # 패딩 추가 (중앙 정렬)
+                        # Add padding (center aligned)
                         pad_x = (input_size - new_width) // 2
                         pad_y = (input_size - new_height) // 2
                         
                         padded = np.full((input_size, input_size, 3), 114, dtype=np.uint8)
                         padded[pad_y:pad_y+new_height, pad_x:pad_x+new_width] = resized
                         
-                        # 차원 변경 (HWC -> CHW) - uint8 유지
+                        # Change dimensions (HWC -> CHW) - keep uint8
                         transposed = np.transpose(padded, (2, 0, 1))
                         batched = np.expand_dims(transposed, axis=0)
                         
-                        # YOLO 실행
+                        # Run YOLO
                         input_name = yolo_session.get_inputs()[0].name
                         outputs = yolo_session.run(None, {{input_name: batched}})
                         
-                        # YOLO 후처리 (ONNX와 완전히 동일하게)
+                        # YOLO post-processing (exactly the same as ONNX)
                         predictions = outputs[0][0]  # (1, 84, 8400) -> (84, 8400)
                         
-                        # 좌표와 신뢰도 분리
+                        # Split coordinates and confidences
                         boxes = predictions[:4]  # x, y, w, h
-                        scores = predictions[4:]  # 클래스별 신뢰도 (80, 8400)
+                        scores = predictions[4:]  # per-class confidence (80, 8400)
                         
-                        # 최대 신뢰도와 클래스 ID
+                        # Max confidence and class ID
                         class_scores = np.max(scores, axis=0)  # (8400,)
                         class_ids = np.argmax(scores, axis=0)  # (8400,)
                         
-                        # 신뢰도 임계값 적용
+                        # Apply confidence threshold
                         conf_threshold = 0.5
                         valid_indices = class_scores > conf_threshold
                         
@@ -1051,7 +1051,7 @@ class AIModels:
                         valid_scores = class_scores[valid_indices]  # (N,)
                         valid_class_ids = class_ids[valid_indices]  # (N,)
                         
-                        # 좌표 변환 (중심점, 너비, 높이 -> x1, y1, x2, y2)
+                        # Convert coordinates (center, width, height -> x1, y1, x2, y2)
                         x_center = valid_boxes[0]
                         y_center = valid_boxes[1]
                         width = valid_boxes[2]
@@ -1062,19 +1062,19 @@ class AIModels:
                         x2 = x_center + width / 2
                         y2 = y_center + height / 2
                         
-                        # 원본 이미지 좌표로 역변환
+                        # Map back to original image coordinates
                         x1 = (x1 - pad_x) / scale
                         y1 = (y1 - pad_y) / scale
                         x2 = (x2 - pad_x) / scale
                         y2 = (y2 - pad_y) / scale
                         
-                        # 좌표 클리핑
+                        # Clip coordinates
                         x1 = np.clip(x1, 0, original_width)
                         y1 = np.clip(y1, 0, original_height)
                         x2 = np.clip(x2, 0, original_width)
                         y2 = np.clip(y2, 0, original_height)
                         
-                        # 간단한 NMS (OpenCV 없이)
+                        # Simple NMS (without OpenCV)
                         keep_indices = []
                         order = valid_scores.argsort()[::-1]
                         
@@ -1085,11 +1085,11 @@ class AIModels:
                             if len(order) == 1:
                                 break
                             
-                            # IoU 계산
+                            # Compute IoU
                             box1 = [x1[i], y1[i], x2[i], y2[i]]
                             remaining_boxes = np.column_stack([x1[order[1:]], y1[order[1:]], x2[order[1:]], y2[order[1:]]])
                             
-                            # 간단한 IoU
+                            # Simple IoU
                             x1_max = np.maximum(box1[0], remaining_boxes[:, 0])
                             y1_max = np.maximum(box1[1], remaining_boxes[:, 1])
                             x2_min = np.minimum(box1[2], remaining_boxes[:, 2])
@@ -1106,7 +1106,7 @@ class AIModels:
                             keep = np.where(ious <= 0.45)[0]
                             order = order[keep + 1]
                         
-                        # COCO 클래스 이름
+                        # COCO class names
                         class_names = [
                             'person', 'bicycle', 'car', 'motorcycle', 'airplane', 'bus', 'train', 'truck', 'boat',
                             'traffic light', 'fire hydrant', 'stop sign', 'parking meter', 'bench', 'bird', 'cat',
@@ -1120,9 +1120,9 @@ class AIModels:
                             'refrigerator', 'book', 'clock', 'vase', 'scissors', 'teddy bear', 'hair drier', 'toothbrush'
                         ]
                         
-                        # 결과 구성
+                        # Build results
                         detections = []
-                        for i in keep_indices[:10]:  # 최대 10개만 처리
+                        for i in keep_indices[:10]:  # process at most 10
                             class_id = int(valid_class_ids[i])
                             confidence = float(valid_scores[i])
                             class_name = class_names[class_id] if class_id < len(class_names) else f"class_{{class_id}}"
@@ -1134,7 +1134,7 @@ class AIModels:
                                 'bbox': [float(x1[i]), float(y1[i]), float(x2[i]), float(y2[i])]
                             }})
                         
-                        # 결과 저장
+                        # Save results
                         with open(out_json, "w", encoding="utf-8") as f:
                             json.dump({{"success": True, "detections": detections}}, f)
                         
@@ -1145,7 +1145,7 @@ class AIModels:
                 
                 script_py.write_text(script_code, encoding="utf-8")
                 
-                # PowerShell 명령 (Nomic과 동일한 구조)
+                # PowerShell command (same structure as Nomic)
                 ps_cmd = (
                     f"& {{"
                     f"  cd '{QNN_DIR_PATH}'; "
@@ -1157,7 +1157,7 @@ class AIModels:
                     f"}}"
                 )
                 
-                # 실행
+                # Run
                 result = subprocess.run(
                     ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps_cmd],
                     stdout=subprocess.PIPE,
@@ -1166,110 +1166,110 @@ class AIModels:
                     timeout=300
                 )
                 
-                # 결과 확인
+                # Check result
                 if result.returncode == 0 and out_json.exists():
                     output_data = json.loads(out_json.read_text(encoding="utf-8"))
                     if output_data.get("success"):
                         detections = output_data["detections"]
-                        print(f"[✅ NPU YOLO] {len(detections)}개 객체 탐지됨")
-                        # 개별 탐지 결과 출력
+                        print(f"[✅ NPU YOLO] {len(detections)} objects detected")
+                        # Print individual detections
                         for detection in detections:
                             class_name = detection.get('class', 'unknown')
                             confidence = detection.get('confidence', 0.0)
-                            print(f"[✅ NPU YOLO] 탐지: {class_name} ({confidence:.3f})")
+                            print(f"[✅ NPU YOLO] detected: {class_name} ({confidence:.3f})")
                         return detections
                     else:
-                        print(f"[❌ NPU YOLO] 스크립트 오류: {output_data.get('error')}")
+                        print(f"[❌ NPU YOLO] script error: {output_data.get('error')}")
                 else:
-                    print(f"[⚠️ NPU YOLO] 프로세스 실패(returncode={result.returncode})")
+                    print(f"[⚠️ NPU YOLO] process failed (returncode={result.returncode})")
                     if result.stderr:
                         print(f"[stderr] {result.stderr}")
                 
                 return None
                 
         except Exception as e:
-            print(f"[⚠️ NPU YOLO] 실행 실패: {e}")
+            print(f"[⚠️ NPU YOLO] execution failed: {e}")
             return None
     
     def detect_objects_with_yolo_onnx(self, image_np):
-        """YOLO ONNX 모델로 객체 탐지 (NPU 우선)"""
-        # 1. NPU 우선 시도 (Nomic 방식)
+        """Object detection with YOLO ONNX model (NPU first)"""
+        # 1. Try NPU first (Nomic approach)
         try:
-            print("[🚀 NPU YOLO] NPU 실행 시도...")
+            print("[🚀 NPU YOLO] attempting NPU execution...")
             result = self._run_npu_yolo_via_subprocess(image_np)
             if result:
-                print("[✅ NPU YOLO] 성공")
+                print("[✅ NPU YOLO] succeeded")
                 return result
         except Exception as e:
-            print(f"[⚠️ NPU YOLO] 실패, ONNX로 폴백: {e}")
+            print(f"[⚠️ NPU YOLO] failed, falling back to ONNX: {e}")
         
-        # 2. ONNX 세션 폴백
+        # 2. ONNX session fallback
         if not self.yolo_onnx_session:
-            print("[❌ YOLO ONNX] 세션이 None입니다")
+            print("[❌ YOLO ONNX] session is None")
             return []
             
         try:
             import cv2
             
-            print("[🚀 YOLO ONNX] 객체 탐지 시작...")
+            print("[🚀 YOLO ONNX] starting object detection...")
             
-            # YOLOv11 입력 크기 (640x640)
+            # YOLOv11 input size (640x640)
             input_size = 640
             
-            # 이미지 전처리
+            # Image preprocessing
             original_height, original_width = image_np.shape[:2]
             
-            # 비율 유지하면서 리사이즈
+            # Resize while keeping aspect ratio
             scale = min(input_size / original_width, input_size / original_height)
             new_width = int(original_width * scale)
             new_height = int(original_height * scale)
             
-            # 리사이즈
+            # Resize
             resized = cv2.resize(image_np, (new_width, new_height))
             
-            # 패딩 추가 (중앙 정렬)
+            # Add padding (center aligned)
             pad_x = (input_size - new_width) // 2
             pad_y = (input_size - new_height) // 2
             
             padded = np.full((input_size, input_size, 3), 114, dtype=np.uint8)  # Gray padding
             padded[pad_y:pad_y+new_height, pad_x:pad_x+new_width] = resized
             
-            # 차원 변경 (HWC -> CHW) - uint8 유지
+            # Change dimensions (HWC -> CHW) - keep uint8
             transposed = np.transpose(padded, (2, 0, 1))
             batched = np.expand_dims(transposed, axis=0)
             
-            print(f"[🔧 YOLO] 전처리 완료: {image_np.shape} -> {batched.shape}")
+            print(f"[🔧 YOLO] preprocessing done: {image_np.shape} -> {batched.shape}")
             
-            # ONNX 추론
+            # ONNX inference
             input_name = self.yolo_onnx_session.get_inputs()[0].name
             outputs = self.yolo_onnx_session.run(None, {input_name: batched})
             
-            # YOLOv11 출력 후처리
+            # YOLOv11 output post-processing
             predictions = outputs[0][0]  # (1, 84, 8400) -> (84, 8400)
             
-            print(f"[🔧 YOLO] 출력 형태: {predictions.shape}")
+            print(f"[🔧 YOLO] output shape: {predictions.shape}")
             
-            # 좌표와 신뢰도 분리
+            # Split coordinates and confidences
             boxes = predictions[:4]  # x, y, w, h
-            scores = predictions[4:]  # 클래스별 신뢰도
+            scores = predictions[4:]  # per-class confidence
             
-            # 최대 신뢰도와 클래스 ID
+            # Max confidence and class ID
             class_scores = np.max(scores, axis=0)
             class_ids = np.argmax(scores, axis=0)
             
-            # 신뢰도 임계값 적용
+            # Apply confidence threshold
             conf_threshold = 0.5
             valid_indices = class_scores > conf_threshold
             
             if not np.any(valid_indices):
-                print("[❌ YOLO] 신뢰도 임계값을 넘는 객체 없음")
+                print("[❌ YOLO] no objects above confidence threshold")
                 return []
             
             valid_boxes = boxes[:, valid_indices]
             valid_scores = class_scores[valid_indices]
             valid_class_ids = class_ids[valid_indices]
             
-            # 좌표 변환 (중심점, 너비, 높이 -> x1, y1, x2, y2)
+            # Convert coordinates (center, width, height -> x1, y1, x2, y2)
             x_center = valid_boxes[0]
             y_center = valid_boxes[1]
             width = valid_boxes[2]
@@ -1280,23 +1280,23 @@ class AIModels:
             x2 = x_center + width / 2
             y2 = y_center + height / 2
             
-            # 원본 이미지 좌표로 역변환
+            # Map back to original image coordinates
             x1 = (x1 - pad_x) / scale
             y1 = (y1 - pad_y) / scale
             x2 = (x2 - pad_x) / scale
             y2 = (y2 - pad_y) / scale
             
-            # 좌표 클리핑
+            # Clip coordinates
             x1 = np.clip(x1, 0, original_width)
             y1 = np.clip(y1, 0, original_height)
             x2 = np.clip(x2, 0, original_width)
             y2 = np.clip(y2, 0, original_height)
             
-            # NMS 적용
+            # Apply NMS
             boxes_for_nms = np.column_stack([x1, y1, x2, y2])
             keep_indices = self._apply_nms(boxes_for_nms, valid_scores, iou_threshold=0.45)
             
-            # COCO 클래스 이름 정의 (YOLOv11 기본)
+            # Define COCO class names (YOLOv11 default)
             class_names = [
                 'person', 'bicycle', 'car', 'motorcycle', 'airplane', 'bus', 'train', 'truck', 'boat',
                 'traffic light', 'fire hydrant', 'stop sign', 'parking meter', 'bench', 'bird', 'cat',
@@ -1310,7 +1310,7 @@ class AIModels:
                 'refrigerator', 'book', 'clock', 'vase', 'scissors', 'teddy bear', 'hair drier', 'toothbrush'
             ]
             
-            # 결과 구성
+            # Build results
             detections = []
             for i in keep_indices:
                 class_id = int(valid_class_ids[i])
@@ -1324,23 +1324,23 @@ class AIModels:
                     'bbox': [float(x1[i]), float(y1[i]), float(x2[i]), float(y2[i])]
                 })
                 
-                print(f"[✅ YOLO] 탐지: {class_name} ({confidence:.3f})")
+                print(f"[✅ YOLO] detected: {class_name} ({confidence:.3f})")
             
-            print(f"[✅ YOLO ONNX] {len(detections)}개 객체 탐지됨")
+            print(f"[✅ YOLO ONNX] {len(detections)} objects detected")
             return detections
             
         except Exception as e:
-            print(f"[❌ YOLO ONNX] 추론 실패: {e}")
+            print(f"[❌ YOLO ONNX] inference failed: {e}")
             import traceback
             traceback.print_exc()
             return []
     
     def _apply_nms(self, boxes, scores, iou_threshold=0.45):
-        """Non-Maximum Suppression 적용"""
+        """Apply Non-Maximum Suppression"""
         try:
             import cv2
             
-            # OpenCV NMS 사용
+            # Use OpenCV NMS
             indices = cv2.dnn.NMSBoxes(
                 boxes.tolist(), 
                 scores.tolist(), 
@@ -1354,11 +1354,11 @@ class AIModels:
                 return []
                 
         except Exception as e:
-            print(f"[⚠️ NMS] OpenCV NMS 실패, 수동 구현 사용: {e}")
+            print(f"[⚠️ NMS] OpenCV NMS failed, using manual implementation: {e}")
             
-            # 수동 NMS 구현
+            # Manual NMS implementation
             indices = []
-            order = scores.argsort()[::-1]  # 신뢰도 내림차순 정렬
+            order = scores.argsort()[::-1]  # sort by confidence descending
             
             while len(order) > 0:
                 i = order[0]
@@ -1367,17 +1367,17 @@ class AIModels:
                 if len(order) == 1:
                     break
                 
-                # IoU 계산
+                # Compute IoU
                 ious = self._calculate_iou(boxes[i], boxes[order[1:]])
                 
-                # IoU 임계값 이하인 박스들만 유지
+                # Keep only boxes at or below the IoU threshold
                 keep = np.where(ious <= iou_threshold)[0]
                 order = order[keep + 1]
             
             return indices
     
     def _calculate_iou(self, box1, boxes):
-        """IoU (Intersection over Union) 계산"""
+        """Compute IoU (Intersection over Union)"""
         x1_max = np.maximum(box1[0], boxes[:, 0])
         y1_max = np.maximum(box1[1], boxes[:, 1])
         x2_min = np.minimum(box1[2], boxes[:, 2])
@@ -1393,55 +1393,55 @@ class AIModels:
         return intersection_area / (union_area + 1e-6)
     
     def _process_with_npu_direct(self, image_np):
-        """메인 프로세스에서 NPU 직접 실행 (서브프로세스 없음)"""
+        """Run NPU directly in the main process (no subprocess)"""
         import cv2
         from easyocr.craft_utils import getDetBoxes, adjustResultCoordinates
         from easyocr.imgproc import normalizeMeanVariance
         
-        print("[🚀 NPU Direct] NPU 직접 처리 시작...")
+        print("[🚀 NPU Direct] starting direct NPU processing...")
         
         try:
-            # 1. Detector 전처리
+            # 1. Detector preprocessing
             target_height, target_width = 608, 800
             resized = cv2.resize(image_np, (target_width, target_height))
             normalized = normalizeMeanVariance(resized)
             transposed = np.transpose(normalized, (2, 0, 1))
             batched = np.expand_dims(transposed, axis=0).astype(np.float32)
             
-            # 2. NPU Detector 실행
+            # 2. Run NPU Detector
             detector_output = self.npu_detector_session.run(None, {"image": batched})
             results = detector_output[0]
             
-            # 3. Detector 후처리
+            # 3. Detector post-processing
             score_text = results[0][:, :, 0]
             score_link = results[0][:, :, 1]
             
-            print(f"[🔧 NPU] 스코어 범위: text={score_text.min():.4f}~{score_text.max():.4f}")
+            print(f"[🔧 NPU] score range: text={score_text.min():.4f}~{score_text.max():.4f}")
             
             boxes, polys, mapper = getDetBoxes(
                 score_text, score_link,
                 text_threshold=0.2, link_threshold=0.15, low_text=0.15, poly=False
             )
             
-            print(f"[🔧 NPU] 탐지된 박스: {len(boxes)}개")
+            print(f"[🔧 NPU] detected boxes: {len(boxes)}")
             
             if len(boxes) == 0:
-                print("[❌ NPU] 텍스트 영역이 탐지되지 않음")
+                print("[❌ NPU] no text regions detected")
                 return []
             
-            # 좌표 조정
+            # Adjust coordinates
             orig_h, orig_w = image_np.shape[:2]
             ratio_w = orig_w / target_width
             ratio_h = orig_h / target_height
             boxes = adjustResultCoordinates(boxes, ratio_w, ratio_h)
             
-            # 4. 각 박스에서 텍스트 인식
+            # 4. Recognize text in each box
             text_regions = []
             for i, box in enumerate(boxes):
                 if box is None or len(box) != 4:
                     continue
                     
-                # 박스 좌표 추출
+                # Extract box coordinates
                 xs = [p[0] for p in box]
                 ys = [p[1] for p in box]
                 x1, x2 = int(min(xs)), int(max(xs))
@@ -1450,12 +1450,12 @@ class AIModels:
                 if (x2 - x1) < 5 or (y2 - y1) < 5:
                     continue
                 
-                # 이미지 크롭
+                # Crop image
                 cropped = image_np[y1:y2, x1:x2]
                 if cropped.size == 0:
                     continue
                 
-                # NPU Recognizer로 텍스트 인식 (완전한 NPU 파이프라인)
+                # Recognize text with NPU Recognizer (full NPU pipeline)
                 recognized_text = self._recognize_text_with_npu(cropped)
                 
                 if recognized_text and recognized_text != "???":
@@ -1465,27 +1465,27 @@ class AIModels:
                         0.8
                     ]
                     text_regions.append(detection)
-                    print(f"[✅ NPU] 완전한 NPU 파이프라인 Box {i+1}: '{recognized_text}'")
+                    print(f"[✅ NPU] full NPU pipeline Box {i+1}: '{recognized_text}'")
             
-            print(f"[✅ NPU Direct] 완전한 NPU 파이프라인 - {len(text_regions)}개 텍스트 영역 인식됨")
+            print(f"[✅ NPU Direct] full NPU pipeline - {len(text_regions)} text regions recognized")
             return text_regions
             
         except Exception as e:
-            print(f"[❌ NPU Direct] 실패: {e}")
+            print(f"[❌ NPU Direct] failed: {e}")
             import traceback
             traceback.print_exc()
             return None
     
     
     def _recognize_text_with_npu(self, cropped_image):
-        """NPU Recognizer로 텍스트 인식 (PyTorch converter 사용)"""
+        """Recognize text with NPU Recognizer (uses PyTorch converter)"""
         try:
             import cv2
             from easyocr.recognition import AlignCollate
             from torch.utils.data import DataLoader, Dataset
             import torch
             
-            # ListDataset 구현
+            # ListDataset implementation
             class SimpleListDataset(Dataset):
                 def __init__(self, img_list):
                     self.img_list = img_list
@@ -1494,17 +1494,17 @@ class AIModels:
                 def __getitem__(self, idx):
                     return self.img_list[idx]
             
-            # 그레이스케일 변환
+            # Convert to grayscale
             if len(cropped_image.shape) == 3:
                 gray_image = cv2.cvtColor(cropped_image, cv2.COLOR_BGR2GRAY)
             else:
                 gray_image = cropped_image
             
-            # PIL Image로 변환
+            # Convert to PIL Image
             from PIL import Image
             pil_image = Image.fromarray(gray_image).convert('L')
             
-            # 전처리 (EasyOCR 방식)
+            # Preprocessing (EasyOCR approach)
             imgH, imgW = 64, 1000
             AlignCollate_normal = AlignCollate(imgH=imgH, imgW=imgW, keep_ratio_with_pad=True)
             
@@ -1513,35 +1513,35 @@ class AIModels:
             test_loader = DataLoader(test_data, batch_size=1, shuffle=False, num_workers=0, 
                                    collate_fn=AlignCollate_normal, pin_memory=False)
             
-            # 전처리된 이미지 가져오기
+            # Get preprocessed image
             for batch in test_loader:
                 if isinstance(batch, torch.Tensor):
                     normalized = batch.numpy()
                 else:
                     normalized = batch[0].numpy() if isinstance(batch[0], torch.Tensor) else batch[0]
                 
-                # NPU Recognizer 실행
+                # Run NPU Recognizer
                 outputs = self.npu_recognizer_session.run(None, {"image": normalized})
                 
-                # PyTorch EasyOCR 방식으로 디코딩 (정확도 우선)
-                print(f"[🔥 NPU] Recognizer 실행 완료")
+                # Decode the PyTorch EasyOCR way (accuracy first)
+                print(f"[🔥 NPU] Recognizer run complete")
                 return self._decode_with_easyocr_converter(outputs[0])
             
             return ""
             
         except Exception as e:
-            print(f"[⚠️ NPU Recognizer] 실패: {e}")
+            print(f"[⚠️ NPU Recognizer] failed: {e}")
             return "???"
     
     def _recognize_text_with_onnx(self, cropped_image):
-        """ONNX CPU Recognizer로 텍스트 인식 (하이브리드 방식)"""
+        """Recognize text with ONNX CPU Recognizer (hybrid approach)"""
         try:
             import cv2
             from easyocr.recognition import AlignCollate
             from torch.utils.data import DataLoader, Dataset
             import torch
             
-            # ListDataset 구현
+            # ListDataset implementation
             class SimpleListDataset(Dataset):
                 def __init__(self, img_list):
                     self.img_list = img_list
@@ -1550,17 +1550,17 @@ class AIModels:
                 def __getitem__(self, idx):
                     return self.img_list[idx]
             
-            # 그레이스케일 변환
+            # Convert to grayscale
             if len(cropped_image.shape) == 3:
                 gray_image = cv2.cvtColor(cropped_image, cv2.COLOR_BGR2GRAY)
             else:
                 gray_image = cropped_image
             
-            # PIL Image로 변환
+            # Convert to PIL Image
             from PIL import Image
             pil_image = Image.fromarray(gray_image).convert('L')
             
-            # 전처리 (EasyOCR 방식)
+            # Preprocessing (EasyOCR approach)
             imgH, imgW = 64, 1000
             AlignCollate_normal = AlignCollate(imgH=imgH, imgW=imgW, keep_ratio_with_pad=True)
             
@@ -1569,95 +1569,95 @@ class AIModels:
             test_loader = DataLoader(test_data, batch_size=1, shuffle=False, num_workers=0, 
                                    collate_fn=AlignCollate_normal, pin_memory=False)
             
-            # 전처리된 이미지 가져오기
+            # Get preprocessed image
             for batch in test_loader:
                 if isinstance(batch, torch.Tensor):
                     normalized = batch.numpy()
                 else:
                     normalized = batch[0].numpy() if isinstance(batch[0], torch.Tensor) else batch[0]
                 
-                # ONNX CPU Recognizer 실행
+                # Run ONNX CPU Recognizer
                 outputs = self.easyocr_recognizer_session.run(None, {"image": normalized})
                 
-                # PyTorch EasyOCR 방식으로 디코딩 (정확도 우선)
-                print(f"[🔥 ONNX CPU] Recognizer 실행 완료")
+                # Decode the PyTorch EasyOCR way (accuracy first)
+                print(f"[🔥 ONNX CPU] Recognizer run complete")
                 return self._decode_with_easyocr_converter(outputs[0])
             
             return ""
             
         except Exception as e:
-            print(f"[⚠️ ONNX Recognizer] 실패: {e}")
+            print(f"[⚠️ ONNX Recognizer] failed: {e}")
             return "???"
     
     
     def _process_with_simple_pipeline(self, image_np):
-        """바탕화면 테스트에서 검증된 간단한 파이프라인"""
+        """Simple pipeline verified in desktop testing"""
         import cv2
         from easyocr.craft_utils import getDetBoxes, adjustResultCoordinates
         from easyocr.imgproc import normalizeMeanVariance
         
-        print("[🚀 Simple Pipeline] 간단한 OCR 파이프라인 시작...")
+        print("[🚀 Simple Pipeline] starting simple OCR pipeline...")
         
         try:
-            # 1. Detector 전처리
-            print("[🔧] Detector 전처리...")
+            # 1. Detector preprocessing
+            print("[🔧] Detector preprocessing...")
             target_height, target_width = 608, 800
             resized = cv2.resize(image_np, (target_width, target_height))
             normalized = normalizeMeanVariance(resized)
             transposed = np.transpose(normalized, (2, 0, 1))
             batched = np.expand_dims(transposed, axis=0).astype(np.float32)
             
-            # 2. Detector 실행
-            print("[🔧] Detector 실행...")
+            # 2. Run Detector
+            print("[🔧] Running Detector...")
             detector_output = self.easyocr_detector_session.run(None, {"image": batched})
             results = detector_output[0]  # [1, 304, 400, 2]
             
-            # 3. Detector 후처리
-            print("[🔧] Detector 후처리...")
+            # 3. Detector post-processing
+            print("[🔧] Detector post-processing...")
             score_text = results[0][:, :, 0]
             score_link = results[0][:, :, 1]
             
-            print(f"[🔧] 스코어 범위: text={score_text.min():.4f}~{score_text.max():.4f}")
+            print(f"[🔧] score range: text={score_text.min():.4f}~{score_text.max():.4f}")
             
-            # 낮은 임계값 사용 (테스트에서 검증됨)
+            # Use a low threshold (verified in testing)
             boxes, polys, mapper = getDetBoxes(
                 score_text, score_link,
                 text_threshold=0.2, link_threshold=0.15, low_text=0.15, poly=False
             )
             
-            print(f"[🔧] 탐지된 박스: {len(boxes)}개")
+            print(f"[🔧] detected boxes: {len(boxes)}")
             
             if len(boxes) == 0:
-                print("[❌] 텍스트 영역이 탐지되지 않음")
+                print("[❌] no text regions detected")
                 return []
             
-            # 좌표 조정
+            # Adjust coordinates
             orig_h, orig_w = image_np.shape[:2]
             ratio_w = orig_w / target_width
             ratio_h = orig_h / target_height
             
             boxes = adjustResultCoordinates(boxes, ratio_w, ratio_h)
             
-            # 4. 각 박스에서 텍스트 인식
+            # 4. Recognize text in each box
             text_regions = []
             for i, box in enumerate(boxes):
                 if box is None or len(box) != 4:
                     continue
                     
-                # 박스 좌표 추출
+                # Extract box coordinates
                 xs = [p[0] for p in box]
                 ys = [p[1] for p in box]
                 x1, x2 = int(min(xs)), int(max(xs))
                 y1, y2 = int(min(ys)), int(max(ys))
                 
-                # 유효한 크기인지 확인
+                # Check for valid size
                 if (x2 - x1) < 5 or (y2 - y1) < 5:
                     continue
                 
-                # 이미지 크롭
+                # Crop image
                 cropped = image_np[y1:y2, x1:x2]
                 
-                # Recognizer로 텍스트 인식
+                # Recognize text with Recognizer
                 recognized_text = self._recognize_text_from_crop(cropped)
                 
                 if recognized_text and recognized_text != "???":
@@ -1669,72 +1669,72 @@ class AIModels:
                     text_regions.append(detection)
                     print(f"[✅] Box {i+1}: '{recognized_text}'")
             
-            print(f"[✅ Simple Pipeline] {len(text_regions)}개 텍스트 영역 인식됨")
+            print(f"[✅ Simple Pipeline] {len(text_regions)} text regions recognized")
             return text_regions
             
         except Exception as e:
-            print(f"[❌ Simple Pipeline] 실패: {e}")
+            print(f"[❌ Simple Pipeline] failed: {e}")
             import traceback
             traceback.print_exc()
             return []
     
     def _process_with_manual_method(self, image_np):
-        """수동 방식 OCR 처리"""
+        """Manual OCR processing"""
         try:
             import cv2
             
-            print("[🚀 ONNX OCR] 이미지 전처리 중...")
+            print("[🚀 ONNX OCR] preprocessing image...")
             preprocessed = self._preprocess_image_for_onnx(image_np)
             
-            print("[🚀 ONNX OCR] 텍스트 탐지 실행 중...")
-            # Detector 실행
+            print("[🚀 ONNX OCR] running text detection...")
+            # Run Detector
             detector_outputs = self.easyocr_detector_session.run(None, {"image": preprocessed})
             
-            print("[🚀 ONNX OCR] 텍스트 영역 추출 중...")
-            # 탐지된 영역 추출
+            print("[🚀 ONNX OCR] extracting text regions...")
+            # Extract detected regions
             text_regions = self._postprocess_ocr_result(detector_outputs, image_np.shape)
             
-            print(f"[🚀 ONNX OCR] {len(text_regions)}개 영역에서 텍스트 인식 중...")
-            # Recognizer로 각 영역의 텍스트 인식
+            print(f"[🚀 ONNX OCR] recognizing text in {len(text_regions)} regions...")
+            # Recognize text in each region with Recognizer
             recognized_results = []
             
             for i, region in enumerate(text_regions):
                 bbox, dummy_text, confidence = region
                 
-                # bbox에서 좌표 추출 (4개 점)
+                # Extract coordinates from bbox (4 points)
                 points = np.array(bbox, dtype=np.int32)
                 
-                # 패딩을 추가하여 더 큰 영역 추출 (텍스트 주변 여백 포함)
-                padding = 10  # 각 방향으로 10픽셀 패딩
+                # Add padding to extract a larger region (including margin around text)
+                padding = 10  # 10px padding in each direction
                 x_min = max(0, np.min(points[:, 0]) - padding)
                 y_min = max(0, np.min(points[:, 1]) - padding)
                 x_max = min(image_np.shape[1], np.max(points[:, 0]) + padding)
                 y_max = min(image_np.shape[0], np.max(points[:, 1]) + padding)
                 
-                print(f"[🔧 OCR] 영역 {i+1} 크롭: ({x_min},{y_min}) - ({x_max},{y_max}) = {x_max-x_min}x{y_max-y_min}")
+                print(f"[🔧 OCR] region {i+1} crop: ({x_min},{y_min}) - ({x_max},{y_max}) = {x_max-x_min}x{y_max-y_min}")
                 
-                # 텍스트 영역 crop
+                # Crop text region
                 cropped = image_np[y_min:y_max, x_min:x_max]
                 
                 if cropped.size == 0:
                     continue
                 
-                # Recognizer를 위한 전처리
+                # Preprocess for Recognizer
                 recognized_text = self._recognize_text_from_crop(cropped)
                 
                 if recognized_text:
-                    # 실제 텍스트로 교체
+                    # Replace with actual text
                     recognized_results.append([bbox, recognized_text, confidence])
-                    print(f"[✅ OCR] 영역 {i+1}: {recognized_text}")
+                    print(f"[✅ OCR] region {i+1}: {recognized_text}")
             
             return recognized_results
             
         except Exception as e:
-            print(f"[❌ ONNX OCR] 처리 실패: {e}")
+            print(f"[❌ ONNX OCR] processing failed: {e}")
             return None
     
     def _recognize_text_from_crop(self, cropped_image):
-        """실제 EasyOCR 방식으로 cropped 이미지에서 텍스트 인식"""
+        """Recognize text in a cropped image the actual EasyOCR way"""
         try:
             import cv2
             from easyocr.recognition import AlignCollate
@@ -1742,7 +1742,7 @@ class AIModels:
             import torch
             import torch.nn.functional as F
             
-            # ListDataset을 직접 구현
+            # Implement ListDataset directly
             class SimpleListDataset(Dataset):
                 def __init__(self, img_list):
                     self.img_list = img_list
@@ -1753,37 +1753,37 @@ class AIModels:
                 def __getitem__(self, idx):
                     return self.img_list[idx]
             
-            # EasyOCR Reader 초기화 (문자셋과 converter 가져오기)
+            # Initialize EasyOCR Reader (get charset and converter)
             if not hasattr(self, '_easyocr_reader'):
                 import easyocr
                 self._easyocr_reader = easyocr.Reader(['en'], gpu=False)
-                print(f"[🔍 EasyOCR] Reader 초기화 완료 - 문자셋: {len(self._easyocr_reader.character)}개")
+                print(f"[🔍 EasyOCR] Reader initialized - charset: {len(self._easyocr_reader.character)} chars")
             
-            # 이미지를 그레이스케일로 변환
+            # Convert image to grayscale
             if len(cropped_image.shape) == 3:
                 gray_image = cv2.cvtColor(cropped_image, cv2.COLOR_BGR2GRAY)
             else:
                 gray_image = cropped_image
             
-            # PIL Image로 변환 (AlignCollate가 기대하는 형식)
+            # Convert to PIL Image (format expected by AlignCollate)
             from PIL import Image
-            pil_image = Image.fromarray(gray_image).convert('L')  # 그레이스케일
+            pil_image = Image.fromarray(gray_image).convert('L')  # grayscale
             
-            # ONNX 모델 고정 크기 (1000x64)
+            # ONNX model fixed size (1000x64)
             imgH = 64
-            imgW = 1000  # ONNX 모델이 기대하는 고정 너비
+            imgW = 1000  # fixed width expected by the ONNX model
             h, w = gray_image.shape
             
-            print(f"[🔍 EasyOCR] 고정 크기: {imgW}x{imgH} (원본: {w}x{h})")
+            print(f"[🔍 EasyOCR] fixed size: {imgW}x{imgH} (original: {w}x{h})")
             
-            # AlignCollate로 전처리
+            # Preprocess with AlignCollate
             AlignCollate_normal = AlignCollate(
                 imgH=imgH, 
                 imgW=imgW, 
                 keep_ratio_with_pad=True
             )
             
-            # PIL Image 리스트로 준비
+            # Prepare a list of PIL Images
             img_list = [pil_image]
             test_data = SimpleListDataset(img_list)
             test_loader = DataLoader(
@@ -1795,21 +1795,21 @@ class AIModels:
                 pin_memory=False,
             )
             
-            # 전처리된 이미지 가져오기
+            # Get preprocessed image
             for batch in test_loader:
-                # PyTorch Tensor를 NumPy로 변환
+                # Convert PyTorch Tensor to NumPy
                 if isinstance(batch, torch.Tensor):
                     normalized = batch.numpy()
                 else:
-                    # batch가 tuple/list인 경우 첫 번째 요소 사용
+                    # If batch is a tuple/list, use the first element
                     normalized = batch[0].numpy() if isinstance(batch[0], torch.Tensor) else batch[0]
                 
-                print(f"[🔍 실제 입력] 형태: {normalized.shape}, 타입: {normalized.dtype}")
+                print(f"[🔍 Actual input] shape: {normalized.shape}, dtype: {normalized.dtype}")
                 
-                # Recognizer 실행
+                # Run Recognizer
                 outputs = self.easyocr_recognizer_session.run(None, {"image": normalized})
                 
-                # 실제 EasyOCR 방식으로 디코딩
+                # Decode the actual EasyOCR way
                 recognized_text = self._decode_with_easyocr_converter(outputs[0])
                 
                 return recognized_text
@@ -1817,44 +1817,44 @@ class AIModels:
             return ""
             
         except Exception as e:
-            print(f"[⚠️ Recognizer] EasyOCR 방식 인식 실패: {e}")
+            print(f"[⚠️ Recognizer] EasyOCR-style recognition failed: {e}")
             import traceback
             traceback.print_exc()
             return ""
     
     def _decode_with_easyocr_converter(self, output):
-        """실제 EasyOCR Converter로 디코딩 (테스트에서 검증된 방식)"""
+        """Decode with the actual EasyOCR converter (method verified in testing)"""
         try:
             import torch
             import torch.nn.functional as F
             
-            # EasyOCR Reader에서 converter 가져오기
+            # Get converter from EasyOCR Reader
             if not hasattr(self, '_easyocr_reader'):
                 import easyocr
                 self._easyocr_reader = easyocr.Reader(['en'], gpu=False)
-                print(f"[🔍 EasyOCR] Reader 초기화 완료 - 문자셋: {len(self._easyocr_reader.character)}개")
+                print(f"[🔍 EasyOCR] Reader initialized - charset: {len(self._easyocr_reader.character)} chars")
             
-            # 출력을 PyTorch Tensor로 변환
+            # Convert output to a PyTorch Tensor
             if isinstance(output, np.ndarray):
                 preds = torch.from_numpy(output).float()
             else:
                 preds = output
             
-            print(f"[🔍 CTC 디코딩] 입력 형태: {preds.shape}")
+            print(f"[🔍 CTC decoding] input shape: {preds.shape}")
             
-            # Softmax 적용
+            # Apply softmax
             preds = F.softmax(preds, dim=2)
             
-            # Greedy 디코딩 (테스트에서 검증된 방식)
+            # Greedy decoding (method verified in testing)
             _, preds_index = preds.max(2)
             
-            print(f"[🔍 CTC 디코딩] 인덱스 형태: {preds_index.shape}")
+            print(f"[🔍 CTC decoding] index shape: {preds_index.shape}")
             
-            # 길이 정보 생성
+            # Build length info
             batch_size = preds.size(0)
             preds_size = torch.IntTensor([preds.size(1)] * batch_size)
             
-            # 실제 EasyOCR Converter로 디코딩
+            # Decode with the actual EasyOCR converter
             converter = self._easyocr_reader.converter
             preds_str = converter.decode_greedy(
                 preds_index.view(-1).data.cpu().detach().numpy(), 
@@ -1863,11 +1863,11 @@ class AIModels:
             
             decoded_text = preds_str[0] if preds_str else ""
             
-            print(f"[✅ CTC 디코딩] 결과: '{decoded_text}'")
+            print(f"[✅ CTC decoding] result: '{decoded_text}'")
             return decoded_text
             
         except Exception as e:
-            print(f"[⚠️ EasyOCR Converter] 디코딩 실패: {e}")
+            print(f"[⚠️ EasyOCR Converter] decoding failed: {e}")
             import traceback
             traceback.print_exc()
             return "???"

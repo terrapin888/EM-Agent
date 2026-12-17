@@ -1,15 +1,15 @@
 # -*- coding: utf-8 -*-
 """
-Qwen2.5-7B (Genie · QAIRT SDK) 실행 유틸 (Snapdragon X Elite · NPU)
-- 이메일 본문 요약 (<= N 단어)
-- 자연어 명령에서 검색 대상(이름/이메일) 추출
+Qwen2.5-7B (Genie · QAIRT SDK) runner utilities (Snapdragon X Elite · NPU)
+- Summarize email body (<= N words)
+- Extract search target (name/email) from natural-language commands
 
-실행 전 준비:
-- QAIRT SDK + Qwen2.5-7B용 Genie 번들
-- genie_config.json (Windows: use-mmap:false 권장, tokenizer.json/ctx-bins 경로 일치)
-- genie-t2t-run.exe 및 필요한 런타임 DLL을 번들 폴더에 배치
+Prerequisites:
+- QAIRT SDK + Genie bundle for Qwen2.5-7B
+- genie_config.json (Windows: use-mmap:false recommended; tokenizer.json/ctx-bins paths must match)
+- Place genie-t2t-run.exe and required runtime DLLs in the bundle folder
 
-환경변수(선택):
+Environment variables (optional):
 - GENIE_BUNDLE_DIR, GENIE_CONFIG_NAME, GENIE_EXE_NAME, GENIE_TIMEOUT_SEC
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ import textwrap
 from typing import Optional
 
 # ==========================
-# 설정: 경로 및 기본 파라미터
+# Config: paths and default parameters
 # ==========================
 GENIE_BUNDLE_DIR  = os.getenv("GENIE_BUNDLE_DIR",  r"C:\Genie\Qwen2_5_7B\genie_bundle")
 GENIE_CONFIG_NAME = os.getenv("GENIE_CONFIG_NAME", "genie_config.json")
@@ -28,7 +28,7 @@ GENIE_EXE_NAME    = os.getenv("GENIE_EXE_NAME",    "genie-t2t-run.exe")
 GENIE_TIMEOUT_SEC = int(os.getenv("GENIE_TIMEOUT_SEC", "180"))
 
 # ======================
-# Genie (Qwen) 관련 함수
+# Genie (Qwen) functions
 # ======================
 
 def run_qwen_with_genie(
@@ -38,14 +38,14 @@ def run_qwen_with_genie(
     exe_name: str = GENIE_EXE_NAME,
     timeout_sec: int = GENIE_TIMEOUT_SEC
 ) -> str:
-    """Genie 실행기를 이용해 Qwen 프롬프트 실행 → 결과 텍스트만 추출"""
+    """Run a Qwen prompt via the Genie runner and extract only the result text"""
     exe_path = os.path.join(bundle_dir, exe_name)
     cfg_path = os.path.join(bundle_dir, config_name)
 
     if not os.path.exists(exe_path):
-        raise FileNotFoundError(f"Genie 실행 파일 없음: {exe_path}")
+        raise FileNotFoundError(f"Genie executable not found: {exe_path}")
     if not os.path.exists(cfg_path):
-        raise FileNotFoundError(f"Genie 설정 없음: {cfg_path}")
+        raise FileNotFoundError(f"Genie config not found: {cfg_path}")
 
     prompt_path = os.path.join(bundle_dir, "__prompt_utf8.txt")
     with open(prompt_path, "w", encoding="utf-8", newline="\n") as f:
@@ -64,10 +64,10 @@ def run_qwen_with_genie(
     stdout = (proc.stdout or b"").decode("utf-8", errors="ignore")
     stderr = (proc.stderr or b"").decode("utf-8", errors="ignore")
 
-    # 임시 프롬프트 파일은 Windows에서 바로 삭제가 막힐 수 있어 생략(덮어쓰기 방식)
+    # Skip deleting the temp prompt file since Windows may block immediate deletion (overwrite instead)
     if proc.returncode != 0:
         raise RuntimeError(
-            f"Genie 실패 (code {proc.returncode})\nSTDERR:\n{stderr}\nSTDOUT:\n{stdout}"
+            f"Genie failed (code {proc.returncode})\nSTDERR:\n{stderr}\nSTDOUT:\n{stdout}"
         )
 
     m = re.search(r"\[BEGIN\][^:]*:\s*(.*?)\s*\[END\]", stdout, flags=re.DOTALL)
@@ -78,7 +78,7 @@ def run_qwen_with_genie(
     return tail.strip() or stdout.strip()
 
 # =========================
-# 프롬프트 빌더 (원본 스타일)
+# Prompt builders (original style)
 # =========================
 
 def qwen_prompt_summary(email_text: str) -> str:
@@ -116,38 +116,38 @@ def qwen_prompt_extract_target(user_command: str) -> str:
     return prompt
 
 # =========================
-# 파서 & 전처리 유틸 (원본 스타일)
+# Parser & preprocessing utilities (original style)
 # =========================
 
 def _sanitize_for_prompt(s: str) -> str:
-    """프롬프트 투입 전 이메일 본문을 안전하게 소독"""
+    """Sanitize email body safely before feeding it into a prompt"""
     if not s:
         return ""
 
-    # 1. 유니코드 정규화 (스마트 쿼트 → 표준화)
+    # 1. Unicode normalization (smart quotes -> standard)
     s = unicodedata.normalize("NFKC", s)
 
-    # 2. 특수 따옴표/대시/줄임표를 ASCII로 치환
+    # 2. Replace special quotes/dashes/ellipses with ASCII
     replacements = {
         "’": "'", "‘": "'", "“": '"', "”": '"',
         "–": "-", "—": "-", "…": "...",
-        "\u00A0": " ",   # NBSP → 공백
+        " ": " ",   # NBSP -> space
     }
     for bad, good in replacements.items():
         s = s.replace(bad, good)
 
-    # 3. 제어문자 / 제로폭 / BiDi 마커 제거
+    # 3. Remove control chars / zero-width / BiDi markers
     s = re.sub(r"[\u200b-\u200f\u202a-\u202e\u2060-\u206f]", "", s)
 
-    # 4. UTF-8 불가 바이트 제거
+    # 4. Remove bytes not encodable in UTF-8
     s = s.encode("utf-8", errors="ignore").decode("utf-8", errors="ignore")
 
-    # 5. 프린트 불가능한 문자 제거 (개행/탭만 허용)
+    # 5. Remove non-printable characters (only newline/tab allowed)
     s = "".join(ch for ch in s if ch.isprintable() or ch in "\n\t")
 
-    # 6. 공백 정리
-    s = re.sub(r"[ \t]+", " ", s)          # 연속 탭/스페이스 → 한 칸
-    s = re.sub(r"\s*\n\s*", "\n", s)       # 줄바꿈 주변 공백 제거
+    # 6. Normalize whitespace
+    s = re.sub(r"[ \t]+", " ", s)          # consecutive tabs/spaces -> single space
+    s = re.sub(r"\s*\n\s*", "\n", s)       # remove whitespace around newlines
     s = s.strip()
 
     return s
@@ -165,35 +165,35 @@ def _sanitize_for_prompt(s: str) -> str:
     return s
 
 # ======================
-# 공개 API (Flask용 래퍼)
+# Public API (Flask wrappers)
 # ======================
 
 def genie_summarize_email(email_text: str, max_words: int = 25, max_chars: int = 1500) -> str:
-    """이메일 본문을 Qwen(Genie)로 요약하여 한 줄로 반환"""
+    """Summarize email body into one line with Qwen (Genie)"""
     snippet = _sanitize_for_prompt(email_text[:max_chars])
     prompt = qwen_prompt_summary(snippet)
     prompt = _ensure_utf8(prompt)
     out = run_qwen_with_genie(prompt).strip()
-    # 단어 수 컷(모델이 길게 답할 때 대비)
+    # Word count cutoff (in case the model answers too long)
     words = out.split()
     if len(words) > max_words:
         out = " ".join(words[:max_words]).rstrip(",.;") + "..."
     return out
 
 def genie_extract_search_target(user_command: str) -> str:
-    """자연어 명령에서 '단 하나의' 대상(이름/이메일) 추출"""
+    """Extract a 'single' target (name/email) from a natural-language command"""
     prompt = qwen_prompt_extract_target(user_command)
     prompt = _ensure_utf8(prompt)
     out = run_qwen_with_genie(prompt)
     return parse_extracted_target(out)
 
 def genie_summarize_document(file_text: str, file_name: str, file_type: str, max_words: int = 25, max_chars: int = 1500) -> str:
-    """이메일 본문을 Qwen(Genie)로 요약하여 한 줄로 반환"""
+    """Summarize email body into one line with Qwen (Genie)"""
     snippet = _sanitize_for_prompt(file_text[:max_chars])
     prompt = qwen_prompt_summary_file(snippet, file_name, file_type)
     prompt = _ensure_utf8(prompt)
     out = run_qwen_with_genie(prompt).strip()
-    # 단어 수 컷(모델이 길게 답할 때 대비)
+    # Word count cutoff (in case the model answers too long)
     words = out.split()
     if len(words) > max_words:
         out = " ".join(words[:max_words]).rstrip(",.;") + "..."
@@ -222,12 +222,12 @@ def qwen_prompt_summary_file(file_text: str, file_name: str, file_type: str) -> 
     return prompt
 
 def genie_analyze_intent(user_input: str) -> str:
-    """자연어 명령에서 '단 하나의' 대상(이름/이메일) 추출"""
+    """Extract a 'single' target (name/email) from a natural-language command"""
     print("hi11111")
     prompt = qwen_prompt_command(user_input)
     print("hi22222")
     prompt = _ensure_utf8(prompt)
-    print(f"[프롬프트] {prompt}")
+    print(f"[Prompt] {prompt}")
     out = run_qwen_with_genie(prompt)
     print("hi44444")
     return parse_extracted_target_intent(out)
@@ -273,7 +273,7 @@ def qwen_prompt_command(user_input: str) -> str:
     return prompt
 
 def genie_reply(prompt) -> str:
-    """자연어 명령에서 '단 하나의' 대상(이름/이메일) 추출"""
+    """Extract a 'single' target (name/email) from a natural-language command"""
     prompt_renew = _ensure_utf8(prompt)
     out = run_qwen_with_genie(prompt_renew)
     return out

@@ -1,5 +1,5 @@
 """
-메일 자동 삭제 서비스
+Automatic mail deletion service
 """
 from datetime import datetime, timedelta
 from models.tables import UserSettings, Mail
@@ -7,47 +7,47 @@ from models.db import db
 from sqlalchemy import and_
 
 class MailCleanupService:
-    """메일 자동 삭제 서비스"""
+    """Automatic mail deletion service"""
     
     @staticmethod
     def get_deletion_settings(user_email):
-        """메일 삭제 설정 가져오기"""
+        """Get mail deletion settings"""
         try:
-            print(f"[🗑️ 삭제] {user_email} 사용자의 메일 삭제 설정 조회")
+            print(f"[🗑️ Cleanup] fetching mail deletion settings for {user_email}")
             settings = UserSettings.get_or_create(user_email, 'MY_EMAIL', 'MAIL_DELETE')
-            print(f"[🗑️ 삭제] 설정 조회 완료: {settings.settings_data}")
+            print(f"[🗑️ Cleanup] settings fetched: {settings.settings_data}")
             return {
                 'success': True,
                 'settings': settings.settings_data
             }
         except Exception as e:
-            print(f"[❌ 삭제] 설정 조회 실패: {e}")
+            print(f"[❌ Cleanup] failed to fetch settings: {e}")
             return {'success': False, 'error': str(e)}
     
     @staticmethod
     def update_deletion_settings(user_email, settings_data):
-        """메일 삭제 설정 업데이트"""
+        """Update mail deletion settings"""
         try:
-            print(f"[🗑️ 삭제] {user_email} 사용자의 메일 삭제 설정 업데이트")
+            print(f"[🗑️ Cleanup] updating mail deletion settings for {user_email}")
             settings = UserSettings.get_or_create(user_email, 'MY_EMAIL', 'MAIL_DELETE')
             settings.settings_data.update(settings_data)
             settings.updated_at = datetime.utcnow()
             
             db.session.commit()
-            print(f"[✅ 삭제] 메일 삭제 설정 업데이트 완료")
+            print(f"[✅ Cleanup] mail deletion settings updated")
             
             return {
                 'success': True,
-                'message': '메일 삭제 설정이 업데이트되었습니다.'
+                'message': 'Mail deletion settings updated.'
             }
         except Exception as e:
-            print(f"[❌ 삭제] 설정 업데이트 실패: {e}")
+            print(f"[❌ Cleanup] failed to update settings: {e}")
             db.session.rollback()
             return {'success': False, 'error': str(e)}
     
     @staticmethod
     def get_period_days(period_setting):
-        """기간 설정을 일 수로 변환"""
+        """Convert period setting to number of days"""
         period_map = {
             '1주일': 7,
             '2주일': 14,
@@ -60,9 +60,9 @@ class MailCleanupService:
     
     @staticmethod
     def cleanup_old_mails(user_email):
-        """오래된 메일 자동 삭제 실행"""
+        """Run automatic deletion of old mails"""
         try:
-            print(f"[🗑️ 삭제] {user_email} 사용자의 오래된 메일 자동 삭제 시작")
+            print(f"[🗑️ Cleanup] starting automatic deletion of old mails for {user_email}")
             settings_result = MailCleanupService.get_deletion_settings(user_email)
             if not settings_result['success']:
                 return settings_result
@@ -71,7 +71,7 @@ class MailCleanupService:
             period_days = MailCleanupService.get_period_days(settings.get('periodSetting', '1주일'))
             cutoff_date = datetime.utcnow() - timedelta(days=period_days)
             
-            print(f"[🗑️ 삭제] 삭제 기준일: {cutoff_date} ({period_days}일 전)")
+            print(f"[🗑️ Cleanup] cutoff date: {cutoff_date} ({period_days} days ago)")
             
             deleted_counts = {
                 'sent': 0,
@@ -79,7 +79,7 @@ class MailCleanupService:
                 'trash': 0
             }
             
-            # 보낸 메일함 자동 삭제
+            # Auto-delete sent mailbox
             if settings.get('autoDeleteSentMail', False):
                 sent_mails = Mail.query.filter(
                     and_(
@@ -92,9 +92,9 @@ class MailCleanupService:
                 for mail in sent_mails:
                     db.session.delete(mail)
                 deleted_counts['sent'] = len(sent_mails)
-                print(f"[🗑️ 삭제] 보낸 메일 {len(sent_mails)}개 삭제 예정")
+                print(f"[🗑️ Cleanup] {len(sent_mails)} sent mails scheduled for deletion")
             
-            # 스팸 메일함 자동 삭제
+            # Auto-delete spam mailbox
             if settings.get('autoDeleteSpamMail', False):
                 spam_mails = Mail.query.filter(
                     and_(
@@ -107,9 +107,9 @@ class MailCleanupService:
                 for mail in spam_mails:
                     db.session.delete(mail)
                 deleted_counts['spam'] = len(spam_mails)
-                print(f"[🗑️ 삭제] 스팸 메일 {len(spam_mails)}개 삭제 예정")
+                print(f"[🗑️ Cleanup] {len(spam_mails)} spam mails scheduled for deletion")
             
-            # 휴지통 메일 자동 삭제
+            # Auto-delete trash mails
             if settings.get('autoDeleteTrashMail', False):
                 trash_mails = Mail.query.filter(
                     and_(
@@ -122,27 +122,27 @@ class MailCleanupService:
                 for mail in trash_mails:
                     db.session.delete(mail)
                 deleted_counts['trash'] = len(trash_mails)
-                print(f"[🗑️ 삭제] 휴지통 메일 {len(trash_mails)}개 삭제 예정")
+                print(f"[🗑️ Cleanup] {len(trash_mails)} trash mails scheduled for deletion")
             
             db.session.commit()
-            print(f"[✅ 삭제] 자동 삭제 완료")
+            print(f"[✅ Cleanup] automatic deletion complete")
             
             return {
                 'success': True,
                 'deleted_counts': deleted_counts,
-                'message': f"자동 삭제 완료: 보낸메일 {deleted_counts['sent']}개, 스팸 {deleted_counts['spam']}개, 휴지통 {deleted_counts['trash']}개"
+                'message': f"Automatic deletion complete: {deleted_counts['sent']} sent, {deleted_counts['spam']} spam, {deleted_counts['trash']} trash"
             }
             
         except Exception as e:
-            print(f"[❌ 삭제] 자동 삭제 실패: {e}")
+            print(f"[❌ Cleanup] automatic deletion failed: {e}")
             db.session.rollback()
             return {'success': False, 'error': str(e)}
     
     @staticmethod
     def preview_cleanup(user_email):
-        """삭제 예상 메일 수 미리보기"""
+        """Preview number of mails to be deleted"""
         try:
-            print(f"[👀 삭제] {user_email} 사용자의 삭제 예상 메일 수 미리보기")
+            print(f"[👀 Cleanup] previewing number of mails to be deleted for {user_email}")
             settings_result = MailCleanupService.get_deletion_settings(user_email)
             if not settings_result['success']:
                 return settings_result
@@ -157,7 +157,7 @@ class MailCleanupService:
                 'trash': 0
             }
             
-            # 보낸 메일함 예상 삭제 수
+            # Expected deletions in sent mailbox
             if settings.get('autoDeleteSentMail', False):
                 preview_counts['sent'] = Mail.query.filter(
                     and_(
@@ -167,7 +167,7 @@ class MailCleanupService:
                     )
                 ).count()
             
-            # 스팸 메일함 예상 삭제 수
+            # Expected deletions in spam mailbox
             if settings.get('autoDeleteSpamMail', False):
                 preview_counts['spam'] = Mail.query.filter(
                     and_(
@@ -177,7 +177,7 @@ class MailCleanupService:
                     )
                 ).count()
             
-            # 휴지통 예상 삭제 수
+            # Expected deletions in trash
             if settings.get('autoDeleteTrashMail', False):
                 preview_counts['trash'] = Mail.query.filter(
                     and_(
@@ -187,7 +187,7 @@ class MailCleanupService:
                     )
                 ).count()
             
-            print(f"[👀 삭제] 미리보기 완료: {preview_counts}")
+            print(f"[👀 Cleanup] preview complete: {preview_counts}")
             
             return {
                 'success': True,
@@ -197,5 +197,5 @@ class MailCleanupService:
             }
             
         except Exception as e:
-            print(f"[❌ 삭제] 미리보기 실패: {e}")
+            print(f"[❌ Cleanup] preview failed: {e}")
             return {'success': False, 'error': str(e)}

@@ -2,9 +2,9 @@ from flask import Flask, jsonify
 from flask_cors import CORS
 
 from models.db import db  
-from models.tables import User, Mail, Todo  # 앱 컨텍스트 안에서 사용 예정
+from models.tables import User, Mail, Todo  # to be used inside the app context
 
-# 모듈 임포트
+# Module imports
 from config import Config
 from models.ai_models import AIModels
 from models.user_session import UserSessionManager
@@ -14,7 +14,7 @@ from services.todo_service import TodoService
 from services.chatbot_service import ChatbotService
 from services.reply_service import ReplyService
 
-# 라우트 임포트
+# Route imports
 from routes.auth_routes import create_auth_routes
 from routes.email_routes import create_email_routes
 from routes.todo_routes import create_todo_routes
@@ -25,24 +25,24 @@ from routes.signature_routes import create_signature_routes
 from routes.mail_management_routes import create_mail_management_routes
 
 def create_app():
-    """Flask 애플리케이션 팩토리"""
+    """Flask application factory"""
     app = Flask(__name__)
     
-    # 설정 로드
+    # Load config
     config = Config()
     app.config.from_object(config)
     
-    # Flask 세션을 위한 SECRET_KEY 설정 (중요!)
+    # Set SECRET_KEY for Flask sessions (important!)
     app.secret_key = config.SECRET_KEY or 'dev-secret-key-for-sessions-2024'
 
-     # SQLAlchemy 초기화
+     # Initialize SQLAlchemy
     db.init_app(app)
     
-    # CORS 설정
+    # CORS setup
     CORS(app, supports_credentials=True)
     
-    # 모델 및 서비스 초기화
-    print("[🔧 모델 및 서비스 초기화]")
+    # Initialize models and services
+    print("[🔧 Initializing models and services]")
     ai_models = AIModels(config)
     session_manager = UserSessionManager(config)
     email_service = EmailService(config, summarizer=ai_models.summarizer)
@@ -51,8 +51,8 @@ def create_app():
     chatbot_service = ChatbotService(config, ai_models, email_service)
     reply_service = ReplyService(ai_models)
     
-    print("[🛣️ 라우트 등록]")
-    # 라우트 등록
+    print("[🛣️ Registering routes]")
+    # Register routes
     auth_routes = create_auth_routes(session_manager, ai_models)
     app.register_blueprint(auth_routes)
     
@@ -68,7 +68,7 @@ def create_app():
     attachment_routes = create_attachment_routes(attachment_service, session_manager)
     app.register_blueprint(attachment_routes)
     
-    # 설정 시스템 라우트 등록
+    # Register settings system routes
     settings_routes = create_settings_routes(session_manager)
     app.register_blueprint(settings_routes)
     
@@ -78,14 +78,14 @@ def create_app():
     mail_mgmt_routes = create_mail_management_routes()
     app.register_blueprint(mail_mgmt_routes)
     
-    # 기본 라우트
+    # Default route
     @app.route('/', methods=['GET'])
     def health_check():
-        return "✅ 모듈화된 백엔드 정상 작동 중", 200
+        return "✅ Modular backend is running", 200
     
     @app.route('/api/session-info', methods=['GET'])
     def session_info():
-        """현재 활성 세션 정보 반환"""
+        """Return current active session info"""
         return jsonify({
             "active_sessions": len(session_manager.user_sessions),
             "session_keys": [key[:8] + "..." for key in session_manager.user_sessions.keys()],
@@ -96,7 +96,7 @@ def create_app():
     
     @app.route('/api/test', methods=['POST'])
     def test():
-        """테스트 엔드포인트"""
+        """Test endpoint"""
         from flask import request
         
         data = request.get_json()
@@ -106,7 +106,7 @@ def create_app():
         user_key = session_manager.get_user_key(email) if email else "anonymous"
         
         return jsonify({
-            "message": f"✅ 모듈화된 백엔드 정상 작동: {text[:20]}...",
+            "message": f"✅ Modular backend is running: {text[:20]}...",
             "user_session": user_key[:8] + "..." if email else "no_session",
             "modules_loaded": {
                 "ai_models": "✅",
@@ -124,7 +124,7 @@ if __name__ == '__main__':
     
 
     print("=" * 60)
-    print("🚀 모듈화된 메일 시스템 시작")
+    print("🚀 Starting modular mail system")
     print("=" * 60)
     
     app = create_app()
@@ -132,11 +132,11 @@ if __name__ == '__main__':
     with app.app_context():
         db.create_all()
 
-    # YOLO 모델 미리 로딩 (선택적)
-    print("[🔄 YOLO 모델 사전 로딩 시도...]")
-    # ai_models.load_yolo_model()  # 필요시 주석 해제
+    # Preload YOLO model (optional)
+    print("[🔄 Attempting to preload YOLO model...]")
+    # ai_models.load_yolo_model()  # uncomment if needed
     
     print("=" * 60)
-    print("🌐 서버 시작: http://localhost:5001")
+    print("🌐 Server started: http://localhost:5001")
     print("=" * 60)
     app.run(debug=True, host="0.0.0.0", port=5001)

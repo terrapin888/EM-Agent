@@ -1,40 +1,40 @@
 """
-서명 관리 서비스
+Signature management service
 """
 from datetime import datetime
 from models.tables import UserSettings
 from models.db import db
 
 class SignatureService:
-    """서명 관리 서비스"""
+    """Signature management service"""
     
     @staticmethod
     def get_signatures(user_email):
-        """사용자의 모든 서명 가져오기"""
+        """Get all signatures for a user"""
         try:
-            print(f"[📝 서명] {user_email} 사용자의 서명 목록 조회")
+            print(f"[📝 Signature] fetching signature list for {user_email}")
             settings = UserSettings.get_or_create(user_email, 'MY_EMAIL', 'SIGNATURE_MANAGEMENT')
             signatures = settings.settings_data.get('signatures', [])
-            print(f"[📝 서명] 총 {len(signatures)}개의 서명 발견")
+            print(f"[📝 Signature] found {len(signatures)} signatures")
             return {
                 'success': True,
                 'signatures': signatures,
                 'next_id': settings.settings_data.get('next_id', 1)
             }
         except Exception as e:
-            print(f"[❌ 서명] 서명 조회 실패: {e}")
+            print(f"[❌ Signature] failed to fetch signatures: {e}")
             return {'success': False, 'error': str(e)}
     
     @staticmethod
     def add_signature(user_email, name, content, html_content='', is_html=False):
-        """새 서명 추가"""
+        """Add a new signature"""
         try:
-            print(f"[📝 서명] {user_email} 사용자 새 서명 추가 요청: '{name}'")
+            print(f"[📝 Signature] new signature requested by {user_email}: '{name}'")
             settings = UserSettings.get_or_create(user_email, 'MY_EMAIL', 'SIGNATURE_MANAGEMENT')
             
             signatures = settings.settings_data.get('signatures', [])
             next_id = settings.settings_data.get('next_id', 1)
-            print(f"[📝 서명] 현재 서명 수: {len(signatures)}, 새 ID: {next_id}")
+            print(f"[📝 Signature] current signature count: {len(signatures)}, new ID: {next_id}")
             
             new_signature = {
                 'id': next_id,
@@ -53,21 +53,21 @@ class SignatureService:
             settings.updated_at = datetime.utcnow()
             
             db.session.commit()
-            print(f"[✅ 서명] 서명 추가 완료: ID {next_id}, 이름 '{name}'")
+            print(f"[✅ Signature] signature added: ID {next_id}, name '{name}'")
             
             return {
                 'success': True,
                 'signature': new_signature,
-                'message': '서명이 추가되었습니다.'
+                'message': 'Signature added.'
             }
         except Exception as e:
-            print(f"[❌ 서명] 서명 추가 실패: {e}")
+            print(f"[❌ Signature] failed to add signature: {e}")
             db.session.rollback()
             return {'success': False, 'error': str(e)}
     
     @staticmethod
     def update_signature(user_email, signature_id, name=None, content=None, html_content=None, is_html=None):
-        """서명 수정"""
+        """Update signature"""
         try:
             settings = UserSettings.get_or_create(user_email, 'MY_EMAIL', 'SIGNATURE_MANAGEMENT')
             signatures = settings.settings_data.get('signatures', [])
@@ -85,7 +85,7 @@ class SignatureService:
                     signature['updated_at'] = datetime.utcnow().isoformat()
                     break
             else:
-                return {'success': False, 'error': '서명을 찾을 수 없습니다.'}
+                return {'success': False, 'error': 'Signature not found.'}
             
             settings.settings_data['signatures'] = signatures
             settings.updated_at = datetime.utcnow()
@@ -94,7 +94,7 @@ class SignatureService:
             
             return {
                 'success': True,
-                'message': '서명이 수정되었습니다.'
+                'message': 'Signature updated.'
             }
         except Exception as e:
             db.session.rollback()
@@ -102,20 +102,20 @@ class SignatureService:
     
     @staticmethod
     def delete_signature(user_email, signature_id):
-        """서명 삭제"""
+        """Delete signature"""
         try:
             settings = UserSettings.get_or_create(user_email, 'MY_EMAIL', 'SIGNATURE_MANAGEMENT')
             signatures = settings.settings_data.get('signatures', [])
             
-            # 최소 하나의 서명은 유지
+            # Keep at least one signature
             if len(signatures) <= 1:
-                return {'success': False, 'error': '최소 하나의 서명은 유지해야 합니다.'}
+                return {'success': False, 'error': 'At least one signature must be kept.'}
             
             original_length = len(signatures)
             signatures = [sig for sig in signatures if sig['id'] != signature_id]
             
             if len(signatures) == original_length:
-                return {'success': False, 'error': '서명을 찾을 수 없습니다.'}
+                return {'success': False, 'error': 'Signature not found.'}
             
             settings.settings_data['signatures'] = signatures
             settings.updated_at = datetime.utcnow()
@@ -124,7 +124,7 @@ class SignatureService:
             
             return {
                 'success': True,
-                'message': '서명이 삭제되었습니다.'
+                'message': 'Signature deleted.'
             }
         except Exception as e:
             db.session.rollback()
@@ -132,7 +132,7 @@ class SignatureService:
     
     @staticmethod
     def get_signature_status(user_email):
-        """서명 사용 상태 가져오기"""
+        """Get signature usage status"""
         try:
             settings = UserSettings.get_or_create(user_email, 'MY_EMAIL', 'SIGNATURE_MANAGEMENT')
             return {
@@ -145,7 +145,7 @@ class SignatureService:
     
     @staticmethod
     def set_signature_status(user_email, enabled, default_signature=None):
-        """서명 사용 상태 설정"""
+        """Set signature usage status"""
         try:
             settings = UserSettings.get_or_create(user_email, 'MY_EMAIL', 'SIGNATURE_MANAGEMENT')
             
@@ -158,7 +158,7 @@ class SignatureService:
             
             return {
                 'success': True,
-                'message': '서명 설정이 업데이트되었습니다.'
+                'message': 'Signature settings updated.'
             }
         except Exception as e:
             db.session.rollback()
@@ -166,36 +166,36 @@ class SignatureService:
     
     @staticmethod
     def get_active_signature(user_email):
-        """현재 활성화된 서명 가져오기"""
+        """Get currently active signature"""
         try:
-            print(f"[📝 서명] {user_email} 활성 서명 조회 시작")
+            print(f"[📝 Signature] fetching active signature for {user_email}")
             
-            # 서명 설정 가져오기
+            # Get signature settings
             settings = UserSettings.get_or_create(user_email, 'MY_EMAIL', 'SIGNATURE_MANAGEMENT')
             
-            # 서명 사용 여부 확인
+            # Check whether signature is enabled
             enabled = settings.settings_data.get('enabled', True)
-            print(f"[📝 서명] 서명 사용 여부: {enabled}")
+            print(f"[📝 Signature] signature enabled: {enabled}")
             
             if not enabled:
-                print("[📝 서명] 서명이 비활성화됨")
+                print("[📝 Signature] signature is disabled")
                 return {'success': True, 'signature': None}
             
-            # 서명 목록 가져오기
+            # Get signature list
             signatures = settings.settings_data.get('signatures', [])
-            print(f"[📝 서명] 저장된 서명 수: {len(signatures)}")
+            print(f"[📝 Signature] saved signature count: {len(signatures)}")
             
             if signatures:
-                # 첫 번째 서명 반환 (1개만 사용)
+                # Return first signature (only one is used)
                 active_signature = signatures[0]
-                print(f"[📝 서명] 활성 서명 발견: {active_signature.get('name', 'Unknown')}")
+                print(f"[📝 Signature] active signature found: {active_signature.get('name', 'Unknown')}")
                 return {
                     'success': True,
                     'signature': active_signature
                 }
             
-            print("[📝 서명] 저장된 서명 없음")
+            print("[📝 Signature] no saved signatures")
             return {'success': True, 'signature': None}
         except Exception as e:
-            print(f"[❌ 서명] 활성 서명 조회 실패: {e}")
+            print(f"[❌ Signature] failed to fetch active signature: {e}")
             return {'success': False, 'error': str(e)}

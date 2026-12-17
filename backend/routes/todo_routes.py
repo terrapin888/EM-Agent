@@ -7,7 +7,7 @@ def create_todo_routes(session_manager, todo_service):
     
     @todo_bp.route('/api/todos', methods=['GET', 'POST', 'PUT', 'DELETE'])
     def manage_todos():
-        """할일 관리 API"""
+        """Todo management API"""
         try:
             if request.method == 'GET':
                 user_email = request.args.get('email')
@@ -15,13 +15,13 @@ def create_todo_routes(session_manager, todo_service):
                 user_email = request.json.get('email') if request.json else None
                 
             if not user_email:
-                return jsonify({"error": "이메일이 필요합니다."}), 400
+                return jsonify({"error": "Email is required."}), 400
             
             if not session_manager.session_exists(user_email):
-                return jsonify({"error": "로그인이 필요합니다."}), 401
+                return jsonify({"error": "Login required."}), 401
             
             if request.method == 'GET':
-                # DB에서 할일 목록 조회
+                # Fetch todo list from DB
                 db_todos = Todo.query.filter_by(user_email=user_email).all()
                 todos = [{
                     'id': todo.todo_id,
@@ -42,10 +42,10 @@ def create_todo_routes(session_manager, todo_service):
                 })
             
             elif request.method == 'POST':
-                # DB에 새 할일 추가
+                # Add new todo to DB
                 data = request.json
                 
-                # 중복 검사
+                # Duplicate check
                 title = data.get('title', '').strip()
                 todo_type = data.get('type', 'task')
                 
@@ -58,10 +58,10 @@ def create_todo_routes(session_manager, todo_service):
                 if existing_todo:
                     return jsonify({
                         "success": False,
-                        "error": "중복된 할일입니다."
+                        "error": "Duplicate todo."
                     }), 409
                 
-                # 날짜 변환
+                # Date conversion
                 todo_date = None
                 if data.get('date'):
                     try:
@@ -69,7 +69,7 @@ def create_todo_routes(session_manager, todo_service):
                     except:
                         pass
                 
-                # DB에 새 할일 저장
+                # Save new todo to DB
                 new_todo = Todo(
                     user_email=user_email,
                     title=title,
@@ -79,7 +79,7 @@ def create_todo_routes(session_manager, todo_service):
                     time=data.get('time'),
                     priority=data.get('priority', 'medium'),
                     status='pending',
-                    mail_id=data.get('mail_id')  # 수동 추가시 null
+                    mail_id=data.get('mail_id')  # null when added manually
                 )
                 
                 db.session.add(new_todo)
@@ -98,20 +98,20 @@ def create_todo_routes(session_manager, todo_service):
                         'status': new_todo.status,
                         'mail_id': new_todo.mail_id
                     },
-                    "message": "할일이 추가되었습니다."
+                    "message": "Todo added."
                 })
             
             elif request.method == 'PUT':
-                # DB에서 할일 업데이트
+                # Update todo in DB
                 data = request.json
                 todo_id = data.get('id')
                 
                 todo = Todo.query.filter_by(todo_id=todo_id, user_email=user_email).first()
                 
                 if not todo:
-                    return jsonify({"error": "해당 할일을 찾을 수 없습니다."}), 404
+                    return jsonify({"error": "Todo not found."}), 404
                 
-                # 업데이트 가능한 필드들
+                # Updatable fields
                 if 'status' in data:
                     todo.status = data['status']
                 if 'date' in data:
@@ -128,53 +128,53 @@ def create_todo_routes(session_manager, todo_service):
                 
                 return jsonify({
                     "success": True,
-                    "message": "할일이 업데이트되었습니다."
+                    "message": "Todo updated."
                 })
             
             elif request.method == 'DELETE':
-                # DB에서 할일 삭제
+                # Delete todo from DB
                 data = request.json
                 todo_id = data.get('id')
                 
                 todo = Todo.query.filter_by(todo_id=todo_id, user_email=user_email).first()
                 
                 if not todo:
-                    return jsonify({"error": "해당 할일을 찾을 수 없습니다."}), 404
+                    return jsonify({"error": "Todo not found."}), 404
                 
                 db.session.delete(todo)
                 db.session.commit()
                 
                 return jsonify({
                     "success": True,
-                    "message": "할일이 삭제되었습니다."
+                    "message": "Todo deleted."
                 })
             
         except Exception as e:
-            print(f"[❌ 할일] {str(e)}")
+            print(f"[❌ Todo] {str(e)}")
             return jsonify({"error": str(e)}), 500
     
     @todo_bp.route('/api/extract-todos', methods=['POST'])
     def extract_todos():
-        """이메일에서 할일 추출"""
+        """Extract todos from emails"""
         try:
             data = request.get_json()
             user_email = data.get("email", "")
             email_ids = data.get("email_ids", [])
             
-            print(f"[📋 할일 추출] 사용자: {user_email}")
+            print(f"[📋 Todo extraction] user: {user_email}")
             
             if not session_manager.session_exists(user_email):
-                return jsonify({"error": "로그인이 필요합니다."}), 401
+                return jsonify({"error": "Login required."}), 401
             
-            # 1. DB에서 메일 데이터 조회 (세션 대신 DB 사용)
+            # 1. Fetch mail data from DB (DB instead of session)
             if email_ids:
-                # 특정 메일들만 처리
+                # Process only specific mails
                 db_mails = Mail.query.filter(
                     Mail.user_email == user_email,
                     Mail.mail_id.in_(email_ids)
                 ).all()
             else:
-                # 모든 메일 처리
+                # Process all mails
                 db_mails = Mail.query.filter_by(user_email=user_email).all()
             
             emails_to_process = [{
@@ -185,7 +185,7 @@ def create_todo_routes(session_manager, todo_service):
                 'date': mail.date.strftime('%Y-%m-%d %H:%M:%S') if mail.date else ''
             } for mail in db_mails]
             
-            # 2. DB에서 기존 할일 조회
+            # 2. Fetch existing todos from DB
             existing_todos = Todo.query.filter_by(user_email=user_email).all()
             existing_keys = {f"{todo.title.lower().strip()}_{todo.type}" for todo in existing_todos}
             
@@ -204,11 +204,11 @@ def create_todo_routes(session_manager, todo_service):
                     
                     if result['success']:
                         for todo in result['todos']:
-                            # 2. 중복 검사
+                            # 2. Duplicate check
                             todo_key = f"{todo['title'].lower().strip()}_{todo['type']}"
                             
                             if todo_key not in existing_keys:
-                                # 3. 중복 아니면 DB 저장
+                                # 3. Save to DB if not a duplicate
                                 todo_date = None
                                 if todo.get('date'):
                                     try:
@@ -229,9 +229,9 @@ def create_todo_routes(session_manager, todo_service):
                                 )
                                 
                                 db.session.add(new_todo)
-                                existing_keys.add(todo_key)  # 메모리에서도 중복 방지
+                                existing_keys.add(todo_key)  # also prevent duplicates in memory
                                 
-                                # 응답용 데이터 추가
+                                # Add data for response
                                 all_todos.append({
                                     'title': todo['title'],
                                     'type': todo['type'],
@@ -247,13 +247,13 @@ def create_todo_routes(session_manager, todo_service):
                         processed_count += 1
                         
                 except Exception as e:
-                    print(f"[❌ 할일추출] {str(e)}")
+                    print(f"[❌ TodoExtraction] {str(e)}")
                     continue
             
-            # DB에 커밋
+            # Commit to DB
             db.session.commit()
             
-            # 최종 할일 목록 조회
+            # Fetch final todo list
             final_todos = Todo.query.filter_by(user_email=user_email).all()
             todos_response = [{
                 'id': todo.todo_id,
@@ -267,7 +267,7 @@ def create_todo_routes(session_manager, todo_service):
                 'mail_id': todo.mail_id
             } for todo in final_todos]
             
-            print(f"[✅ 할일추출] 총 {len(todos_response)}개 (신규 {new_count}개)")
+            print(f"[✅ TodoExtraction] {len(todos_response)} total ({new_count} new)")
             
             return jsonify({
                 "success": True,
@@ -278,29 +278,29 @@ def create_todo_routes(session_manager, todo_service):
             })
             
         except Exception as e:
-            print(f"[❌ 할일추출] {str(e)}")
+            print(f"[❌ TodoExtraction] {str(e)}")
             return jsonify({"error": str(e)}), 500
     
     @todo_bp.route('/api/todos/cleanup-duplicates', methods=['POST'])
     def cleanup_duplicates():
-        """중복 할일 정리"""
+        """Clean up duplicate todos"""
         try:
             data = request.get_json()
             user_email = data.get("email", "")
             
             if not user_email:
-                return jsonify({"error": "이메일이 필요합니다."}), 400
+                return jsonify({"error": "Email is required."}), 400
             
             if not session_manager.session_exists(user_email):
-                return jsonify({"error": "로그인이 필요합니다."}), 401
+                return jsonify({"error": "Login required."}), 401
             
-            # DB에서 사용자의 모든 할일 조회
+            # Fetch all todos for the user from DB
             todos = Todo.query.filter_by(user_email=user_email).all()
             original_count = len(todos)
             
-            print(f"[🔄 중복 정리 시작] {original_count}개 할일")
+            print(f"[🔄 Duplicate cleanup started] {original_count} todos")
             
-            # 중복 제거 로직
+            # Duplicate removal logic
             seen_todos = set()
             todos_to_keep = []
             todos_to_remove = []
@@ -313,9 +313,9 @@ def create_todo_routes(session_manager, todo_service):
                     todos_to_keep.append(todo)
                 else:
                     todos_to_remove.append(todo)
-                    print(f"[🗑️ 중복 제거] {todo.title} ({todo.type})")
+                    print(f"[🗑️ Duplicate removed] {todo.title} ({todo.type})")
             
-            # 중복 할일들 DB에서 삭제
+            # Delete duplicate todos from DB
             for todo in todos_to_remove:
                 db.session.delete(todo)
             
@@ -324,18 +324,18 @@ def create_todo_routes(session_manager, todo_service):
             removed_count = len(todos_to_remove)
             remaining_count = len(todos_to_keep)
             
-            print(f"[✅ 중복정리] {removed_count}개 제거, {remaining_count}개 남음")
+            print(f"[✅ DuplicateCleanup] {removed_count} removed, {remaining_count} remaining")
             
             return jsonify({
                 "success": True,
-                "message": f"{removed_count}개의 중복 할일이 제거되었습니다.",
+                "message": f"{removed_count} duplicate todos removed.",
                 "removed_count": removed_count,
                 "remaining_count": remaining_count,
                 "original_count": original_count
             })
             
         except Exception as e:
-            print(f"[❌ 중복정리] {str(e)}")
+            print(f"[❌ DuplicateCleanup] {str(e)}")
             return jsonify({"error": str(e)}), 500
     
     return todo_bp

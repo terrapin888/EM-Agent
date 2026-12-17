@@ -1,5 +1,5 @@
 """
-계층적 설정 관리 서비스
+Hierarchical settings management service
 """
 from models.tables import UserSettings
 from models.db import db
@@ -7,7 +7,7 @@ from flask import jsonify
 from datetime import datetime
 
 class SettingsService:
-    """계층적 설정 관리 서비스"""
+    """Hierarchical settings management service"""
     
     def __init__(self):
         self.categories = {
@@ -16,28 +16,28 @@ class SettingsService:
         }
     
     def get_all_settings(self, user_email):
-        """사용자의 모든 설정 가져오기"""
+        """Get all settings for a user"""
         try:
-            print(f"[⚙️ 설정] {user_email} 사용자의 모든 설정 조회 시작")
+            print(f"[⚙️ Settings] fetching all settings for {user_email}")
             settings = UserSettings.get_user_all_settings(user_email)
-            print(f"[⚙️ 설정] 설정 카테고리: {list(settings.keys())}")
+            print(f"[⚙️ Settings] setting categories: {list(settings.keys())}")
             for category, subcategories in settings.items():
-                print(f"[⚙️ 설정] {category}: {list(subcategories.keys())}")
+                print(f"[⚙️ Settings] {category}: {list(subcategories.keys())}")
             return {
                 'success': True,
                 'settings': settings
             }
         except Exception as e:
-            print(f"[❌ 설정] 전체 설정 불러오기 실패: {e}")
+            print(f"[❌ Settings] failed to load all settings: {e}")
             return {
                 'success': False,
                 'error': str(e)
             }
     
     def get_category_settings(self, user_email, category):
-        """특정 카테고리의 모든 설정 가져오기"""
+        """Get all settings for a category"""
         try:
-            print(f"[⚙️ 설정] {user_email} 사용자의 {category} 카테고리 설정 조회")
+            print(f"[⚙️ Settings] fetching {category} category settings for {user_email}")
             if category not in self.categories:
                 return {
                     'success': False,
@@ -49,25 +49,25 @@ class SettingsService:
                 setting = UserSettings.get_or_create(user_email, category, subcategory)
                 result[subcategory] = setting.settings_data
             
-            print(f"[⚙️ 설정] {category} 카테고리 설정 조회 완료")
+            print(f"[⚙️ Settings] {category} category settings fetched")
             return {
                 'success': True,
                 'category': category,
                 'settings': result
             }
         except Exception as e:
-            print(f"[❌ 설정] 카테고리 설정 불러오기 실패: {e}")
+            print(f"[❌ Settings] failed to load category settings: {e}")
             return {
                 'success': False,
                 'error': str(e)
             }
     
     def get_specific_settings(self, user_email, category, subcategory):
-        """특정 카테고리/서브카테고리 설정 가져오기"""
+        """Get settings for a specific category/subcategory"""
         try:
-            print(f"[⚙️ 설정] {user_email} 사용자의 {category}/{subcategory} 설정 조회")
+            print(f"[⚙️ Settings] fetching {category}/{subcategory} settings for {user_email}")
             setting = UserSettings.get_or_create(user_email, category, subcategory)
-            print(f"[⚙️ 설정] {category}/{subcategory} 설정 조회 완료")
+            print(f"[⚙️ Settings] {category}/{subcategory} settings fetched")
             return {
                 'success': True,
                 'category': category,
@@ -75,21 +75,21 @@ class SettingsService:
                 'settings': setting.settings_data
             }
         except Exception as e:
-            print(f"[❌ 설정] 개별 설정 불러오기 실패: {e}")
+            print(f"[❌ Settings] failed to load individual settings: {e}")
             return {
                 'success': False,
                 'error': str(e)
             }
     
     def update_settings(self, user_email, category, subcategory, data):
-        """설정 업데이트"""
+        """Update settings"""
         try:
-            print(f"[⚙️ 설정] {user_email}의 {category}/{subcategory} 설정 업데이트 요청")
-            print(f"[⚙️ 설정] 업데이트 데이터: {data}")
+            print(f"[⚙️ Settings] {category}/{subcategory} settings update requested for {user_email}")
+            print(f"[⚙️ Settings] update data: {data}")
             setting = UserSettings.get_or_create(user_email, category, subcategory)
             setting.update_settings(data)
             
-            print(f"[✅ 설정] {user_email}의 {category}/{subcategory} 설정 업데이트 완료")
+            print(f"[✅ Settings] {category}/{subcategory} settings updated for {user_email}")
             return {
                 'success': True,
                 'category': category,
@@ -97,7 +97,7 @@ class SettingsService:
                 'settings': setting.settings_data
             }
         except Exception as e:
-            print(f"[❌ 설정] 설정 업데이트 실패: {e}")
+            print(f"[❌ Settings] failed to update settings: {e}")
             db.session.rollback()
             return {
                 'success': False,
@@ -105,12 +105,12 @@ class SettingsService:
             }
     
     def reset_settings(self, user_email, category=None, subcategory=None):
-        """설정 초기화"""
+        """Reset settings"""
         try:
-            print(f"[🔄 설정] {user_email} 사용자의 설정 초기화 시작")
+            print(f"[🔄 Settings] starting settings reset for {user_email}")
             if category and subcategory:
-                # 특정 서브카테고리만 초기화
-                print(f"[🔄 설정] {category}/{subcategory} 초기화")
+                # Reset only a specific subcategory
+                print(f"[🔄 Settings] resetting {category}/{subcategory}")
                 setting = UserSettings.query.filter_by(
                     user_email=user_email,
                     category=category,
@@ -123,8 +123,8 @@ class SettingsService:
                     db.session.commit()
                     
             elif category:
-                # 카테고리 전체 초기화
-                print(f"[🔄 설정] {category} 카테고리 전체 초기화")
+                # Reset an entire category
+                print(f"[🔄 Settings] resetting entire {category} category")
                 for subcat in self.categories.get(category, []):
                     setting = UserSettings.query.filter_by(
                         user_email=user_email,
@@ -139,19 +139,19 @@ class SettingsService:
                 db.session.commit()
                 
             else:
-                # 모든 설정 초기화
-                print(f"[🔄 설정] 모든 설정 초기화")
+                # Reset all settings
+                print(f"[🔄 Settings] resetting all settings")
                 UserSettings.query.filter_by(user_email=user_email).delete()
                 db.session.commit()
             
-            print(f"[✅ 설정] 설정 초기화 완료")
+            print(f"[✅ Settings] settings reset complete")
             return {
                 'success': True,
                 'message': 'Settings reset successfully'
             }
             
         except Exception as e:
-            print(f"[❌ 설정] 설정 초기화 실패: {e}")
+            print(f"[❌ Settings] failed to reset settings: {e}")
             db.session.rollback()
             return {
                 'success': False,
@@ -159,52 +159,52 @@ class SettingsService:
             }
     
     def get_setting_value(self, user_email, category, subcategory, key):
-        """특정 설정값 하나만 가져오기"""
+        """Get a single setting value"""
         try:
-            print(f"[⚙️ 설정] {user_email}의 {category}/{subcategory}/{key} 값 조회")
+            print(f"[⚙️ Settings] fetching {category}/{subcategory}/{key} value for {user_email}")
             setting = UserSettings.get_or_create(user_email, category, subcategory)
             value = setting.settings_data.get(key)
-            print(f"[⚙️ 설정] {key} 값: {value}")
+            print(f"[⚙️ Settings] {key} value: {value}")
             return {
                 'success': True,
                 'value': value
             }
         except Exception as e:
-            print(f"[❌ 설정] 설정값 조회 실패: {e}")
+            print(f"[❌ Settings] failed to fetch setting value: {e}")
             return {
                 'success': False,
                 'error': str(e)
             }
     
     def set_setting_value(self, user_email, category, subcategory, key, value):
-        """특정 설정값 하나만 설정"""
+        """Set a single setting value"""
         try:
-            print(f"[⚙️ 설정] {user_email}의 {category}/{subcategory}/{key} 값 설정: {value}")
+            print(f"[⚙️ Settings] setting {category}/{subcategory}/{key} value for {user_email}: {value}")
             setting = UserSettings.get_or_create(user_email, category, subcategory)
             
-            print(f"[📝 설정] 기존 설정 데이터: {setting.settings_data}")
+            print(f"[📝 Settings] existing settings data: {setting.settings_data}")
             
             if not setting.settings_data:
                 setting.settings_data = {}
             
-            # JSON 필드를 직접 수정하면 SQLAlchemy가 변경을 감지하지 못할 수 있으므로
-            # 새로운 딕셔너리를 만들어서 할당
+            # SQLAlchemy may not detect changes if the JSON field is mutated directly,
+            # so build and assign a new dict
             new_settings_data = setting.settings_data.copy()
             new_settings_data[key] = value
             setting.settings_data = new_settings_data
             setting.updated_at = datetime.utcnow()
             
-            print(f"[📝 설정] 업데이트될 설정 데이터: {setting.settings_data}")
+            print(f"[📝 Settings] settings data to update: {setting.settings_data}")
             
             db.session.commit()
             
-            print(f"[✅ 설정] {key} 값 설정 완료")
+            print(f"[✅ Settings] {key} value set")
             return {
                 'success': True,
                 'message': f'{key} updated successfully'
             }
         except Exception as e:
-            print(f"[❌ 설정] 설정값 설정 실패: {e}")
+            print(f"[❌ Settings] failed to set setting value: {e}")
             db.session.rollback()
             return {
                 'success': False,

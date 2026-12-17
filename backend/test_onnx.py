@@ -9,26 +9,26 @@ from models.ai_models import AIModels
 from config.config import Config
 
 def test_onnx_models():
-    print("[🧪 ONNX 통합 테스트 시작]")
+    print("[🧪 Starting ONNX integration test]")
     
-    # Config 로드
+    # Load config
     config = Config()
     
-    # AI Models 초기화
+    # Initialize AI models
     ai_models = AIModels(config)
     
-    # Nomic ONNX 모델 테스트
+    # Nomic ONNX model test
     if ai_models.onnx_session and ai_models.bert_tokenizer:
         print("[LOG]")
         
         try:
-            # 샘플 텍스트로 임베딩 생성 테스트
+            # Test embedding generation with sample text
             test_texts = [LOG]
             result = ai_models._get_embeddings(test_texts)
             
             if result and 'embeddings' in result:
-                print(f"[LOG] {len(result[LOG])}개 임베딩")
-                print(f"[📊 임베딩 차원] {len(result[LOG][LOG])}")
+                print(f"[LOG] {len(result[LOG])} embeddings")
+                print(f"[📊 Embedding dimension] {len(result[LOG][LOG])}")
             else:
                 print("[LOG]")
                 
@@ -37,13 +37,13 @@ def test_onnx_models():
     else:
         print("[LOG]")
     
-    # EasyOCR ONNX 모델 테스트
+    # EasyOCR ONNX model test
     if ai_models.easyocr_onnx_session:
         print("[LOG]")
     else:
         print("[LOG]")
     
-    print("[🧪 ONNX 통합 테스트 완료]")
+    print("[🧪 ONNX integration test complete]")
 
 if __name__ == "__main__":
     test_onnx_models()

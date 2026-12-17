@@ -1,12 +1,12 @@
 """
-Flask 라우트 모듈
+Flask routes module
 
-이 패키지는 다음 라우트 팩토리들을 포함합니다:
-- create_auth_routes: 인증 관련 라우트
-- create_email_routes: 이메일 관련 라우트
-- create_todo_routes: 할일 관리 라우트
-- create_chatbot_routes: 챗봇 관련 라우트
-- create_attachment_routes: 첨부파일 관련 라우트
+This package contains the following route factories:
+- create_auth_routes: authentication routes
+- create_email_routes: email routes
+- create_todo_routes: todo management routes
+- create_chatbot_routes: chatbot routes
+- create_attachment_routes: attachment routes
 """
 
 from .auth_routes import create_auth_routes

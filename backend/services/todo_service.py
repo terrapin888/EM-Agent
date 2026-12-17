@@ -1,22 +1,22 @@
-# services/todo_service.py - 할일 추출 서비스
+# services/todo_service.py - todo extraction service
 
 import re
 import time
 from datetime import datetime, timedelta
 
-# 선택적 임포트
+# Optional imports
 try:
     import dateutil.parser
     DATEUTIL_AVAILABLE = True
 except ImportError:
     DATEUTIL_AVAILABLE = False
-    print("[⚠️ python-dateutil 없음 - 고급 날짜 파싱 비활성화]")
+    print("[⚠️ python-dateutil not installed - advanced date parsing disabled]")
 
 class TodoService:
     def __init__(self, config):
         self.config = config
         
-        # 할일 추출을 위한 키워드 패턴들
+        # Keyword patterns for todo extraction
         self.todo_keywords = {
             'meeting': ['회의', '미팅', 'meeting', '컨퍼런스', '세미나', '면담', '상담'],
             'deadline': ['마감', '제출', '완료', '끝내', 'deadline', 'due', '기한', '까지'],
@@ -25,7 +25,7 @@ class TodoService:
             'reminder': ['알림', 'reminder', '잊지말', '기억', '체크', '확인']
         }
         
-        # 날짜/시간 추출 패턴
+        # Date/time extraction patterns
         self.date_patterns = [
             r'(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일',
             r'(\d{1,2})월\s*(\d{1,2})일',
@@ -42,47 +42,47 @@ class TodoService:
             r'(오전|오후)\s*(\d{1,2})시',
         ]
         
-        print("[📋 할일 서비스 초기화 완료]")
+        print("[📋 Todo service initialized]")
     
     def extract_todos_from_email(self, email_body, email_subject, email_from, email_date):
-        """이메일에서 할일 추출"""
+        """Extract todos from an email"""
         try:
-            print(f"[📋 할일 추출] {email_subject[:30]}...")
+            print(f"[📋 Todo extraction] {email_subject[:30]}...")
             
             full_text = f"{email_subject} {email_body}"
             todos = []
             
-            # 고유 ID 생성을 위한 기준 시간과 카운터
+            # Base time and counter for unique ID generation
             base_timestamp = int(time.time() * 1000)
             todo_counter = 0
             
-            # 1. 회의/미팅 추출
+            # 1. Extract meetings
             try:
                 meeting_todos = self._extract_meetings(full_text, email_from, email_date, email_subject, base_timestamp, todo_counter)
                 todos.extend(meeting_todos)
                 todo_counter += len(meeting_todos)
             except Exception as e:
-                print(f"[⚠️ 회의 추출 오류] {str(e)}")
+                print(f"[⚠️ Meeting extraction error] {str(e)}")
 
-            # 2. 마감일/데드라인 추출  
+            # 2. Extract deadlines  
             deadline_todos = self._extract_deadlines(full_text, email_from, email_date, email_subject, base_timestamp, todo_counter)
             todos.extend(deadline_todos)
             todo_counter += len(deadline_todos)
             
-            # 3. 일반 할일 추출
+            # 3. Extract general tasks
             task_todos = self._extract_general_tasks(full_text, email_from, email_date, email_subject, base_timestamp, todo_counter)
             todos.extend(task_todos)
             todo_counter += len(task_todos)
             
-            # 4. 이벤트/행사 추출
+            # 4. Extract events
             event_todos = self._extract_events(full_text, email_from, email_date, email_subject, base_timestamp, todo_counter)
             todos.extend(event_todos)
             
-            # 중복 제거 및 우선순위 설정
+            # Deduplicate and set priority
             todos = self._deduplicate_todos(todos)
             todos = self._assign_priority(todos)
             
-            print(f"[✅ 할일 추출 완료] {len(todos)}개 발견")
+            print(f"[✅ Todo extraction complete] {len(todos)} found")
             
             return {
                 'success': True,
@@ -92,7 +92,7 @@ class TodoService:
             }
             
         except Exception as e:
-            print(f"[❗할일 추출 오류] {str(e)}")
+            print(f"[❗Todo extraction error] {str(e)}")
             return {
                 'success': False,
                 'todos': [],
@@ -100,7 +100,7 @@ class TodoService:
             }
     
     def _extract_meetings(self, text, sender, email_date, email_subject, base_timestamp, counter_start):
-        """회의/미팅 추출"""
+        """Extract meetings"""
         meetings = []
         
         for keyword in self.todo_keywords['meeting']:
@@ -113,7 +113,7 @@ class TodoService:
                     'id': base_timestamp + counter_start + len(meetings),
                     'type': 'meeting',
                     'title': meeting_title,
-                    'description': f"{sender}님과의 {keyword}",
+                    'description': f"{keyword} with {sender}",
                     'date': meeting_date,
                     'time': meeting_time,
                     'priority': 'high',
@@ -127,13 +127,13 @@ class TodoService:
                     }
                 }
                 meetings.append(meeting)
-                print(f"[🤝 회의 추출] {meeting_title} (ID: {meeting['id']})")
+                print(f"[🤝 Meeting extracted] {meeting_title} (ID: {meeting['id']})")
                 break
         
         return meetings
     
     def _extract_deadlines(self, text, sender, email_date, email_subject, base_timestamp, counter_start):
-        """마감일 추출"""
+        """Extract deadlines"""
         deadlines = []
         
         for keyword in self.todo_keywords['deadline']:
@@ -145,7 +145,7 @@ class TodoService:
                     'id': base_timestamp + counter_start + len(deadlines),
                     'type': 'deadline',
                     'title': deadline_title,
-                    'description': f"{sender}님이 요청한 마감 업무",
+                    'description': f"Deadline task requested by {sender}",
                     'date': deadline_date,
                     'time': None,
                     'priority': 'high',
@@ -159,13 +159,13 @@ class TodoService:
                     }
                 }
                 deadlines.append(deadline)
-                print(f"[⏰ 마감일 추출] {deadline_title} (ID: {deadline['id']})")
+                print(f"[⏰ Deadline extracted] {deadline_title} (ID: {deadline['id']})")
                 break
         
         return deadlines
     
     def _extract_general_tasks(self, text, sender, email_date, email_subject, base_timestamp, counter_start):
-        """일반 업무 추출"""
+        """Extract general tasks"""
         tasks = []
         
         task_patterns = [
@@ -195,7 +195,7 @@ class TodoService:
                         'id': base_timestamp + counter_start + len(tasks),
                         'type': 'task',
                         'title': clean_title,
-                        'description': f"{sender}님이 요청한 업무",
+                        'description': f"Task requested by {sender}",
                         'date': None,
                         'time': None,
                         'priority': 'medium',
@@ -209,7 +209,7 @@ class TodoService:
                         }
                     }
                     tasks.append(task)
-                    print(f"[📋 업무 추출] {clean_title} (ID: {task['id']})")
+                    print(f"[📋 Task extracted] {clean_title} (ID: {task['id']})")
                     
                     if len(tasks) >= 3:
                         break
@@ -217,7 +217,7 @@ class TodoService:
         return tasks
     
     def _extract_events(self, text, sender, email_date, email_subject, base_timestamp, counter_start):
-        """이벤트 추출"""
+        """Extract events"""
         events = []
         
         for keyword in self.todo_keywords['event']:
@@ -228,7 +228,7 @@ class TodoService:
                     'id': base_timestamp + counter_start + len(events),
                     'type': 'event',
                     'title': event_title,
-                    'description': f"{sender}님이 알린 {keyword}",
+                    'description': f"{keyword} announced by {sender}",
                     'date': self._extract_smart_date(text) or '2024-12-29',
                     'time': self._extract_smart_time(text) or '18:00',
                     'priority': 'medium',
@@ -242,18 +242,18 @@ class TodoService:
                     }
                 }
                 events.append(event)
-                print(f"[🎉 이벤트 추출] {event_title} (ID: {event['id']})")
+                print(f"[🎉 Event extracted] {event_title} (ID: {event['id']})")
                 break
         
         return events
     
     def _generate_smart_title(self, text, keyword, email_subject, todo_type):
-        """스마트한 제목 생성"""
-        # 1. 이메일 제목에 키워드가 있으면 제목 사용
+        """Generate a smart title"""
+        # 1. Use the email subject if it contains the keyword
         if keyword.lower() in email_subject.lower():
             return email_subject[:60]
         
-        # 2. 본문에서 키워드 주변 문장 찾기
+        # 2. Find the sentence around the keyword in the body
         sentences = text.split('.')
         for sentence in sentences:
             if keyword.lower() in sentence.lower() and len(sentence.strip()) > 10:
@@ -262,35 +262,35 @@ class TodoService:
                     clean_sentence = clean_sentence[:60] + "..."
                 return clean_sentence
         
-        # 3. 기본 제목 생성
+        # 3. Generate a default title
         type_names = {
-            'meeting': '회의',
-            'deadline': '마감일',
-            'task': '업무',
-            'event': '이벤트'
+            'meeting': 'Meeting',
+            'deadline': 'Deadline',
+            'task': 'Task',
+            'event': 'Event'
         }
         
-        base_name = type_names.get(todo_type, '할일')
+        base_name = type_names.get(todo_type, 'Todo')
         return f"{base_name}: {email_subject[:40]}"
     
     def _extract_smart_date(self, text):
-        """스마트 날짜 추출"""
-        # 한국어 날짜 패턴들
+        """Smart date extraction"""
+        # Korean date patterns
         for pattern in self.date_patterns:
             match = re.search(pattern, text)
             if match:
                 try:
-                    if len(match.groups()) == 3:  # 년월일
+                    if len(match.groups()) == 3:  # year/month/day
                         year, month, day = match.groups()
                         return f"{year}-{month.zfill(2)}-{day.zfill(2)}"
-                    elif len(match.groups()) == 2:  # 월일
+                    elif len(match.groups()) == 2:  # month/day
                         month, day = match.groups()
                         year = datetime.now().year
                         return f"{year}-{month.zfill(2)}-{day.zfill(2)}"
                 except:
                     continue
         
-        # 상대적 날짜
+        # Relative dates
         today = datetime.now()
         if '오늘' in text:
             return today.strftime('%Y-%m-%d')
@@ -302,7 +302,7 @@ class TodoService:
         return None
     
     def _extract_smart_time(self, text):
-        """스마트 시간 추출"""
+        """Smart time extraction"""
         for pattern in self.time_patterns:
             match = re.search(pattern, text)
             if match:
@@ -324,11 +324,11 @@ class TodoService:
         return None
     
     def _is_meaningless_text(self, text):
-        """의미없는 텍스트인지 확인"""
+        """Check whether text is meaningless"""
         meaningless_patterns = [
-            r'^[^a-zA-Z가-힣]*$',  # 문자가 없음
-            r'^(please|kindly|확인|검토|처리)$',  # 단일 키워드만
-            r'^.{1,5}$',  # 너무 짧음
+            r'^[^a-zA-Z가-힣]*$',  # no letters
+            r'^(please|kindly|확인|검토|처리)$',  # single keyword only
+            r'^.{1,5}$',  # too short
         ]
         
         for pattern in meaningless_patterns:
@@ -338,44 +338,44 @@ class TodoService:
         return False
     
     def _clean_task_title(self, title):
-        """할일 제목 정리"""
+        """Clean up todo title"""
         remove_words = ['해주세요', '부탁드립니다', '요청드립니다', 'please', 'kindly']
         
         clean_title = title
         for word in remove_words:
             clean_title = clean_title.replace(word, '').strip()
         
-        # 첫 글자 대문자 처리 (영어인 경우)
+        # Capitalize first letter (for English)
         if clean_title and clean_title[0].isalpha():
             clean_title = clean_title[0].upper() + clean_title[1:]
         
-        # 길이 제한
+        # Length limit
         if len(clean_title) > 60:
             clean_title = clean_title[:60] + "..."
         
         return clean_title
     
     def _deduplicate_todos(self, todos):
-        """중복 제거 - 제목과 타입으로 더 정확한 중복 검사"""
+        """Deduplicate - more accurate duplicate check using title and type"""
         seen_todos = set()
         unique_todos = []
         
         for todo in todos:
-            # 제목과 타입을 조합한 더 정확한 중복 검사
+            # More accurate duplicate check combining title and type
             todo_key = f"{todo['title'].lower().strip()}_{todo['type']}"
             
             if todo_key not in seen_todos:
                 seen_todos.add(todo_key)
                 unique_todos.append(todo)
             else:
-                print(f"[🗑️ 중복 제거] {todo['title']} ({todo['type']})")
+                print(f"[🗑️ Duplicate removed] {todo['title']} ({todo['type']})")
         
         return unique_todos
     
     def _assign_priority(self, todos):
-        """우선순위 자동 설정"""
+        """Set priority automatically"""
         for todo in todos:
-            # 키워드 기반 우선순위
+            # Keyword-based priority
             if todo['type'] == 'deadline':
                 todo['priority'] = 'high'
             elif todo['type'] == 'meeting':
@@ -387,15 +387,15 @@ class TodoService:
             else:
                 todo['priority'] = 'low'
             
-            # 날짜 기반 우선순위 조정
+            # Adjust priority based on date
             if todo['date']:
                 try:
                     todo_date = datetime.fromisoformat(todo['date'].replace('Z', '+00:00')).replace(tzinfo=None)
                     days_until = (todo_date - datetime.now()).days
                     
-                    if days_until <= 1:  # 오늘/내일
+                    if days_until <= 1:  # today/tomorrow
                         todo['priority'] = 'high'
-                    elif days_until <= 3:  # 3일 이내
+                    elif days_until <= 3:  # within 3 days
                         if todo['priority'] == 'low':
                             todo['priority'] = 'medium'
                 except:
@@ -404,7 +404,7 @@ class TodoService:
         return todos
     
     def extract_dates_from_text(self, text):
-        """텍스트에서 날짜 추출"""
+        """Extract dates from text"""
         dates = []
         
         for pattern in self.date_patterns:
@@ -426,7 +426,7 @@ class TodoService:
         return dates
     
     def extract_times_from_text(self, text):
-        """텍스트에서 시간 추출"""  
+        """Extract times from text"""  
         times = []
         
         for pattern in self.time_patterns:
@@ -448,9 +448,9 @@ class TodoService:
         return times
     
     def _parse_korean_date(self, date_str):
-        """한국어 날짜 문자열을 datetime으로 변환"""
+        """Convert a Korean date string to datetime"""
         try:
-            # 상대적 날짜 처리
+            # Handle relative dates
             today = datetime.now()
             
             if '오늘' in date_str:
@@ -462,7 +462,7 @@ class TodoService:
             elif '다음주' in date_str:
                 return today + timedelta(days=7)
             
-            # 숫자 날짜 처리
+            # Handle numeric dates
             korean_date_match = re.search(r'(\d{4})?년?\s*(\d{1,2})월\s*(\d{1,2})일', date_str)
             if korean_date_match:
                 year = korean_date_match.group(1) or today.year
@@ -470,7 +470,7 @@ class TodoService:
                 day = int(korean_date_match.group(3))
                 return datetime(int(year), month, day)
             
-            # dateutil 사용 (있는 경우)
+            # Use dateutil (if available)
             if DATEUTIL_AVAILABLE:
                 return dateutil.parser.parse(date_str, fuzzy=True)
             
@@ -480,9 +480,9 @@ class TodoService:
             return None
     
     def _parse_korean_time(self, time_str):
-        """한국어 시간 문자열 파싱"""
+        """Parse a Korean time string"""
         try:
-            # 오전/오후 처리
+            # Handle AM/PM
             if '오전' in time_str:
                 hour_match = re.search(r'(\d{1,2})시', time_str)
                 if hour_match:
@@ -497,7 +497,7 @@ class TodoService:
                         hour += 12
                     return f"{hour:02d}:00"
             
-            # 24시간 형식
+            # 24-hour format
             time_match = re.search(r'(\d{1,2}):(\d{2})', time_str)
             if time_match:
                 return f"{int(time_match.group(1)):02d}:{time_match.group(2)}"
@@ -508,7 +508,7 @@ class TodoService:
             return None
     
     def get_todo_stats(self, todos):
-        """할일 통계 생성"""
+        """Generate todo statistics"""
         stats = {
             'total': len(todos),
             'by_type': {},
@@ -521,19 +521,19 @@ class TodoService:
         today = datetime.now().date()
         
         for todo in todos:
-            # 타입별 통계
+            # Stats by type
             todo_type = todo.get('type', 'unknown')
             stats['by_type'][todo_type] = stats['by_type'].get(todo_type, 0) + 1
             
-            # 우선순위별 통계
+            # Stats by priority
             priority = todo.get('priority', 'low')
             stats['by_priority'][priority] = stats['by_priority'].get(priority, 0) + 1
             
-            # 상태별 통계
+            # Stats by status
             status = todo.get('status', 'pending')
             stats['by_status'][status] = stats['by_status'].get(status, 0) + 1
             
-            # 날짜 기반 통계
+            # Date-based stats
             if todo.get('date'):
                 try:
                     todo_date = datetime.fromisoformat(todo['date']).date()

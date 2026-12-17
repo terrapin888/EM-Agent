@@ -20,7 +20,7 @@ class Mail(db.Model):
     tag = db.Column(db.String(50))
     classification = db.Column(db.Text)
     attachments_data = db.Column(db.Text)
-    mail_type = db.Column(db.String(10), default='inbox')  # 'inbox' 또는 'sent'
+    mail_type = db.Column(db.String(10), default='inbox')  # 'inbox' or 'sent'
 
 class Todo(db.Model):
     __tablename__ = 'todo'
@@ -37,19 +37,19 @@ class Todo(db.Model):
 
 
 class Chatbot(db.Model):
-    """학습된 명령어 패턴 저장"""
+    """Stores learned command patterns"""
     __tablename__ = 'chatbot'
     
     id = db.Column(db.Integer, primary_key=True)
     user_email = db.Column(db.String(100), db.ForeignKey('user.email'), nullable=False)
-    command = db.Column(db.Text, nullable=False)          # 사용자 입력 원문
-    intent = db.Column(db.String(50), nullable=False)     # 처리 방식
-    keywords = db.Column(db.Text)                         # JSON: 6개 키워드 지원
+    command = db.Column(db.Text, nullable=False)          # raw user input
+    intent = db.Column(db.String(50), nullable=False)     # handling method
+    keywords = db.Column(db.Text)                         # JSON: supports 6 keywords
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    use_count = db.Column(db.Integer, default=1)          # 사용 횟수
+    use_count = db.Column(db.Integer, default=1)          # usage count
     
     def get_keywords_dict(self):
-        """keywords JSON을 딕셔너리로 반환"""
+        """Return keywords JSON as a dict"""
         if self.keywords:
             try:
                 return json.loads(self.keywords)
@@ -58,7 +58,7 @@ class Chatbot(db.Model):
         return {}
     
     def set_keywords_dict(self, keywords_dict):
-        """딕셔너리를 keywords JSON으로 저장"""
+        """Save a dict as keywords JSON"""
         self.keywords = json.dumps(keywords_dict, ensure_ascii=False)
     
     def to_dict(self):
@@ -76,18 +76,18 @@ class Chatbot(db.Model):
 
 
 class UserSettings(db.Model):
-    """계층적 설정 관리 모델 (카테고리-서브카테고리 구조)"""
+    """Hierarchical settings model (category-subcategory structure)"""
     __tablename__ = 'user_settings'
     
     id = db.Column(db.Integer, primary_key=True)
     user_email = db.Column(db.String(255), db.ForeignKey('user.email'), nullable=False)
     category = db.Column(db.String(50), nullable=False)  # GENERAL, MY_EMAIL
-    subcategory = db.Column(db.String(50), nullable=False)  # READ, WRITE, AUTO_CLASSIFICATION 등
+    subcategory = db.Column(db.String(50), nullable=False)  # READ, WRITE, AUTO_CLASSIFICATION, etc.
     settings_data = db.Column(db.JSON, default={})
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
-    # 복합 유니크 키 (한 사용자의 카테고리-서브카테고리 조합은 유일)
+    # Composite unique key (each user's category-subcategory pair is unique)
     __table_args__ = (
         db.UniqueConstraint('user_email', 'category', 'subcategory', name='unique_user_category_subcategory'),
     )
@@ -107,7 +107,7 @@ class UserSettings(db.Model):
     
     @classmethod
     def get_or_create(cls, user_email, category, subcategory):
-        """특정 카테고리/서브카테고리 설정 가져오기 또는 생성"""
+        """Get or create settings for a given category/subcategory"""
         settings = cls.query.filter_by(
             user_email=user_email,
             category=category,
@@ -127,34 +127,34 @@ class UserSettings(db.Model):
     
     @classmethod
     def get_default_settings(cls, category, subcategory):
-        """카테고리별 기본 설정값"""
-        # 새로운 상세 설정 구조
+        """Default settings per category"""
+        # New detailed settings structure
         defaults = {
             'GENERAL': {
                 'READ': {
-                    # 메일 가져오기 설정
+                    # Mail fetch settings
                     'gmailFetchCount': 5,
                     'itemsPerPage': 10
                 },
                 'WRITE': {
-                    # 기본 폰트
+                    # Default font
                     'fontFamily': 'system',
                     'fontSize': '14px',
-                    # 보내는 사람 정보
+                    # Sender info
                     'senderName': ''
                 },
                 'THEME': {
-                    # 테마 설정
+                    # Theme settings
                     'appearance': 'light'
                 }
             },
             'MY_EMAIL': {
                 'SIGNATURE_MANAGEMENT': {
                     'signatures': [
-                        # 기본 서명 하나 추가
+                        # Add one default signature
                         {
                             'id': 1,
-                            'name': '기본 서명',
+                            'name': 'Default signature',
                             'content': '',
                             'html_content': '',
                             'is_html': False,
@@ -162,7 +162,7 @@ class UserSettings(db.Model):
                             'updated_at': None
                         }
                     ],
-                    'next_id': 2  # 다음 서명 ID
+                    'next_id': 2  # next signature ID
                 }
             }
         }
@@ -171,10 +171,10 @@ class UserSettings(db.Model):
     
     @classmethod
     def get_user_all_settings(cls, user_email):
-        """사용자의 모든 설정 가져오기"""
+        """Get all settings for a user"""
         settings = cls.query.filter_by(user_email=user_email).all()
         
-        print(f"[💾 DB] {user_email}의 저장된 설정 레코드 수: {len(settings)}")
+        print(f"[💾 DB] Saved settings record count for {user_email}: {len(settings)}")
         for setting in settings:
             print(f"[💾 DB] {setting.category}/{setting.subcategory}: {setting.settings_data}")
         
@@ -187,19 +187,19 @@ class UserSettings(db.Model):
             if setting.category in result:
                 result[setting.category][setting.subcategory] = setting.settings_data
         
-        # 없는 설정은 기본값으로 채우기 (기존 설정과 병합)
+        # Fill missing settings with defaults (merge with existing settings)
         for category in ['GENERAL', 'MY_EMAIL']:
             for subcategory in cls.get_subcategories(category):
                 default_settings = cls.get_default_settings(category, subcategory)
                 if subcategory not in result[category]:
-                    # 서브카테고리가 없으면 기본값 사용
+                    # Use defaults if subcategory is missing
                     result[category][subcategory] = default_settings
                 else:
-                    # 서브카테고리가 있으면 기본값과 병합 (저장된 값이 우선)
+                    # Merge with defaults if subcategory exists (saved values take precedence)
                     stored_settings = result[category][subcategory]
                     merged_settings = default_settings.copy()
                     
-                    # 저장된 값들로 기본값 덮어쓰기 (None이 아닌 값만)
+                    # Overwrite defaults with saved values (non-None only)
                     for key, value in stored_settings.items():
                         if value is not None:
                             merged_settings[key] = value
@@ -210,7 +210,7 @@ class UserSettings(db.Model):
     
     @classmethod
     def get_subcategories(cls, category):
-        """카테고리별 서브카테고리 목록"""
+        """List subcategories per category"""
         subcategories = {
             'GENERAL': ['READ', 'WRITE', 'THEME'],
             'MY_EMAIL': ['SIGNATURE_MANAGEMENT']
@@ -218,7 +218,7 @@ class UserSettings(db.Model):
         return subcategories.get(category, [])
     
     def update_settings(self, data):
-        """설정 업데이트"""
+        """Update settings"""
         if self.settings_data:
             self.settings_data.update(data)
         else:

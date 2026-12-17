@@ -3,14 +3,14 @@ import mimetypes
 from pathlib import Path
 
 class FileUtils:
-    # 지원되는 파일 확장자
+    # Supported file extensions
     IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.bmp', '.tiff', '.tif', '.webp', '.gif'}
     DOCUMENT_EXTENSIONS = {'.pdf', '.docx', '.doc', '.pptx', '.ppt', '.xlsx', '.xls'}
     TEXT_EXTENSIONS = {'.txt', '.md', '.csv'}
     
     @staticmethod
     def get_file_type(filename):
-        """파일 확장자로 파일 타입 결정"""
+        """Determine file type from extension"""
         if not filename:
             return 'unknown'
         
@@ -27,7 +27,7 @@ class FileUtils:
     
     @staticmethod
     def get_mime_type(filename):
-        """파일명으로 MIME 타입 추정"""
+        """Guess MIME type from filename"""
         if not filename:
             return 'application/octet-stream'
         
@@ -36,7 +36,7 @@ class FileUtils:
     
     @staticmethod
     def format_file_size(size_bytes):
-        """파일 크기를 사람이 읽기 쉬운 형태로 변환"""
+        """Convert file size to a human-readable form"""
         if size_bytes == 0:
             return "0B"
         
@@ -53,17 +53,17 @@ class FileUtils:
     
     @staticmethod
     def is_safe_filename(filename):
-        """안전한 파일명인지 확인"""
+        """Check whether filename is safe"""
         if not filename:
             return False
         
-        # 위험한 문자들 확인
+        # Check for dangerous characters
         dangerous_chars = ['/', '\\', '..', '<', '>', ':', '"', '|', '?', '*']
         for char in dangerous_chars:
             if char in filename:
                 return False
         
-        # 길이 확인
+        # Check length
         if len(filename) > 255:
             return False
         
@@ -71,17 +71,17 @@ class FileUtils:
     
     @staticmethod
     def sanitize_filename(filename):
-        """파일명 안전하게 변환"""
+        """Convert filename to a safe form"""
         if not filename:
             return "unnamed_file"
         
-        # 위험한 문자들 제거
+        # Remove dangerous characters
         safe_filename = re.sub(r'[<>:"/\\|?*]', '_', filename)
         
-        # 연속된 언더스코어 제거
+        # Remove consecutive underscores
         safe_filename = re.sub(r'_+', '_', safe_filename)
         
-        # 길이 제한
+        # Length limit
         if len(safe_filename) > 200:
             name, ext = os.path.splitext(safe_filename)
             safe_filename = name[:200 - len(ext)] + ext
@@ -90,10 +90,10 @@ class FileUtils:
     
     @staticmethod
     def ensure_directory(directory_path):
-        """디렉토리 존재 확인 및 생성"""
+        """Check directory exists and create it"""
         try:
             Path(directory_path).mkdir(parents=True, exist_ok=True)
             return True
         except Exception as e:
-            print(f"[❗디렉토리 생성 실패] {directory_path}: {str(e)}")
+            print(f"[❗Failed to create directory] {directory_path}: {str(e)}")
             return False

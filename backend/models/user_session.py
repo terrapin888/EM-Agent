@@ -10,16 +10,16 @@ class UserSessionManager:
         self.config.init_directories()
     
     def get_user_key(self, email):
-        """이메일 기반 사용자 키 생성"""
+        """Generate a user key from email"""
         return hashlib.md5(email.encode()).hexdigest()
     
     def get_user_file_path(self, user_email):
-        """사용자별 데이터 파일 경로"""
+        """Per-user data file path"""
         user_hash = hashlib.md5(user_email.encode()).hexdigest()[:16]
         return self.config.USER_DATA_DIR / f"user_{user_hash}.json"
     
     def save_user_session_to_file(self, user_email):
-        """현재 세션을 파일에 저장"""
+        """Save current session to file"""
         try:
             user_key = self.get_user_key(user_email)
             if user_key not in self.user_sessions:
@@ -38,28 +38,28 @@ class UserSessionManager:
             with open(file_path, 'w', encoding='utf-8') as f:
                 json.dump(save_data, f, ensure_ascii=False, indent=2)
             
-            print(f"[💾 세션 저장] {user_email}: 기본 세션 정보만 저장 (DB 중심)")
+            print(f"[💾 Session saved] {user_email}: saving basic session info only (DB-centric)")
             return True
             
         except Exception as e:
-            print(f"[❗저장 실패] {user_email}: {str(e)}")
+            print(f"[❗Save failed] {user_email}: {str(e)}")
             return False
     
     def load_user_session_from_file(self, user_email):
-        """파일에서 세션 데이터 로드"""
+        """Load session data from file"""
         try:
             file_path = self.get_user_file_path(user_email)
             
             if not file_path.exists():
-                print(f"[📁 새 사용자] {user_email}")
+                print(f"[📁 New user] {user_email}")
                 return None
             
             with open(file_path, 'r', encoding='utf-8') as f:
                 data = json.load(f)
             
             if data.get('user_email') == user_email:
-                print(f"[📂 세션 복원] {user_email}: DB 중심 구조로 할일 데이터 무시")
-                # extracted_todos 제거하고 기본 세션 데이터만 복원
+                print(f"[📂 Session restored] {user_email}: ignoring todo data (DB-centric structure)")
+                # Drop extracted_todos and restore only basic session data
                 clean_data = {
                     'user_email': user_email,
                     'login_time': data.get('login_time'),
@@ -70,23 +70,23 @@ class UserSessionManager:
             return None
             
         except Exception as e:
-            print(f"[❗로드 실패] {user_email}: {str(e)}")
+            print(f"[❗Load failed] {user_email}: {str(e)}")
             return None
     
     def clear_user_session(self, email):
-        """특정 사용자의 세션 정리"""
+        """Clean up a specific user's session"""
         user_key = self.get_user_key(email)
         if user_key in self.user_sessions:
             self.save_user_session_to_file(email)
             del self.user_sessions[user_key]
-            print(f"[🗑️ 세션 정리] {email} - 파일 저장 후 메모리 정리")
+            print(f"[🗑️ Session cleanup] {email} - cleared memory after saving to file")
     
     def create_or_restore_session(self, email, session_id):
-        """세션 생성 또는 복원 (DB 중심 구조)"""
+        """Create or restore session (DB-centric structure)"""
         user_key = self.get_user_key(email)
         saved_data = self.load_user_session_from_file(email)
         
-        # 간단한 세션 데이터만 유지 (인증 목적)
+        # Keep only simple session data (for authentication)
         self.user_sessions[user_key] = {
             'email': email,
             'session_id': session_id,
@@ -96,20 +96,20 @@ class UserSessionManager:
         if saved_data:
             return {
                 'restored': True,
-                'message': '로그인 성공 - DB에서 데이터 로드'
+                'message': 'Login successful - loaded data from DB'
             }
         else:
             return {
                 'restored': False,
-                'message': '로그인 성공 - 새 사용자'
+                'message': 'Login successful - new user'
             }
     
     def get_session(self, email):
-        """사용자 세션 가져오기"""
+        """Get user session"""
         user_key = self.get_user_key(email)
         return self.user_sessions.get(user_key)
     
     def session_exists(self, email):
-        """세션 존재 여부 확인"""
+        """Check whether session exists"""
         user_key = self.get_user_key(email)
         return user_key in self.user_sessions
