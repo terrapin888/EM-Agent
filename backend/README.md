@@ -26,18 +26,6 @@ This desktop app was developed using React and Flask frameworks with Tauri, runn
 
 ---
 
-## Team Members
-
-| Name |
-|------|
-| REDACTED |
-| REDACTED |
-| REDACTED |
-| REDACTED |
-| REDACTED |
-
----
-
 ## Tech Stack
 
 ### Backend
