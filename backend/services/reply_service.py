@@ -125,22 +125,22 @@ class ReplyService:
             # Analyze tone with Qwen
             analysis_prompt = f"""\
 <|im_start|>system
-"당신은 이메일 톤 분석 전문가입니다. "
-"주어진 이전 메일 교환을 보고 적절한 답장 톤을 한 단어로만 추천하세요. "
-"가능한 값: formal, casual, professional. 다른 말/기호/번역 금지."
+"You are an email tone analysis expert. "
+"Look at the previous email exchange and recommend an appropriate reply tone in one word only. "
+"Allowed values: formal, casual, professional. No other words, symbols or translations."
 <|im_end|>
 <|im_start|>user
-이전 메일 교환 내역을 분석하여 적절한 답장 톤을 추천해주세요.
+Analyze the previous email exchange and recommend an appropriate reply tone.
 
-이전 메일 샘플:
+Previous email samples:
 {chr(10).join(sample_texts)}
 
-다음 중 하나의 톤을 선택해주세요:
-- formal: 정중하고 공식적인 톤
-- casual: 친근하고 편안한 톤
-- professional: 전문적이고 비즈니스적인 톤
+Choose one of the following tones:
+- formal: polite and formal tone
+- casual: friendly and relaxed tone
+- professional: professional, business-like tone
 
-답변은 톤 이름만 응답하세요.
+Respond with the tone name only.
 <|im_end|>
 <|im_start|>assistant
 """

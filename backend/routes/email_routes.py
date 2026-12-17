@@ -382,10 +382,10 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                                             attachment.get('ocr_success')):
                                             image_text = attachment['extracted_text'].strip()
                                             if image_text:
-                                                image_texts.append(f"[이미지: {attachment['filename']}]\n{image_text}")
+                                                image_texts.append(f"[Image: {attachment['filename']}]\n{image_text}")
                                     
                                     if image_texts:
-                                        full_content_for_summary += f"\n\n--- 첨부 이미지 텍스트 ---\n" + "\n\n".join(image_texts)
+                                        full_content_for_summary += f"\n\n--- Attached image text ---\n" + "\n\n".join(image_texts)
                                         print(f"[🖼️ OCR merged for summary] {len(image_texts)} image texts included")
                                 
                                 # Generate summary from content including OCR
@@ -410,10 +410,10 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                                         attachment.get('ocr_success')):
                                         image_text = attachment['extracted_text'].strip()
                                         if image_text:
-                                            image_texts.append(f"[이미지: {attachment['filename']}]\n{image_text}")
+                                            image_texts.append(f"[Image: {attachment['filename']}]\n{image_text}")
                                 
                                 if image_texts:
-                                    full_content_for_todo += f"\n\n--- 첨부 이미지 텍스트 ---\n" + "\n\n".join(image_texts)
+                                    full_content_for_todo += f"\n\n--- Attached image text ---\n" + "\n\n".join(image_texts)
                                     print(f"[🖼️ OCR merged for todos] {len(image_texts)} image texts included")
                             
                             todo_result = todo_service.extract_todos_from_email(
@@ -945,19 +945,19 @@ def _summarize_with_qwen(text, ai_models):
         if ai_models and ai_models.load_qwen_model():
             safe_text = text[:800]
             prompt = f"""<|im_start|>system
-당신은 이메일 요약 전문가입니다.
+You are an email summarization expert.
 <|im_end|>
 <|im_start|>user
-다음 이메일 본문을 간단히 요약해주세요:
+Please briefly summarize the following email body:
 
 {safe_text}
 
-요약 지침:
-1. 핵심 내용만 2-3문장으로 요약
-2. 80자 이내로 간결하게
-3. 한국어로 응답
+Summary guidelines:
+1. Summarize only the key content in 2-3 sentences
+2. Keep it concise, within 80 characters
+3. Respond in Korean
 
-요약:
+Summary:
 <|im_end|>
 <|im_start|>assistant
 """

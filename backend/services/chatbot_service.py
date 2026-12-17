@@ -368,23 +368,23 @@ class ChatbotService:
             print(f"[🤖 Qwen intent analysis] input: '{user_input}'")
             
             # Simple and effective Qwen prompt
-            prompt = f"""명령어: "{user_input}"
+            prompt = f"""Command: "{user_input}"
 
-의도 분류:
-1. grammar_correction: 문법/맞춤법 교정
-2. email_search: 이메일 검색
-3. person_search: 특정 사람 메일 찾기
-4. settings_control: 설정 변경
+Intent classification:
+1. grammar_correction: grammar/spelling correction
+2. email_search: email search
+3. person_search: find mail from a specific person
+4. settings_control: change settings
 
-예시:
-"폰트 18로 바꿔줘" → settings_control, font_size_18
-"다크모드로" → settings_control, theme_dark
-"김철수님 메일" → person_search, 김철수
-"메일 검색" → email_search, general
+Examples:
+"Change the font to 18" → settings_control, font_size_18
+"Switch to dark mode" → settings_control, theme_dark
+"Mail from John Kim" → person_search, John Kim
+"Search mail" → email_search, general
 
-응답 형식: action, keyword
+Response format: action, keyword
 
-분석:"""
+Analysis:"""
 
             # Run Qwen
             inputs = self.ai_models.qwen_tokenizer(prompt, return_tensors="pt", max_length=512, truncation=True).to(self.ai_models.qwen_model.device)
@@ -406,8 +406,8 @@ class ChatbotService:
             print(f"[🔍 Debug] generated text excerpt: {generated_text[:200]}...")
             
             # Strip the prompt and extract only the response
-            if "분석:" in generated_text:
-                qwen_response = generated_text.split("분석:")[-1].strip()
+            if "Analysis:" in generated_text:
+                qwen_response = generated_text.split("Analysis:")[-1].strip()
                 print(f"[🔍 Debug] split on the analysis anchor")
             else:
                 qwen_response = generated_text[len(prompt):].strip()
@@ -485,21 +485,21 @@ class ChatbotService:
                 print("[⚠️ Qwen model load failed - falling back to Nomic]")
                 return None
             
-            prompt = f"""당신은 이메일 클라이언트의 챗봇입니다. 사용자 입력의 의도를 정확히 분류하세요.
+            prompt = f"""You are the chatbot of an email client. Accurately classify the intent of the user input.
 
-가능한 의도:
-1. grammar_correction - 맞춤법/문법 교정 요청
-2. email_search - 키워드로 이메일 검색
-3. person_search - 특정 사람의 이메일 찾기
-4. email_statistics - 이메일 통계 조회
-5. settings_control - 앱 설정 변경 (폰트, 테마, 페이지, 발신자 이름 등)
-6. date_search - 날짜별 이메일 검색
-7. type_search - 받은메일/보낸메일 검색
-8. limit_search - 개수 제한 검색
+Possible intents:
+1. grammar_correction - spelling/grammar correction request
+2. email_search - search emails by keyword
+3. person_search - find emails from a specific person
+4. email_statistics - view email statistics
+5. settings_control - change app settings (font, theme, page, sender name, etc.)
+6. date_search - search emails by date
+7. type_search - search inbox/sent mail
+8. limit_search - count-limited search
 
-사용자 입력: "{user_input}"
+User input: "{user_input}"
 
-의도를 한 단어로만 답하세요 (예: settings_control):"""
+Answer with the intent in one word only (e.g. settings_control):"""
             
             # Run Qwen
             inputs = self.ai_models.qwen_tokenizer(prompt, return_tensors="pt", max_length=512, truncation=True).to(self.ai_models.qwen_model.device)
@@ -702,22 +702,22 @@ class ChatbotService:
             if self.ai_models.load_qwen_model():
                 try:
                     prompt = f"""<|im_start|>system
-당신은 전문 교정 편집자입니다.
+You are a professional proofreader.
 <|im_end|>
 <|im_start|>user
-다음 텍스트의 맞춤법, 문법, 띄어쓰기를 교정해주세요.
+Please correct the spelling, grammar and spacing of the following text.
 
-원본 텍스트:
+Original text:
 "{correction_text}"
 
-교정 지침:
-1. 맞춤법 오류 수정
-2. 문법 오류 수정  
-3. 띄어쓰기 수정
-4. 자연스러운 표현으로 개선
-5. 원래 의미는 유지
+Correction guidelines:
+1. Fix spelling errors
+2. Fix grammar errors
+3. Fix spacing
+4. Improve to natural expressions
+5. Keep the original meaning
 
-교정된 텍스트:
+Corrected text:
 <|im_end|>
 <|im_start|>assistant
 """
@@ -1035,23 +1035,23 @@ class ChatbotService:
                 print("[🤖 Loading Qwen model]")
                 self.ai_models.load_qwen_model()
             
-            prompt = f"""한국어 명령에서 사람 이름이나 이메일 주소를 추출하세요.
-형식: type|값
+            prompt = f"""Extract a person name or email address from the command.
+Format: type|value
 
-타입:
-- person: 사람 이름 (김철수, 박영희, 교수님 등)
-- email: 이메일 주소 (@포함)
+Types:
+- person: person name (e.g. John Kim, Jane Park, professor)
+- email: email address (contains @)
 
-예시:
-"REDACTED 이메일 찾아줘" → person|REDACTED
-"김철수님 메일 보여줘" → person|김철수
-"abc@gmail.com에서 온 메일" → email|abc@gmail.com
-"교수님 메일" → person|교수님
-"John의 메일" → person|John
-"팀장님 이메일" → person|팀장
+Examples:
+"Find emails from Alex Choi" → person|Alex Choi
+"Show me mail from Mr. John Kim" → person|John Kim
+"Mail from abc@gmail.com" → email|abc@gmail.com
+"Mail from the professor" → person|professor
+"John's mail" → person|John
+"Team lead's email" → person|team lead
 
-입력: "{user_input}"
-결과:"""
+Input: "{user_input}"
+Result:"""
             
             # Tokenize
             inputs = self.ai_models.qwen_tokenizer(prompt, return_tensors="pt")
@@ -1071,8 +1071,8 @@ class ChatbotService:
             generated_text = self.ai_models.qwen_tokenizer.decode(outputs[0], skip_special_tokens=True)
             
             # Extract response
-            if "결과:" in generated_text:
-                qwen_response = generated_text.split("결과:")[-1].strip()
+            if "Result:" in generated_text:
+                qwen_response = generated_text.split("Result:")[-1].strip()
             else:
                 qwen_response = generated_text[len(prompt):].strip()
             
@@ -1110,21 +1110,21 @@ class ChatbotService:
                 print("[🤖 Loading Qwen model]")
                 self.ai_models.load_qwen_model()
             
-            prompt = f"""한국어 명령에서 교정할 텍스트만 추출하세요.
-형식: text|교정할텍스트
+            prompt = f"""Extract only the text to correct from the command.
+Format: text|text_to_correct
 
-규칙:
-- 교정해줘, 맞춤법, 문법 등의 명령어는 제거
-- 실제 교정이 필요한 텍스트만 추출
+Rules:
+- Remove command words such as "correct this", "spelling", "grammar"
+- Extract only the text that actually needs correction
 
-예시:
-"안녕하세요. 제가 오늘 회의에 참석못할것 같습니다 교정해주세요" → text|안녕하세요. 제가 오늘 회의에 참석못할것 같습니다
-"'I can't attend meeting today' 교정해줘" → text|I can't attend meeting today
-"맞춤법 검사: 안녕하새요" → text|안녕하새요
-"문법 체크해줘 오늘 저녁에 뭐 먹을까요" → text|오늘 저녁에 뭐 먹을까요
+Examples:
+"Hello. I don't think I can attend the meeting today, please correct it" → text|Hello. I don't think I can attend the meeting today
+"Correct 'I can't attend meeting today'" → text|I can't attend meeting today
+"Spell check: Helo there" → text|Helo there
+"Check the grammar: what shuld we eat tonight" → text|what shuld we eat tonight
 
-입력: "{user_input}"
-결과:"""
+Input: "{user_input}"
+Result:"""
             
             # Tokenize
             inputs = self.ai_models.qwen_tokenizer(prompt, return_tensors="pt")
@@ -1144,8 +1144,8 @@ class ChatbotService:
             generated_text = self.ai_models.qwen_tokenizer.decode(outputs[0], skip_special_tokens=True)
             
             # Extract response
-            if "결과:" in generated_text:
-                qwen_response = generated_text.split("결과:")[-1].strip()
+            if "Result:" in generated_text:
+                qwen_response = generated_text.split("Result:")[-1].strip()
             else:
                 qwen_response = generated_text[len(prompt):].strip()
             
@@ -1185,24 +1185,24 @@ class ChatbotService:
                 print("[🤖 Loading Qwen model]")
                 self.ai_models.load_qwen_model()
             
-            prompt = f"""한국어 명령에서 검색 키워드만 추출하세요.
-형식: keyword|추출된키워드
+            prompt = f"""Extract only the search keywords from the command.
+Format: keyword|extracted_keyword
 
-규칙:
-- 메일, 이메일, 찾아줘, 검색, 보여줘는 반드시 제거
-- 핵심 검색어만 남기기
-- 영어 단어도 그대로 유지
+Rules:
+- Always remove words like mail, email, find, search, show
+- Keep only the core search terms
+- Keep English words as they are
 
-예시:
-"회의 관련 메일 검색해줘" → keyword|회의 관련
-"ngrok 이메일을 찾아줘" → keyword|ngrok
-"notion team 이메일을 찾아줘" → keyword|notion team  
-"zoom 관련 메일" → keyword|zoom
-"프로젝트 업데이트 찾아줘" → keyword|프로젝트 업데이트
-"ChatGPT 메일 보여줘" → keyword|ChatGPT
+Examples:
+"Search mails about the meeting" → keyword|meeting
+"Find ngrok emails" → keyword|ngrok
+"Find notion team emails" → keyword|notion team
+"zoom related mail" → keyword|zoom
+"Find project updates" → keyword|project update
+"Show ChatGPT mail" → keyword|ChatGPT
 
-입력: "{user_input}"
-결과:"""
+Input: "{user_input}"
+Result:"""
             
             # Tokenize
             inputs = self.ai_models.qwen_tokenizer(prompt, return_tensors="pt")
@@ -1222,8 +1222,8 @@ class ChatbotService:
             generated_text = self.ai_models.qwen_tokenizer.decode(outputs[0], skip_special_tokens=True)
             
             # Extract response
-            if "결과:" in generated_text:
-                qwen_response = generated_text.split("결과:")[-1].strip()
+            if "Result:" in generated_text:
+                qwen_response = generated_text.split("Result:")[-1].strip()
             else:
                 qwen_response = generated_text[len(prompt):].strip()
             
@@ -1257,27 +1257,27 @@ class ChatbotService:
                 print("[🤖 Loading Qwen model]")
                 self.ai_models.load_qwen_model()
             
-            prompt = f"""한국어 명령에서 날짜 정보를 추출하세요.
-형식: date|날짜타입
+            prompt = f"""Extract date info from the command.
+Format: date|date_type
 
-날짜 타입:
-- today: 오늘
-- yesterday: 어제
-- this_week: 이번주, 이번 주
-- last_week: 지난주, 지난 주  
-- this_month: 이번달, 이번 달
-- last_month: 지난달, 지난 달
-- none: 날짜 없음
+Date types:
+- today: today
+- yesterday: yesterday
+- this_week: this week
+- last_week: last week
+- this_month: this month
+- last_month: last month
+- none: no date
 
-예시:
-"오늘 메일 찾아줘" → date|today
-"어제 받은 메일" → date|yesterday
-"지난주 회의록" → date|last_week
-"이번달 보고서" → date|this_month
-"회의 메일 찾아줘" → date|none
+Examples:
+"Find today's mail" → date|today
+"Mail received yesterday" → date|yesterday
+"Last week's meeting notes" → date|last_week
+"This month's report" → date|this_month
+"Find meeting mails" → date|none
 
-입력: "{user_input}"
-결과:"""
+Input: "{user_input}"
+Result:"""
             
             # Tokenize
             inputs = self.ai_models.qwen_tokenizer(prompt, return_tensors="pt")
@@ -1297,8 +1297,8 @@ class ChatbotService:
             generated_text = self.ai_models.qwen_tokenizer.decode(outputs[0], skip_special_tokens=True)
             
             # Extract response
-            if "결과:" in generated_text:
-                qwen_response = generated_text.split("결과:")[-1].strip()
+            if "Result:" in generated_text:
+                qwen_response = generated_text.split("Result:")[-1].strip()
             else:
                 qwen_response = generated_text[len(prompt):].strip()
             
@@ -1333,22 +1333,22 @@ class ChatbotService:
                 print("[🤖 Loading Qwen model]")
                 self.ai_models.load_qwen_model()
             
-            prompt = f"""한국어 명령에서 개수 제한을 추출하세요.
-형식: limit|숫자
+            prompt = f"""Extract the count limit from the command.
+Format: limit|number
 
-규칙:
-- 숫자+개 패턴 찾기
-- 개수 제한이 없으면 none
+Rules:
+- Look for number + count patterns
+- none if there is no count limit
 
-예시:
-"메일 5개만 찾아줘" → limit|5
-"최신 메일 10개 보여줘" → limit|10
-"3개만 표시해줘" → limit|3
-"회의 메일 찾아줘" → limit|none
-"상위 20개 메일" → limit|20
+Examples:
+"Find only 5 mails" → limit|5
+"Show the latest 10 mails" → limit|10
+"Show only 3" → limit|3
+"Find meeting mails" → limit|none
+"Top 20 mails" → limit|20
 
-입력: "{user_input}"
-결과:"""
+Input: "{user_input}"
+Result:"""
             
             # Tokenize
             inputs = self.ai_models.qwen_tokenizer(prompt, return_tensors="pt")
@@ -1368,8 +1368,8 @@ class ChatbotService:
             generated_text = self.ai_models.qwen_tokenizer.decode(outputs[0], skip_special_tokens=True)
             
             # Extract response
-            if "결과:" in generated_text:
-                qwen_response = generated_text.split("결과:")[-1].strip()
+            if "Result:" in generated_text:
+                qwen_response = generated_text.split("Result:")[-1].strip()
             else:
                 qwen_response = generated_text[len(prompt):].strip()
             
@@ -1484,13 +1484,13 @@ class ChatbotService:
 # - generate_ai_reply: generate AI reply
 
 # Examples:
-# "안녕하세요 교정해주세요" → intent|grammar_correction
-# "회의 관련 메일 찾아줘" → intent|email_search
-# "notion team 이메일 찾아줘" → intent|email_search
-# "김철수님 메일 보여줘" → intent|person_search
-# "오늘 메일 몇 개?" → intent|email_statistics
-# "폰트 크기 18로 바꿔줘" → intent|settings_control
-# "답장 생성해줘" → intent|generate_ai_reply
+# "Hello, please correct this" → intent|grammar_correction
+# "Find mails about the meeting" → intent|email_search
+# "Find notion team emails" → intent|email_search
+# "Show mail from Mr. John Kim" → intent|person_search
+# "How many mails today?" → intent|email_statistics
+# "Change font size to 18" → intent|settings_control
+# "Generate a reply" → intent|generate_ai_reply
 
 # Input: "{user_input}"
 # Result:"""
@@ -1513,8 +1513,8 @@ class ChatbotService:
 #             generated_text = self.ai_models.qwen_tokenizer.decode(outputs[0], skip_special_tokens=True)
             
 #             # Extract response
-#             if "결과:" in generated_text:
-#                 qwen_response = generated_text.split("결과:")[-1].strip()
+#             if "Result:" in generated_text:
+#                 qwen_response = generated_text.split("Result:")[-1].strip()
 #             else:
 #                 qwen_response = generated_text[len(prompt):].strip()
             
@@ -1556,7 +1556,7 @@ class ChatbotService:
             # Assume the NPU returns "only the response" without the prompt
             qwen_response = genie_analyze_intent(user_input)
             # Clean up anchor
-            #qwen_response = npu_out.split("결과:", 1)[-1].strip() if "결과:" in npu_out else npu_out.strip()
+            #qwen_response = npu_out.split("Result:", 1)[-1].strip() if "Result:" in npu_out else npu_out.strip()
 
             # Debug (full string for logging)
             # debug_prompt = qwen_prompt_command(user_input)
@@ -1600,28 +1600,28 @@ class ChatbotService:
                 print("[🤖 Loading Qwen model]")
                 self.ai_models.load_qwen_model()
 
-            prompt = f"""한국어 명령의 의도를 분류하세요.
-        형식: intent|의도타입
+            prompt = f"""Classify the intent of the command.
+        Format: intent|intent_type
 
-        의도 타입:
-        - grammar_correction: 문법/맞춤법 교정 요청
-        - email_search: 키워드로 메일 검색
-        - person_search: 특정 사람의 메일 검색  
-        - email_statistics: 메일 개수/통계 조회
-        - settings_control: 앱 설정 변경
-        - generate_ai_reply: AI 답장 생성
+        Intent types:
+        - grammar_correction: grammar/spelling correction request
+        - email_search: search mail by keyword
+        - person_search: search mail from a specific person
+        - email_statistics: mail count/statistics lookup
+        - settings_control: change app settings
+        - generate_ai_reply: generate AI reply
 
-        예시:
-        "안녕하세요 교정해주세요" → intent|grammar_correction
-        "회의 관련 메일 찾아줘" → intent|email_search
-        "notion team 이메일 찾아줘" → intent|email_search
-        "김철수님 메일 보여줘" → intent|person_search
-        "오늘 메일 몇 개?" → intent|email_statistics
-        "폰트 크기 18로 바꿔줘" → intent|settings_control
-        "답장 생성해줘" → intent|generate_ai_reply
+        Examples:
+        "Hello, please correct this" → intent|grammar_correction
+        "Find mails about the meeting" → intent|email_search
+        "Find notion team emails" → intent|email_search
+        "Show mail from Mr. John Kim" → intent|person_search
+        "How many mails today?" → intent|email_statistics
+        "Change font size to 18" → intent|settings_control
+        "Generate a reply" → intent|generate_ai_reply
 
-        입력: "{user_input}"
-        결과:"""
+        Input: "{user_input}"
+        Result:"""
 
             # Tokenize
             inputs = self.ai_models.qwen_tokenizer(prompt, return_tensors="pt")
@@ -1641,8 +1641,8 @@ class ChatbotService:
             generated_text = self.ai_models.qwen_tokenizer.decode(outputs[0], skip_special_tokens=True)
 
             # Extract response
-            if "결과:" in generated_text:
-                qwen_response = generated_text.split("결과:")[-1].strip()
+            if "Result:" in generated_text:
+                qwen_response = generated_text.split("Result:")[-1].strip()
             else:
                 qwen_response = generated_text[len(prompt):].strip()
 

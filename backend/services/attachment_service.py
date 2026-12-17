@@ -403,7 +403,7 @@ class AttachmentService:
                         for page_num, page in enumerate(pdf.pages):
                             page_text = page.extract_text()
                             if page_text:
-                                text += f"\n=== 페이지 {page_num + 1} ===\n{page_text}\n"
+                                text += f"\n=== Page {page_num + 1} ===\n{page_text}\n"
                     
                     if text.strip():
                         result = {
@@ -416,7 +416,7 @@ class AttachmentService:
                         
                         # Generate document summary
                         result['document_summary'] = self._summarize_document(
-                            text, filename, 'PDF 보고서'
+                            text, filename, 'PDF report'
                         )
                         
                         return result
@@ -452,7 +452,7 @@ class AttachmentService:
                 for page_num, page in enumerate(pdf_reader.pages):
                     page_text = page.extract_text()
                     if page_text:
-                        text += f"\n=== 페이지 {page_num + 1} ===\n{page_text}\n"
+                        text += f"\n=== Page {page_num + 1} ===\n{page_text}\n"
             
             if text.strip():
                 result = {
@@ -464,7 +464,7 @@ class AttachmentService:
                 }
                 
                 result['document_summary'] = self._summarize_document(
-                    text, filename, 'PDF 보고서'
+                    text, filename, 'PDF report'
                 )
                 
                 return result
@@ -498,7 +498,7 @@ class AttachmentService:
             
             # Also extract table contents
             for table in doc.tables:
-                text += "\n=== 표 데이터 ===\n"
+                text += "\n=== Table data ===\n"
                 for row in table.rows:
                     row_text = []
                     for cell in row.cells:
@@ -517,7 +517,7 @@ class AttachmentService:
                 }
                 
                 result['document_summary'] = self._summarize_document(
-                    text, filename, 'Word 문서'
+                    text, filename, 'Word document'
                 )
                 
                 return result
@@ -546,14 +546,14 @@ class AttachmentService:
             
             text = ""
             for slide_num, slide in enumerate(prs.slides):
-                text += f"\n=== 슬라이드 {slide_num + 1} ===\n"
+                text += f"\n=== Slide {slide_num + 1} ===\n"
                 
                 for shape in slide.shapes:
                     if hasattr(shape, "text") and shape.text.strip():
                         text += shape.text + "\n"
                     
                     if hasattr(shape, 'has_table') and shape.has_table:
-                        text += "\n--- 표 ---\n"
+                        text += "\n--- Table ---\n"
                         table = shape.table
                         for row in table.rows:
                             row_text = []
@@ -572,7 +572,7 @@ class AttachmentService:
                 }
                 
                 result['document_summary'] = self._summarize_document(
-                    text, filename, 'PowerPoint 프레젠테이션'
+                    text, filename, 'PowerPoint presentation'
                 )
                 
                 return result
@@ -606,8 +606,8 @@ class AttachmentService:
                 df = pd.read_excel(temp_file_path, sheet_name=sheet_name)
                 
                 if not df.empty:
-                    text += f"\n=== 시트: {sheet_name} ===\n"
-                    text += "컬럼: " + " | ".join(str(col) for col in df.columns) + "\n\n"
+                    text += f"\n=== Sheet: {sheet_name} ===\n"
+                    text += "Columns: " + " | ".join(str(col) for col in df.columns) + "\n\n"
                     
                     for idx, row in df.head(20).iterrows():
                         row_text = []
@@ -621,7 +621,7 @@ class AttachmentService:
                     total_rows += len(df)
                     
                     if len(df) > 20:
-                        text += f"... (총 {len(df)}행 중 처음 20행만 표시)\n"
+                        text += f"... (showing first 20 of {len(df)} rows)\n"
             
             if text.strip():
                 result = {
@@ -633,7 +633,7 @@ class AttachmentService:
                 }
                 
                 result['document_summary'] = self._summarize_document(
-                    text, filename, 'Excel 스프레드시트'
+                    text, filename, 'Excel spreadsheet'
                 )
                 
                 return result
@@ -735,22 +735,22 @@ class AttachmentService:
             if self.ai_models.load_qwen_model():
                 try:
                     prompt = f"""<|im_start|>system
-당신은 문서 요약 전문가입니다.
+You are a document summarization expert.
 <|im_end|>
 <|im_start|>user
-다음은 '{filename}' 파일의 내용입니다. 이 문서를 요약해주세요.
+Below is the content of the file '{filename}'. Please summarize this document.
 
-파일 형식: {file_type}
-내용:
+File type: {file_type}
+Content:
 {text}
 
-요약 지침:
-1. 주요 내용을 3-5개 포인트로 요약
-2. 핵심 키워드와 수치 포함
-3. 150자 이내로 간결하게
-4. 한국어로 응답
+Summary guidelines:
+1. Summarize the main content in 3-5 points
+2. Include key keywords and figures
+3. Keep it concise, within 150 characters
+4. Respond in Korean
 
-요약:
+Summary:
 <|im_end|>
 <|im_start|>assistant
 """

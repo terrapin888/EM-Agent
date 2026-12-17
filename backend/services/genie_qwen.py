@@ -233,35 +233,35 @@ def genie_analyze_intent(user_input: str) -> str:
     return parse_extracted_target_intent(out)
 
 def parse_extracted_target_intent(text: str) -> str:
-    m = re.search(r"결과:\s+(.+)$", text.strip())
+    m = re.search(r"Result:\s+(.+)$", text.strip())
     if m:
         return m.group(1).strip().rstrip(".")
     for line in text.splitlines():
-        if "결과:" in line:
-            return line.split("결과:", 1)[-1].strip().rstrip(".")
+        if "Result:" in line:
+            return line.split("Result:", 1)[-1].strip().rstrip(".")
     return text.strip()
 
 def qwen_prompt_command(user_input: str) -> str:
     
     system_msg = (
-        "한국어 명령의 의도를 분류하세요"
-        "형식 : intent|의도타입"
-        "의도 타입:"
-"- grammar_correction: 문법/맞춤법 교정 요청"
-"- email_search: 키워드로 메일 검색"
-"- person_search: 특정 사람의 메일 검색"  
-"- email_statistics: 메일 개수/통계 조회"
-"- settings_control: 앱 설정 변경"
-"- generate_ai_reply: AI 답장 생성"
+        "Classify the intent of the command"
+        "Format : intent|intent_type"
+        "Intent types:"
+"- grammar_correction: grammar/spelling correction request"
+"- email_search: search mail by keyword"
+"- person_search: search mail from a specific person"
+"- email_statistics: mail count/statistics lookup"
+"- settings_control: change app settings"
+"- generate_ai_reply: generate AI reply"
         
-"예시:"
-"안녕하세요 교정해주세요 → intent|grammar_correction"
-"회의 관련 메일 찾아줘 → intent|email_search"
-"notion team 이메일 찾아줘 → intent|email_search"
-"김철수님 메일 보여줘 → intent|person_search"
-"오늘 메일 몇 개? → intent|email_statistics"
-"폰트 크기 18로 바꿔줘 → intent|settings_control"
-"답장 생성해줘 → intent|generate_ai_reply"
+"Examples:"
+"Hello, please correct this → intent|grammar_correction"
+"Find mails about the meeting → intent|email_search"
+"Find notion team emails → intent|email_search"
+"Show mail from Mr. John Kim → intent|person_search"
+"How many mails today? → intent|email_statistics"
+"Change font size to 18 → intent|settings_control"
+"Generate a reply → intent|generate_ai_reply"
     )
     prompt = f"""<|im_start|>system
     {system_msg}<|im_end|>
