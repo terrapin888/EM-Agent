@@ -1,0 +1,60 @@
+.mail-list {
+    display: flex;
+    flex-direction: column;
+    padding: 1rem;
+    border-right: 1px solid #ccc;
+    overflow-y: auto;
+    max-height: 100vh;
+  }
+  
+  .mail-item {
+    padding: 12px;
+    margin-bottom: 10px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    cursor: pointer;
+    background-color: #fff;
+    color: #333;
+    transition: background-color 0.2s;
+  }
+  
+  .mail-item:hover {
+    background-color: #f3f3f3;
+  }
+  
+  .mail-subject {
+    font-weight: bold;
+    color: #333;
+  }
+  
+  .mail-from,
+  .mail-date {
+    font-size: 0.9rem;
+    color: #555;
+  }
+
+/* ==================== MailList 다크모드 스타일 ==================== */
+.dark-theme .mail-list {
+  background: #2d3748;
+  border-right: 1px solid #4a5568;
+}
+
+.dark-theme .mail-item {
+  background-color: #374151;
+  border: 1px solid #4a5568;
+  color: #fff;
+}
+
+.dark-theme .mail-item:hover {
+  background-color: #4a5568;
+}
+
+.dark-theme .mail-subject {
+  color: #f7fafc !important;
+}
+
+.dark-theme .mail-from,
+.dark-theme .mail-date {
+  color: #a0aec0;
+}
+  
