@@ -1,5 +1,3 @@
-📄 If you need the Korean version of this README, please see **README_KOR.md**.
-
 # E.M.Pilot
 
 **AI Email Management Desktop App**

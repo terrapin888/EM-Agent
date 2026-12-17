@@ -12,7 +12,7 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
   
   // Font settings
   const [fontSettings, setFontSettings] = useState({
-    fontFamily: '기본글꼴',
+    fontFamily: 'default',
     fontSize: '14px'
   });
   
@@ -127,7 +127,7 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
         // Apply font settings
         if (data.settings.fontFamily || data.settings.fontSize) {
           setFontSettings({
-            fontFamily: data.settings.fontFamily || '기본글꼴',
+            fontFamily: data.settings.fontFamily || 'default',
             fontSize: data.settings.fontSize || '14px'
           });
         }
@@ -260,7 +260,7 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
     if (previewMode === 'important' && previewConditions.length > 0) {
       // Check important mail condition
       if (previewConditions.includes('importantMail')) {
-        const isImportantMail = subject.includes('!') || body.includes('긴급') || body.includes('urgent');
+        const isImportantMail = subject.includes('!') || body.includes('urgent');
         if (isImportantMail) return true;
       }
       
@@ -448,7 +448,7 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
 
   // ✅ Urgency check function
   const getUrgencyLevel = () => {
-    const urgentKeywords = ["긴급", "즉시", "급함", "urgent", "asap", "빨리"];
+    const urgentKeywords = ["urgent", "asap", "immediately", "right away"];
     const bodyLower = body.toLowerCase();
     const subjectLower = subject.toLowerCase();
 
@@ -590,7 +590,7 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
           className="mail-textarea"
           style={{ 
             minHeight: "300px",
-            fontFamily: fontSettings.fontFamily === '기본글꼴' ? 'inherit' : fontSettings.fontFamily,
+            fontFamily: fontSettings.fontFamily === 'default' ? 'inherit' : fontSettings.fontFamily,
             fontSize: fontSettings.fontSize
           }}
           disabled={isSending || isRegeneratingAI || isDelayedSending}
@@ -758,7 +758,7 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
               <h4 style={{ margin: '0 0 8px 0', color: '#2d3748' }}>📝 Body</h4>
               <div style={{
                 whiteSpace: 'pre-wrap',
-                fontFamily: fontSettings.fontFamily === '기본글꼴' ? 'inherit' : fontSettings.fontFamily,
+                fontFamily: fontSettings.fontFamily === 'default' ? 'inherit' : fontSettings.fontFamily,
                 fontSize: fontSettings.fontSize,
                 maxHeight: '200px',
                 overflow: 'auto'

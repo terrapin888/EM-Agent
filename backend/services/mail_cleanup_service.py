@@ -49,12 +49,12 @@ class MailCleanupService:
     def get_period_days(period_setting):
         """Convert period setting to number of days"""
         period_map = {
-            '1주일': 7,
-            '2주일': 14,
-            '1개월': 30,
-            '3개월': 90,
-            '6개월': 180,
-            '1년': 365
+            '1 week': 7,
+            '2 weeks': 14,
+            '1 month': 30,
+            '3 months': 90,
+            '6 months': 180,
+            '1 year': 365
         }
         return period_map.get(period_setting, 7)
     
@@ -68,7 +68,7 @@ class MailCleanupService:
                 return settings_result
             
             settings = settings_result['settings']
-            period_days = MailCleanupService.get_period_days(settings.get('periodSetting', '1주일'))
+            period_days = MailCleanupService.get_period_days(settings.get('periodSetting', '1 week'))
             cutoff_date = datetime.utcnow() - timedelta(days=period_days)
             
             print(f"[🗑️ Cleanup] cutoff date: {cutoff_date} ({period_days} days ago)")
@@ -114,7 +114,7 @@ class MailCleanupService:
                 trash_mails = Mail.query.filter(
                     and_(
                         Mail.user_email == user_email,
-                        Mail.tag == '휴지통',
+                        Mail.tag == 'trash',
                         Mail.date < cutoff_date
                     )
                 ).all()
@@ -148,7 +148,7 @@ class MailCleanupService:
                 return settings_result
             
             settings = settings_result['settings']
-            period_days = MailCleanupService.get_period_days(settings.get('periodSetting', '1주일'))
+            period_days = MailCleanupService.get_period_days(settings.get('periodSetting', '1 week'))
             cutoff_date = datetime.utcnow() - timedelta(days=period_days)
             
             preview_counts = {
@@ -182,7 +182,7 @@ class MailCleanupService:
                 preview_counts['trash'] = Mail.query.filter(
                     and_(
                         Mail.user_email == user_email,
-                        Mail.tag == '휴지통',
+                        Mail.tag == 'trash',
                         Mail.date < cutoff_date
                     )
                 ).count()

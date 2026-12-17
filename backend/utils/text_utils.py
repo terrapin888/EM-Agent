@@ -51,7 +51,7 @@ class TextUtils:
     @staticmethod
     def is_korean_text(text):
         """Check whether text is Korean"""
-        korean_chars = re.findall(r'[가-힣]', text)
+        korean_chars = re.findall(r'[\uac00-\ud7a3]', text)
         return len(korean_chars) > 0
     
     @staticmethod

@@ -1313,11 +1313,11 @@ input[type="checkbox"] {
 /* Font family classes */
 .font-system * { font-family: system-ui, -apple-system, sans-serif !important; }
 .font-arial * { font-family: Arial, sans-serif !important; }
-.font-dotum * { font-family: '돋움', Dotum, sans-serif !important; }
-.font-malgun * { font-family: '맑은 고딕', 'Malgun Gothic', sans-serif !important; }
-.font-gulim * { font-family: '굴림', Gulim, sans-serif !important; }
-.font-batang * { font-family: '바탕', Batang, serif !important; }
-.font-gungsuh * { font-family: '궁서', Gungsuh, serif !important; }
+.font-dotum * { font-family: Dotum, sans-serif !important; }
+.font-malgun * { font-family: 'Malgun Gothic', sans-serif !important; }
+.font-gulim * { font-family: Gulim, sans-serif !important; }
+.font-batang * { font-family: Batang, serif !important; }
+.font-gungsuh * { font-family: Gungsuh, serif !important; }
 .font-times * { font-family: 'Times New Roman', Times, serif !important; }
 .font-helvetica * { font-family: Helvetica, Arial, sans-serif !important; }
 .font-verdana * { font-family: Verdana, Geneva, sans-serif !important; }

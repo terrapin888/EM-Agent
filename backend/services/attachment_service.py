@@ -671,7 +671,7 @@ class AttachmentService:
 # 1. Summarize the main content in 3-5 points
 # 2. Include key keywords and figures
 # 3. Keep it concise, within 150 characters
-# 4. Respond in Korean
+# 4. Respond in English
 
 # Summary:
 # <|im_end|>
@@ -748,7 +748,7 @@ Summary guidelines:
 1. Summarize the main content in 3-5 points
 2. Include key keywords and figures
 3. Keep it concise, within 150 characters
-4. Respond in Korean
+4. Respond in English
 
 Summary:
 <|im_end|>

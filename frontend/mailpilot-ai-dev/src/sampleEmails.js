@@ -5,7 +5,7 @@ const sampleEmails = [
     from: "Team Lead <leader@company.com>",
     date: "2025-07-17",
     body: "A project meeting is scheduled for next Monday at 10 AM.",
-    tag: "받은",
+    tag: "inbox",
   },
   {
     id: 2,
@@ -13,7 +13,7 @@ const sampleEmails = [
     from: "Professor <prof@univ.ac.kr>",
     date: "2025-07-16",
     body: "The graduation thesis submission deadline is August 20. Please consult your advisor.",
-    tag: "중요",
+    tag: "important",
   },
   {
     id: 3,
@@ -21,7 +21,7 @@ const sampleEmails = [
     from: "IT Center <security@school.edu>",
     date: "2025-07-15",
     body: "A security patch is required on all devices. Please apply it this week.",
-    tag: "스팸",
+    tag: "spam",
   },
 ];
 

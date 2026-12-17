@@ -62,9 +62,9 @@ const Chatbot = ({ email, appPassword }) => {
         } else {
           responseContent += `❌ No mails found related to "${data.search_target}".\n\n`;
           responseContent += `💡 **Search tips:**\n`;
-          responseContent += `• Search by email address: "abc@gmail.com에서 온 메일"\n`;
-          responseContent += `• Search by name: "김철수님의 메일"\n`;
-          responseContent += `• Search by keyword: "회의 관련 메일"`;
+          responseContent += `• Search by email address: "mail from abc@gmail.com"\n`;
+          responseContent += `• Search by name: "mail from John Kim"\n`;
+          responseContent += `• Search by keyword: "mails about the meeting"`;
         }
 
         return {
@@ -291,49 +291,49 @@ const Chatbot = ({ email, appPassword }) => {
         <div className="input-suggestions">
           <button
             className="suggestion-btn"
-            onClick={() => addGuidanceMessage("📝 **Grammar/spelling correction**\n\nPlease enter the text you want corrected.\n\n💡 **Examples:**\n• '안녕하세요. 제가 오늘 회의에 참석못할것 같습니다' 교정해주세요\n• 'I can't attend meeting today' 교정해주세요\n\n➡️ Enter the text to correct in the input box below!")}
+            onClick={() => addGuidanceMessage("📝 **Grammar/spelling correction**\n\nPlease enter the text you want corrected.\n\n💡 **Examples:**\n• 'Correct this: I cant attend the meeting today'\n• 'Fix the grammar: what shuld we eat tonight'\n\n➡️ Enter the text to correct in the input box below!")}
           >
             Spelling correction
           </button>
           <button
             className="suggestion-btn"
-            onClick={() => addGuidanceMessage("🔍 **Advanced keyword search**\n\nPlease enter the keywords and conditions you want to search for.\n\n💡 **Basic search:**\n• '회의 관련 메일 찾아줘'\n• '프로젝트 업데이트 검색'\n\n🗓️ **Search by date:**\n• '어제 받은 메일 보여줘'\n• '지난주 회의 메일 찾아줘'\n• '최근 3일 메일'\n\n🔢 **Count limit:**\n• '최신 메일 5개만'\n• '회의 관련 메일 3개'\n\n📧 **Search by type:**\n• '받은메일만 검색'\n• '보낸메일 중 프로젝트 관련'\n\n➡️ Enter your search conditions in the input box below!")}
+            onClick={() => addGuidanceMessage("🔍 **Advanced keyword search**\n\nPlease enter the keywords and conditions you want to search for.\n\n💡 **Basic search:**\n• 'Find mails about the meeting'\n• 'Search project updates'\n\n🗓️ **Search by date:**\n• 'Show mail received yesterday'\n• 'Find meeting mails from last week'\n• 'Mails from the last 3 days'\n\n🔢 **Count limit:**\n• 'Only the latest 5 mails'\n• '3 mails about the meeting'\n\n📧 **Search by type:**\n• 'Search inbox only'\n• 'Sent mail about the project'\n\n➡️ Enter your search conditions in the input box below!")}
           >
             Keyword search
           </button>
           <button
             className="suggestion-btn"
-            onClick={() => addGuidanceMessage("👤 **Advanced search by person**\n\nPlease enter the person and conditions you want to search for.\n\n💡 **Basic search by person:**\n• '김철수님 메일 보여줘'\n• '교수님 이메일 찾아줘'\n\n🗓️ **Add a date condition:**\n• '김철수님 어제 메일'\n• '교수님 지난주 이메일'\n• '박영희씨 최근 3일 메일'\n\n📧 **Search by type:**\n• '김철수님 받은메일만'\n• '교수님 보낸메일 찾아줘'\n\n🔢 **Count limit:**\n• '김철수님 메일 5개만'\n• '교수님 최신 메일 3개'\n\n➡️ Enter the person and conditions in the input box below!")}
+            onClick={() => addGuidanceMessage("👤 **Advanced search by person**\n\nPlease enter the person and conditions you want to search for.\n\n💡 **Basic search by person:**\n• 'Show mail from John Kim'\n• 'Find emails from the professor'\n\n🗓️ **Add a date condition:**\n• 'Mail from John Kim yesterday'\n• 'Emails from the professor last week'\n• 'Mail from Jane Park in the last 3 days'\n\n📧 **Search by type:**\n• 'Inbox mail from John Kim only'\n• 'Find sent mail to the professor'\n\n🔢 **Count limit:**\n• 'Only 5 mails from John Kim'\n• 'Latest 3 mails from the professor'\n\n➡️ Enter the person and conditions in the input box below!")}
           >
             Search by name
           </button>
           <button
             className="suggestion-btn"
-            onClick={() => addGuidanceMessage("📧 **Email address search**\n\nPlease enter the email address you want to search for.\n\n💡 **Examples:**\n• 'abc@gmail.com 메일 보여줘'\n• 'john@company.com 이메일 찾아줘'\n• 'redacted@example.com에서 온 메일'\n\n➡️ Enter an email address in the input box below!")}
+            onClick={() => addGuidanceMessage("📧 **Email address search**\n\nPlease enter the email address you want to search for.\n\n💡 **Examples:**\n• 'Show mail from abc@gmail.com'\n• 'Find emails from john@company.com'\n• 'Mail from someone@naver.com'\n\n➡️ Enter an email address in the input box below!")}
           >
             Search by email
           </button>
           <button
             className="suggestion-btn"
-            onClick={() => addGuidanceMessage("📊 **Email statistics**\n\nPlease enter the statistics you want to see.\n\n💡 **Examples:**\n• '오늘 메일 몇 개?'\n• '이번주 메일 개수'\n• '총 메일 통계'\n• '어제 받은 메일 개수'\n• '이번달 메일 몇 개?'\n\n➡️ Enter the statistics you want in the input box below!")}
+            onClick={() => addGuidanceMessage("📊 **Email statistics**\n\nPlease enter the statistics you want to see.\n\n💡 **Examples:**\n• 'How many mails today?'\n• 'Mail count this week'\n• 'Overall mail statistics'\n• 'How many mails did I receive yesterday?'\n• 'How many mails this month?'\n\n➡️ Enter the statistics you want in the input box below!")}
           >
             Mail statistics
           </button>
           <button
             className="suggestion-btn"
-            onClick={() => addGuidanceMessage("🌙 **Theme settings**\n\nSee the examples below to change the theme.\n\n💡 **Examples:**\n• '다크모드로 바꿔줘'\n• '라이트 테마로 변경해줘'\n• '테마를 어둡게 해줘'\n• '밝은 모드로 설정해줘'\n\n➡️ Enter the theme you want in the input box below!")}
+            onClick={() => addGuidanceMessage("🌙 **Theme settings**\n\nSee the examples below to change the theme.\n\n💡 **Examples:**\n• 'Switch to dark mode'\n• 'Change to the light theme'\n• 'Make the theme darker'\n• 'Set brighter mode'\n\n➡️ Enter the theme you want in the input box below!")}
           >
             Theme settings
           </button>
           <button
             className="suggestion-btn"
-            onClick={() => addGuidanceMessage("🔤 **Font settings**\n\nSee the examples below to change the font and size.\n\n💡 **Font size examples:**\n• '폰트 크기를 18px로 바꿔줘'\n• '글자 크기를 16px로 설정해줘'\n\n💡 **Font family examples:**\n• '글꼴을 맑은 고딕으로 변경해줘'\n• '폰트를 Arial로 바꿔줘'\n• '글꼴을 돋움으로 설정해줘'\n\n➡️ Enter the font you want in the input box below!")}
+            onClick={() => addGuidanceMessage("🔤 **Font settings**\n\nSee the examples below to change the font and size.\n\n💡 **Font size examples:**\n• 'Change the font size to 18px'\n• 'Set the text size to 16px'\n\n💡 **Font family examples:**\n• 'Change the font to Malgun Gothic'\n• 'Switch the font to Arial'\n• 'Set the font to Dotum'\n\n➡️ Enter the font you want in the input box below!")}
           >
             Font settings
           </button>
           <button
             className="suggestion-btn"
-            onClick={() => addGuidanceMessage("📧 **Mail settings**\n\nSee the examples below to change mail settings.\n\n💡 **Gmail fetch count:**\n• 'Gmail 메일을 50개씩 가져와줘'\n• '메일 가져오기 개수를 30개로 설정해줘'\n\n💡 **Page size:**\n• '페이지에 10개씩 보여줘'\n• '한 페이지에 5개씩 표시해줘'\n\n💡 **Sender name:**\n• '발신자 이름을 김철수로 바꿔줘'\n• '내 이름을 박영희로 설정해줘'\n\n➡️ Enter the setting you want in the input box below!")}
+            onClick={() => addGuidanceMessage("📧 **Mail settings**\n\nSee the examples below to change mail settings.\n\n💡 **Gmail fetch count:**\n• 'Fetch 50 Gmail mails at a time'\n• 'Set the mail fetch count to 30'\n\n💡 **Page size:**\n• 'Show 10 items per page'\n• 'Display 5 items per page'\n\n💡 **Sender name:**\n• 'Change the sender name to John Kim'\n• 'Set my display name to Jane Park'\n\n➡️ Enter the setting you want in the input box below!")}
           >
             Mail settings
           </button>

@@ -19,7 +19,7 @@ const parseDate = (dateStr) => {
   if (!isNaN(parsed)) return parsed;
 
   const koreanMatch = dateStr.match(
-    /(?:(\d{4})년)?\s*(\d{1,2})월\s*(\d{1,2})일/
+    /(?:(\d{4})[./-])?(\d{1,2})[./-](\d{1,2})/
   );
   if (koreanMatch) {
     const year = koreanMatch[1] || new Date().getFullYear();
@@ -124,11 +124,11 @@ const App = ({ email, appPassword, onLogout }) => {
     const fontClassMap = {
       'system': 'font-system',
       'Arial': 'font-arial',
-      '돋움': 'font-dotum',
-      '맑은 고딕': 'font-malgun',
-      '굴림': 'font-gulim',
-      '바탕': 'font-batang',
-      '궁서': 'font-gungsuh',
+      'Dotum': 'font-dotum',
+      'Malgun Gothic': 'font-malgun',
+      'Gulim': 'font-gulim',
+      'Batang': 'font-batang',
+      'Gungsuh': 'font-gungsuh',
       'Times New Roman': 'font-times',
       'Helvetica': 'font-helvetica',
       'Verdana': 'font-verdana',

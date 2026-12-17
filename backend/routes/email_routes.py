@@ -46,8 +46,8 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                 "from": mail.from_,
                 "date": mail.date.strftime('%Y-%m-%d %H:%M:%S'),
                 "body": mail.body[:1000],
-                "tag": mail.tag or "받은",
-                "summary": mail.summary or "요약 없음",
+                "tag": mail.tag or "inbox",
+                "summary": mail.summary or "No summary",
                 "classification": mail.classification or "unknown",
                 "attachments": json.loads(mail.attachments_data).get('files', []) if mail.attachments_data else [],
                 "has_attachments": json.loads(mail.attachments_data).get('has_attachments', False) if mail.attachments_data else False,
@@ -100,7 +100,7 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                     "from": mail.from_,
                     "date": mail.date.strftime('%Y-%m-%d %H:%M:%S'),
                     "body": mail.body[:1000],
-                    "tag": "보낸",
+                    "tag": "sent",
                     "summary": "(Sent mail)",
                     "classification": "sent",
                     "attachments": [],
@@ -146,7 +146,7 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                                     from_=email_data["from"],
                                     date=email_data["date_obj"],
                                     body=email_data["body"],
-                                    tag="보낸",
+                                    tag="sent",
                                     summary="(Sent mail)",
                                     classification="sent",
                                     raw_message=email_data.get('raw_message', ''),
@@ -171,7 +171,7 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                                 "from": email_data["from"],
                                 "date": email_data["date"],
                                 "body": email_data["body"][:1000],
-                                "tag": "보낸",
+                                "tag": "sent",
                                 "summary": "(Sent mail)",
                                 "classification": "sent",
                                 "attachments": [],
@@ -272,8 +272,8 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                     "from": mail.from_,
                     "date": mail.date.strftime('%Y-%m-%d %H:%M:%S'),
                     "body": mail.body[:1000],
-                    "tag": mail.tag or "받은",
-                    "summary": mail.summary or "요약 없음",
+                    "tag": mail.tag or "inbox",
+                    "summary": mail.summary or "No summary",
                     "classification": mail.classification or "unknown",
                     "raw_message": mail.raw_message,
                     "attachments": json.loads(mail.attachments_data).get('files', []) if mail.attachments_data else [],
@@ -472,13 +472,13 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                     
                     # Determine tag (inbox only)
                     if mail_type == 'inbox':
-                        tag = "받은"
+                        tag = "inbox"
                         if "important" in classification_result['classification'].lower():
-                            tag = "중요"
+                            tag = "important"
                         elif "spam" in classification_result['classification'].lower():
-                            tag = "스팸"
+                            tag = "spam"
                     else:
-                        tag = "보낸"
+                        tag = "sent"
                     
                     # Process mail body (only length limit applied)
                     body_content = email_data["body"][:1000]
@@ -542,7 +542,7 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                             "from": email_data["from"],
                             "date": email_data["date"],
                             "body": email_data["body"][:1000],
-                            "tag": "받은",
+                            "tag": "inbox",
                             "summary": email_data["body"][:150] + "..." if email_data["body"] else "(Processing failed)",
                             "classification": "unknown",
                             "attachments": [],
@@ -843,7 +843,7 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
 # Summary guidelines:
 # 1. Summarize only the key content in 2-3 sentences
 # 2. Keep it concise, within 80 characters
-# 3. Respond in Korean
+# 3. Respond in English
 
 # Summary:
 # <|im_end|>
@@ -955,7 +955,7 @@ Please briefly summarize the following email body:
 Summary guidelines:
 1. Summarize only the key content in 2-3 sentences
 2. Keep it concise, within 80 characters
-3. Respond in Korean
+3. Respond in English
 
 Summary:
 <|im_end|>

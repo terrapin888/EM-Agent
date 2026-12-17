@@ -2,7 +2,7 @@
 
 **Grand Prize · 2025 Qualcomm × Microsoft Edge AI Developer Hackathon**
 
-[한국어](README_KOR.md) · [Qualcomm event recap](https://www.qualcomm.com/developer/blog/2026/02/on-device-ai-developers-korea) · [Desktop client](mailpilot-ai-dev/src) · [Flask backend](https://github.com/rkddlsxo/MailPilot_back) · [Setup](#installation-and-execution)
+[Qualcomm event recap](https://www.qualcomm.com/developer/blog/2026/02/on-device-ai-developers-korea) · [Desktop client](mailpilot-ai-dev/src) · [Flask backend](https://github.com/rkddlsxo/MailPilot_back) · [Setup](#installation-and-execution)
 
 E.M.Pilot helps people find a message, read the key points and draft a reply in a Tauri desktop app. Gmail handles mail delivery. A local Flask service runs AI models on a Snapdragon X Elite PC.
 

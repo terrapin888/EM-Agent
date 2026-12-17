@@ -5,7 +5,7 @@ const sampleEmails = [
     from: "professor@university.edu",
     date: "2025-07-15",
     body: "Hello, this week's assignment is to read chapter 3 and submit a summary.",
-    tag: "받은",
+    tag: "inbox",
   },
   {
     id: 2,
@@ -13,7 +13,7 @@ const sampleEmails = [
     from: "shop@naver.com",
     date: "2025-07-14",
     body: "Your order is scheduled to arrive today. Please check.",
-    tag: "스팸",
+    tag: "spam",
   },
   {
     id: 3,
@@ -21,7 +21,7 @@ const sampleEmails = [
     from: "teamlead@copilotai.com",
     date: "2025-07-13",
     body: "I've summarized and sent the AI assistant feature details we discussed yesterday.",
-    tag: "중요",
+    tag: "important",
   },
 ];
 
@@ -73,13 +73,13 @@ navItems.forEach((item) => {
     const selected = item.textContent.trim();
 
     const tabMap = {
-      "전체 메일": "ALL",
-      "중요 메일": "중요",
-      "받은 메일함": "받은",
-      "보낸 메일함": "보낸",
-      "내게 쓴 메일": "내게쓴",
-      스팸: "스팸",
-      "키워드 필터": "키워드",
+      "All mail": "ALL",
+      "Important": "important",
+      "Inbox": "inbox",
+      "Sent": "sent",
+      "Sent to myself": "self",
+      Spam: "spam",
+      "Keyword filter": "keyword",
     };
 
     const tagToFilter = tabMap[selected];

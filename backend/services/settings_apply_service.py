@@ -47,7 +47,7 @@ class SettingsApplyService:
         
         compose_settings = {
             'editorType': settings.get('editorType', 'html'),
-            'fontFamily': settings.get('fontFamily', '기본글꼴'),
+            'fontFamily': settings.get('fontFamily', 'default'),
             'fontSize': settings.get('fontSize', '14px'),
             'senderEmail': settings.get('senderEmail', user_email),
             'senderName': settings.get('senderName', ''),

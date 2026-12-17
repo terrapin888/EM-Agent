@@ -18,28 +18,28 @@ class TodoService:
         
         # Keyword patterns for todo extraction
         self.todo_keywords = {
-            'meeting': ['회의', '미팅', 'meeting', '컨퍼런스', '세미나', '면담', '상담'],
-            'deadline': ['마감', '제출', '완료', '끝내', 'deadline', 'due', '기한', '까지'],
-            'task': ['작업', '업무', '처리', '진행', '해야', '할것', 'task', 'work', 'todo'],
-            'event': ['행사', '이벤트', 'event', '파티', '모임', '약속', '일정'],
-            'reminder': ['알림', 'reminder', '잊지말', '기억', '체크', '확인']
+            'meeting': ['meeting', 'conference', 'seminar', 'interview', 'consultation', 'call'],
+            'deadline': ['deadline', 'due', 'submit', 'submission', 'complete', 'finish', 'until'],
+            'task': ['task', 'work', 'todo', 'handle', 'process', 'need to', 'should'],
+            'event': ['event', 'party', 'gathering', 'appointment', 'schedule', 'ceremony'],
+            'reminder': ['reminder', 'remind', "don't forget", 'remember', 'check', 'confirm']
         }
         
         # Date/time extraction patterns
         self.date_patterns = [
-            r'(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일',
-            r'(\d{1,2})월\s*(\d{1,2})일',
+            r'(\d{4})[./](\d{1,2})[./](\d{1,2})',
             r'(\d{1,2})/(\d{1,2})',
             r'(\d{4}-\d{1,2}-\d{1,2})',
-            r'(오늘|내일|모레)',
-            r'(다음주|이번주|다다음주)',
-            r'(월요일|화요일|수요일|목요일|금요일|토요일|일요일)'
+            r'(?i)\b(today|tomorrow|day after tomorrow)\b',
+            r'(?i)\b(next week|this week|week after next)\b',
+            r'(?i)\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b'
         ]
         
         self.time_patterns = [
             r'(\d{1,2}):(\d{2})',
-            r'(\d{1,2})시\s*(\d{1,2})?분?',
-            r'(오전|오후)\s*(\d{1,2})시',
+            r"(?i)(\d{1,2})\s*o'clock",
+            r'(?i)(\d{1,2})\s*am\b',
+            r'(?i)(\d{1,2})\s*pm\b',
         ]
         
         print("[📋 Todo service initialized]")
@@ -169,8 +169,6 @@ class TodoService:
         tasks = []
         
         task_patterns = [
-            (r'([^\n\.]{10,80})\s*(해주세요|해주시기|부탁드립니다|요청드립니다)', 'korean_request'),
-            (r'([^\n\.]{10,80})\s*(확인|검토|처리|진행)\s*(해주세요|부탁|필요)', 'korean_action'),
             (r'(please|kindly)\s+([^\n\.]{10,80})', 'english_request'),
             (r'([^\n\.]{10,80})\s+(please|kindly)', 'english_request_after'),
             (r'(could you|can you|would you)\s+([^\n\.]{10,80})', 'english_question'),
@@ -292,11 +290,12 @@ class TodoService:
         
         # Relative dates
         today = datetime.now()
-        if '오늘' in text:
+        text_lower = text.lower()
+        if 'today' in text_lower:
             return today.strftime('%Y-%m-%d')
-        elif '내일' in text:
+        elif 'tomorrow' in text_lower:
             return (today + timedelta(days=1)).strftime('%Y-%m-%d')
-        elif '다음주' in text:
+        elif 'next week' in text_lower:
             return (today + timedelta(days=7)).strftime('%Y-%m-%d')
         
         return None
@@ -306,10 +305,10 @@ class TodoService:
         for pattern in self.time_patterns:
             match = re.search(pattern, text)
             if match:
-                if '오전' in pattern:
+                if pattern.endswith(r'am\b'):
                     hour = int(match.group(1))
                     return f"{hour:02d}:00"
-                elif '오후' in pattern:
+                elif pattern.endswith(r'pm\b'):
                     hour = int(match.group(1))
                     if hour != 12:
                         hour += 12
@@ -326,8 +325,8 @@ class TodoService:
     def _is_meaningless_text(self, text):
         """Check whether text is meaningless"""
         meaningless_patterns = [
-            r'^[^a-zA-Z가-힣]*$',  # no letters
-            r'^(please|kindly|확인|검토|처리)$',  # single keyword only
+            r'^[^a-zA-Z]*$',  # no letters
+            r'^(please|kindly|check|review|handle)$',  # single keyword only
             r'^.{1,5}$',  # too short
         ]
         
@@ -339,7 +338,7 @@ class TodoService:
     
     def _clean_task_title(self, title):
         """Clean up todo title"""
-        remove_words = ['해주세요', '부탁드립니다', '요청드립니다', 'please', 'kindly']
+        remove_words = ['please', 'kindly']
         
         clean_title = title
         for word in remove_words:
@@ -380,7 +379,7 @@ class TodoService:
                 todo['priority'] = 'high'
             elif todo['type'] == 'meeting':
                 todo['priority'] = 'high'
-            elif '긴급' in todo['title'] or 'urgent' in todo['title'].lower():
+            elif 'urgent' in todo['title'].lower():
                 todo['priority'] = 'high'
             elif todo['type'] == 'event':
                 todo['priority'] = 'medium'
@@ -453,17 +452,18 @@ class TodoService:
             # Handle relative dates
             today = datetime.now()
             
-            if '오늘' in date_str:
+            date_str_lower = date_str.lower()
+            if 'today' in date_str_lower:
                 return today
-            elif '내일' in date_str:
-                return today + timedelta(days=1)
-            elif '모레' in date_str:
+            elif 'day after tomorrow' in date_str_lower:
                 return today + timedelta(days=2)
-            elif '다음주' in date_str:
+            elif 'tomorrow' in date_str_lower:
+                return today + timedelta(days=1)
+            elif 'next week' in date_str_lower:
                 return today + timedelta(days=7)
             
             # Handle numeric dates
-            korean_date_match = re.search(r'(\d{4})?년?\s*(\d{1,2})월\s*(\d{1,2})일', date_str)
+            korean_date_match = re.search(r'(?:(\d{4})[./-])?(\d{1,2})[./-](\d{1,2})', date_str)
             if korean_date_match:
                 year = korean_date_match.group(1) or today.year
                 month = int(korean_date_match.group(2))
@@ -483,19 +483,12 @@ class TodoService:
         """Parse a Korean time string"""
         try:
             # Handle AM/PM
-            if '오전' in time_str:
-                hour_match = re.search(r'(\d{1,2})시', time_str)
-                if hour_match:
-                    hour = int(hour_match.group(1))
-                    return f"{hour:02d}:00"
-            
-            elif '오후' in time_str:
-                hour_match = re.search(r'(\d{1,2})시', time_str)
-                if hour_match:
-                    hour = int(hour_match.group(1))
-                    if hour != 12:
-                        hour += 12
-                    return f"{hour:02d}:00"
+            ampm_match = re.search(r'(\d{1,2})\s*(am|pm)\b', time_str, re.IGNORECASE)
+            if ampm_match:
+                hour = int(ampm_match.group(1))
+                if ampm_match.group(2).lower() == 'pm' and hour != 12:
+                    hour += 12
+                return f"{hour:02d}:00"
             
             # 24-hour format
             time_match = re.search(r'(\d{1,2}):(\d{2})', time_str)

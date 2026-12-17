@@ -204,19 +204,14 @@ Respond with the tone name only.
         if user_intent:
             user_intent_lower = user_intent.lower()
             
-            # Detect language
-            korean_keywords = ['한국어', '한글', '한국말', '너무', '정말', '그리고', '하지만', '때문에']
-            if any(keyword in user_intent_lower for keyword in korean_keywords) or any(ord(char) > 127 for char in user_intent):
-                language_instruction = "in Korean"
-            
             # Content guidance
-            if "거절" in user_intent_lower or "decline" in user_intent_lower:
+            if "decline" in user_intent_lower or "refuse" in user_intent_lower:
                 content_guidance = "You should politely decline or say no to the request."
-            elif "수락" in user_intent_lower or "accept" in user_intent_lower:
+            elif "accept" in user_intent_lower or "agree" in user_intent_lower:
                 content_guidance = "You should accept the request positively."
-            elif "질문" in user_intent_lower or "문의" in user_intent_lower or "question" in user_intent_lower:
+            elif "question" in user_intent_lower or "inquiry" in user_intent_lower or "ask" in user_intent_lower:
                 content_guidance = "You should ask relevant questions or request more information."
-            elif "감사" in user_intent_lower or "thank" in user_intent_lower:
+            elif "thank" in user_intent_lower or "grateful" in user_intent_lower:
                 content_guidance = "You should express gratitude and appreciation."
         
         # Tone settings

@@ -5,19 +5,18 @@ import dateutil.parser
 class DateUtils:
     # Date patterns
     DATE_PATTERNS = [
-        r'(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일',  # full date, e.g. 2024-12-25
-        r'(\d{1,2})월\s*(\d{1,2})일',              # month/day, e.g. 12-25
+        r'(\d{4})[./](\d{1,2})[./](\d{1,2})',     # full date, e.g. 2024.12.25
         r'(\d{1,2})/(\d{1,2})',                    # 12/25
         r'(\d{4}-\d{1,2}-\d{1,2})',               # 2024-12-25
-        r'(오늘|내일|모레)',                        # relative day
-        r'(다음주|이번주|다다음주)',                 # relative week
-        r'(월요일|화요일|수요일|목요일|금요일|토요일|일요일)'  # weekday
+        r'(?i)\b(today|tomorrow|day after tomorrow)\b',  # relative day
+        r'(?i)\b(next week|this week|week after next)\b',  # relative week
+        r'(?i)\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b'  # weekday
     ]
     
     TIME_PATTERNS = [
         r'(\d{1,2}):(\d{2})',                      # 14:30
-        r'(\d{1,2})시\s*(\d{1,2})?분?',           # hour/minute, e.g. 2:30
-        r'(오전|오후)\s*(\d{1,2})시',              # AM/PM hour, e.g. 10 AM
+        r"(?i)(\d{1,2})\s*o'clock",                # hour, e.g. 2 o'clock
+        r'(?i)(\d{1,2})\s*(am|pm)\b',              # AM/PM hour, e.g. 10 AM
     ]
     
     @classmethod
@@ -27,17 +26,18 @@ class DateUtils:
             # Handle relative dates
             today = datetime.now()
             
-            if '오늘' in date_str:
+            date_str_lower = date_str.lower()
+            if 'today' in date_str_lower:
                 return today
-            elif '내일' in date_str:
-                return today + timedelta(days=1)
-            elif '모레' in date_str:
+            elif 'day after tomorrow' in date_str_lower:
                 return today + timedelta(days=2)
-            elif '다음주' in date_str:
+            elif 'tomorrow' in date_str_lower:
+                return today + timedelta(days=1)
+            elif 'next week' in date_str_lower:
                 return today + timedelta(days=7)
             
             # Handle numeric dates
-            korean_date_match = re.search(r'(\d{4})?년?\s*(\d{1,2})월\s*(\d{1,2})일', date_str)
+            korean_date_match = re.search(r'(?:(\d{4})[./-])?(\d{1,2})[./-](\d{1,2})', date_str)
             if korean_date_match:
                 year = korean_date_match.group(1) or today.year
                 month = int(korean_date_match.group(2))
@@ -55,19 +55,12 @@ class DateUtils:
         """Parse a Korean time string"""
         try:
             # Handle AM/PM
-            if '오전' in time_str:
-                hour_match = re.search(r'(\d{1,2})시', time_str)
-                if hour_match:
-                    hour = int(hour_match.group(1))
-                    return f"{hour:02d}:00"
-            
-            elif '오후' in time_str:
-                hour_match = re.search(r'(\d{1,2})시', time_str)
-                if hour_match:
-                    hour = int(hour_match.group(1))
-                    if hour != 12:
-                        hour += 12
-                    return f"{hour:02d}:00"
+            ampm_match = re.search(r'(\d{1,2})\s*(am|pm)\b', time_str, re.IGNORECASE)
+            if ampm_match:
+                hour = int(ampm_match.group(1))
+                if ampm_match.group(2).lower() == 'pm' and hour != 12:
+                    hour += 12
+                return f"{hour:02d}:00"
             
             # 24-hour format
             time_match = re.search(r'(\d{1,2}):(\d{2})', time_str)
@@ -131,10 +124,10 @@ class DateUtils:
         if not date_obj:
             return ""
         
-        weekdays = ['월', '화', '수', '목', '금', '토', '일']
+        weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
         weekday = weekdays[date_obj.weekday()]
         
-        return f"{date_obj.year}년 {date_obj.month}월 {date_obj.day}일 ({weekday})"
+        return f"{date_obj.year}-{date_obj.month:02d}-{date_obj.day:02d} ({weekday})"
     
     @staticmethod
     def days_until(target_date):

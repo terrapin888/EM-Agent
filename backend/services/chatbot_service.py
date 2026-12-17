@@ -42,53 +42,53 @@ class ChatbotService:
         
         # Labels for chatbot intent classification (Korean)
         self.candidate_labels = [
-            "한국어 문법과 맞춤법 오류를 교정하고 수정해주세요",
-            "키워드나 제목으로 이메일을 검색하고 찾아주세요",
-            "김철수, 박영희 같은 특정 사람이 보낸 이메일을 찾아주세요",
-            "어제, 오늘, 지난주 등 날짜로 이메일을 검색해주세요", 
-            "최신 메일만, 오래된 메일만 등으로 이메일 목록을 필터링해주세요",
-            "받은메일함 또는 보낸메일함에서만 이메일을 검색해주세요",
-            "오늘 메일 개수, 총 메일 통계 등을 보여주세요",
-            "여러 조건을 조합해서 복합적으로 이메일을 검색해주세요",
-            "폰트 크기, 테마 모드, 발신자 이름, 페이지당 표시 개수, Gmail 개수 등 앱 설정을 변경해주세요"
+            "Correct grammar and spelling errors in the text",
+            "Search and find emails by keyword or subject",
+            "Find emails sent by a specific person such as John Kim or Jane Park",
+            "Search emails by date such as yesterday, today or last week",
+            "Filter the email list, such as only the latest or only older emails",
+            "Search emails only in the inbox or the sent folder",
+            "Show email statistics such as today's mail count or total mail count",
+            "Search emails by combining multiple conditions",
+            "Change app settings such as font size, theme mode, sender name, items per page or Gmail fetch count"
         ]
         
         # Korean pattern matching
         self.korean_patterns = {
             "grammar": {
-                "keywords": ["교정", "맞춤법", "문법", "틀렸", "고쳐", "수정"],
+                "keywords": ["correct", "spelling", "grammar", "typo", "fix", "proofread"],
                 "action": "grammar_correction"
             },
             "person_search": {
-                "keywords": ["님", "씨"],
-                "required": ["메일", "이메일"],
+                "keywords": ["from ", "sent by"],
+                "required": ["mail", "email"],
                 "action": "person_search"
             },
             "general_search": {
-                "keywords": ["찾아", "검색", "찾기"],
+                "keywords": ["find", "search", "look for"],
                 "action": "email_search"
             },
             "email_stats": {
-                "keywords": ["몇 개", "개수", "통계", "얼마나", "몇", "총", "합계"],
+                "keywords": ["how many", "count", "statistics", "stats", "total", "number of"],
                 "action": "email_statistics"
             },
             "date_search": {
-                "keywords": ["어제", "오늘", "지난주", "이번주", "지난달", "이번달", "그제"],
+                "keywords": ["yesterday", "today", "last week", "this week", "last month", "this month", "day before yesterday"],
                 "action": "email_search",
                 "detailed_intent": "search emails by date and time period"
             },
             "limit_search": {
-                "keywords": ["개만", "최신", "최근"],
+                "keywords": ["only", "latest", "recent"],
                 "action": "email_search",
                 "detailed_intent": "search emails with quantity limits"
             },
             "type_search": {
-                "keywords": ["받은메일", "보낸메일"],
+                "keywords": ["inbox", "sent mail", "received"],
                 "action": "email_search", 
                 "detailed_intent": "search emails by type sent or received"
             },
             "settings_control": {
-                "keywords": ["설정", "변경", "바꿔", "바꾸", "조절", "수정", "설정해", "적용", "바꿔줘", "바꿔주세요", "으로", "크기를", "폰트"],
+                "keywords": ["setting", "change", "switch", "adjust", "set ", "apply", "update", "to ", "size", "font"],
                 "action": "settings_control",
                 "detailed_intent": "change application settings"
             }
@@ -187,9 +187,9 @@ class ChatbotService:
                     
                     # Convert theme value
                     theme_mapping = {
-                        '다크': 'dark', '다크모드': 'dark', '어둡게': 'dark', '검정': 'dark',
-                        '라이트': 'light', '라이트모드': 'light', '밝게': 'light', '흰색': 'light',
-                        '시스템': 'auto', '자동': 'auto', '자동설정': 'auto'
+                        'dark': 'dark', 'dark mode': 'dark', 'darker': 'dark', 'black': 'dark',
+                        'light': 'light', 'light mode': 'light', 'brighter': 'light', 'white': 'light',
+                        'system': 'auto', 'auto': 'auto', 'automatic': 'auto'
                     }
                     
                     theme_value = theme_mapping.get(user_input_stripped, user_input_stripped.lower())
@@ -457,23 +457,23 @@ Analysis:"""
         response_lower = qwen_response.lower()
         
         # Keyword-based intent decision
-        if any(word in user_lower for word in ["받은메일만", "받은메일", "받은편지함"]) and "검색" in user_lower:
+        if any(word in user_lower for word in ["inbox only", "inbox", "received"]) and "search" in user_lower:
             return {'action': 'type_search', 'confidence': 0.8, 'method': 'qwen_fallback', 'detailed_intent': 'received_only'}
-        elif any(word in user_lower for word in ["보낸메일만", "보낸메일", "보낸편지함"]) and "검색" in user_lower:
+        elif any(word in user_lower for word in ["sent only", "sent mail", "sent folder"]) and "search" in user_lower:
             return {'action': 'type_search', 'confidence': 0.8, 'method': 'qwen_fallback', 'detailed_intent': 'sent_only'}
-        elif "님" in user_lower or "씨" in user_lower:
+        elif "from " in user_lower or "sent by" in user_lower:
             return {'action': 'person_search', 'confidence': 0.8, 'method': 'qwen_fallback', 'detailed_intent': 'person'}
-        elif re.search(r'\d+개', user_lower) or "최신" in user_lower:
+        elif re.search(r'\b(?:only|top|latest|first)\s+\d+\b|\b\d+\s+(?:mails?|emails?)\b', user_lower) or "latest" in user_lower:
             return {'action': 'limit_search', 'confidence': 0.8, 'method': 'qwen_fallback', 'detailed_intent': 'limit'}
-        elif any(word in user_lower for word in ["어제", "오늘", "지난주", "이번주"]):
+        elif any(word in user_lower for word in ["yesterday", "today", "last week", "this week"]):
             return {'action': 'date_search', 'confidence': 0.8, 'method': 'qwen_fallback', 'detailed_intent': 'date'}
-        elif any(word in user_lower for word in ["교정", "맞춤법", "문법"]):
+        elif any(word in user_lower for word in ["correct", "spelling", "grammar"]):
             return {'action': 'grammar_correction', 'confidence': 0.8, 'method': 'qwen_fallback', 'detailed_intent': 'grammar'}
-        elif any(word in user_lower for word in ["개수", "통계", "몇개"]):
+        elif any(word in user_lower for word in ["count", "statistics", "how many"]):
             return {'action': 'email_statistics', 'confidence': 0.8, 'method': 'qwen_fallback', 'detailed_intent': 'stats'}
-        elif any(word in user_lower for word in ["폰트", "글꼴", "크기", "글자"]) and any(word in user_lower for word in ["바꿔", "바꿔줘", "설정", "변경", "으로"]):
+        elif any(word in user_lower for word in ["font", "typeface", "size", "text"]) and any(word in user_lower for word in ["change", "switch", "set", "to "]):
             return {'action': 'settings_control', 'confidence': 0.85, 'method': 'qwen_fallback', 'detailed_intent': 'font_settings'}
-        elif any(word in user_lower for word in ["다크모드", "라이트모드", "테마"]) and any(word in user_lower for word in ["바꿔", "바꿔줘", "설정", "변경"]):
+        elif any(word in user_lower for word in ["dark mode", "light mode", "theme"]) and any(word in user_lower for word in ["change", "switch", "set"]):
             return {'action': 'settings_control', 'confidence': 0.85, 'method': 'qwen_fallback', 'detailed_intent': 'theme_settings'}
         else:
             return {'action': 'email_search', 'confidence': 0.7, 'method': 'qwen_fallback', 'detailed_intent': 'general'}
@@ -567,15 +567,15 @@ Answer with the intent in one word only (e.g. settings_control):"""
         
         # 3. Final intent decision
         embedding_action_map = {
-            "한국어 문법과 맞춤법 오류를 교정하고 수정해주세요": "grammar_correction",
-            "키워드나 제목으로 이메일을 검색하고 찾아주세요": "email_search",
-            "김철수, 박영희 같은 특정 사람이 보낸 이메일을 찾아주세요": "person_search",
-            "어제, 오늘, 지난주 등 날짜로 이메일을 검색해주세요": "email_search", 
-            "최신 메일만, 오래된 메일만 등으로 이메일 목록을 필터링해주세요": "email_search",
-            "받은메일함 또는 보낸메일함에서만 이메일을 검색해주세요": "email_search",
-            "오늘 메일 개수, 총 메일 통계 등을 보여주세요": "email_statistics",
-            "여러 조건을 조합해서 복합적으로 이메일을 검색해주세요": "email_search",
-            "폰트 크기, 테마 모드, 발신자 이름, 페이지당 표시 개수, Gmail 개수 등 앱 설정을 변경해주세요": "settings_control"
+            "Correct grammar and spelling errors in the text": "grammar_correction",
+            "Search and find emails by keyword or subject": "email_search",
+            "Find emails sent by a specific person such as John Kim or Jane Park": "person_search",
+            "Search emails by date such as yesterday, today or last week": "email_search",
+            "Filter the email list, such as only the latest or only older emails": "email_search",
+            "Search emails only in the inbox or the sent folder": "email_search",
+            "Show email statistics such as today's mail count or total mail count": "email_statistics",
+            "Search emails by combining multiple conditions": "email_search",
+            "Change app settings such as font size, theme mode, sender name, items per page or Gmail fetch count": "settings_control"
         }
         
         embedding_action = embedding_action_map.get(embedding_label, "unknown")
@@ -618,7 +618,7 @@ Answer with the intent in one word only (e.g. settings_control):"""
         
         # Check number pattern (e.g. "5 items", "only 10 items")
         import re
-        has_number_limit = bool(re.search(r'\d+개', user_input_lower))
+        has_number_limit = bool(re.search(r'\b(?:only|top|latest|first)\s+\d+\b|\b\d+\s+(?:mails?|emails?)\b', user_input_lower))
         
         for pattern_name, pattern_info in self.korean_patterns.items():
             matched_keywords = []
@@ -650,12 +650,12 @@ Answer with the intent in one word only (e.g. settings_control):"""
                 # Special handling for settings_control (font/theme/settings keyword combinations)
                 if pattern_name == "settings_control":
                     # Define settings-related keywords
-                    font_keywords = ["폰트", "글꼴", "크기", "글자", "px", "포인트"]
-                    theme_keywords = ["테마", "다크모드", "라이트모드", "어두운", "밝은"]
-                    sender_keywords = ["이름", "발신자", "보내는", "사람", "sender"]
-                    gmail_keywords = ["gmail", "메일", "개수", "가져오", "fetch"]
-                    page_keywords = ["페이지", "목록", "리스트", "보여", "표시", "개씩", "씩", "한 페이지"]
-                    action_keywords = ["바꿔", "바꿔줘", "바꿔주세요", "변경", "설정", "조절", "으로", "설정해", "설정해줘", "해줘"]
+                    font_keywords = ["font", "typeface", "size", "text", "px", "point"]
+                    theme_keywords = ["theme", "dark mode", "light mode", "dark", "light"]
+                    sender_keywords = ["name", "sender", "from name", "display name"]
+                    gmail_keywords = ["gmail", "mail", "count", "fetch"]
+                    page_keywords = ["page", "list", "show", "display", "per page", "items"]
+                    action_keywords = ["change", "switch", "set", "adjust", "to ", "update", "make"]
                     
                     has_font = any(kw in user_input_lower for kw in font_keywords)
                     has_theme = any(kw in user_input_lower for kw in theme_keywords)
@@ -696,7 +696,7 @@ Answer with the intent in one word only (e.g. settings_control):"""
             correction_text = self._extract_grammar_text_with_qwen(user_input)
             
             if not correction_text:
-                return "📝 **Grammar and spelling correction**\n\nPlease enter the text you want corrected.\n\nExample: '안녕하세요. 제가 오늘 회의에 참석못할것 같습니다' 교정해주세요"
+                return "📝 **Grammar and spelling correction**\n\nPlease enter the text you want corrected.\n\nExample: 'Correct this: I cant attend the meeting today'"
             
             # Use local Qwen model
             if self.ai_models.load_qwen_model():
@@ -766,9 +766,9 @@ Corrected text:
     def _simple_grammar_correction(self, text):
         """Simple rule-based correction"""
         simple_corrections = {
-            "데이타": "데이터", "컴퓨타": "컴퓨터", "셋팅": "설정",
-            "미팅": "회의", "해야되는": "해야 하는", "할수있는": "할 수 있는",
-            "못할것": "못할 것", "참석못할": "참석하지 못할"
+            "teh": "the", "recieve": "receive", "seperate": "separate",
+            "definately": "definitely", "occured": "occurred", "untill": "until",
+            "cant ": "can't ", "dont ": "don't "
         }
         
         corrected_simple = text
@@ -793,12 +793,7 @@ Corrected text:
     
     def _translate_korean_to_english(self, text):
         """Translate Korean to English"""
-        korean_to_english = {
-            "고양이": "cute cat", "강아지": "cute dog", "꽃": "beautiful flowers",
-            "바다": "ocean and waves", "산": "mountains and nature", "석양": "beautiful sunset",
-            "하늘": "blue sky with clouds", "숲": "forest and trees", "도시": "modern city",
-            "자동차": "modern car", "집": "beautiful house", "사람": "person"
-        }
+        korean_to_english = {}  # English-only app: input is already English
         
         english_text = text
         for korean, english in korean_to_english.items():
@@ -832,22 +827,22 @@ Corrected text:
                 # Fallback: extract the legacy way
                 search_keywords = user_input.lower()
                 remove_words = [
-                    "찾아줘", "찾아주세요", "검색해줘", "검색", "find", "search", "메일", "이메일", "email",
-                    "오늘", "어제", "이번주", "이번 주", "지난주", "이번달", "이번 달", "지난달",
+                    "find", "search", "show", "mail", "email",
                     "today", "yesterday", "this week", "last week", "this month", "last month",
-                    "받은", "보낸", "받은메일", "보낸메일", "수신", "발신", "inbox", "sent",
-                    "개만", "개까지", "최근", "최신", "처음", "상위"
+                    "today", "yesterday", "this week", "last week", "this month", "last month",
+                    "inbox", "sent", "received",
+                    "only", "latest", "recent", "first", "top"
                 ]
                 import re
-                search_keywords = re.sub(r'\d+\s*개\s*(만|까지)*', '', search_keywords)
-                search_keywords = re.sub(r'최근\s*\d+\s*일', '', search_keywords)
+                search_keywords = re.sub(r'\b(?:only|top|latest|first)\s+\d+\b|\b\d+\s+(?:mails?|emails?)\b', '', search_keywords)
+                search_keywords = re.sub(r'\b(?:last|past)\s+\d+\s+days?\b', '', search_keywords)
                 for word in remove_words:
                     search_keywords = search_keywords.replace(word, "").strip()
                 print(f"[⚠️ Fallback] keywords extracted the legacy way: '{search_keywords}'")
             
             # Show default guidance if no keywords remain
             if not search_keywords and not date_filter and not mail_type_filter:
-                return "🔍 **Mail search**\n\nPlease enter the keyword you want to search for.\n\n💡 **Advanced search examples:**\n• '회의 관련 메일 찾아줘'\n• '어제 받은 메일 보여줘'\n• '김철수님 지난주 메일'\n• '최근 5개 메일만'\n• '받은메일만 검색'"
+                return "🔍 **Mail search**\n\nPlease enter the keyword you want to search for.\n\n💡 **Advanced search examples:**\n• 'Find mails about the meeting'\n• 'Show mail received yesterday'\n• 'Mail from John Kim last week'\n• 'Only the latest 5 mails'\n• 'Search inbox only'"
             
             # Proceed with search if there are date/type filters even without keywords
             if not search_keywords:
@@ -909,7 +904,7 @@ Corrected text:
                         result += f"📅 **Date**: {mail_info['date']}\n"
                         
                         # Show summary if available
-                        if mail_info.get('summary') and mail_info['summary'] != '요약 없음':
+                        if mail_info.get('summary') and mail_info['summary'] != 'No summary':
                             result += f"📝 **Summary**: {mail_info['summary']}\n"
                         elif mail_info['preview']:
                             result += f"💬 **Preview**: {mail_info['preview'][:100]}{'...' if len(mail_info['preview']) > 100 else ''}\n"
@@ -954,7 +949,7 @@ Corrected text:
                 if potential_targets:
                     search_target = potential_targets[0]
                 else:
-                    return "👤 **Search mail by person**\n\nPlease clearly specify the name or email address of the person.\n\nExamples:\n• '김철수님의 메일'\n• 'john@company.com 메일'"
+                    return "👤 **Search mail by person**\n\nPlease clearly specify the name or email address of the person.\n\nExamples:\n• 'Mail from John Kim'\n• 'Mail from john@company.com'"
             
             try:
                 # Parse advanced search options with Qwen
@@ -1000,7 +995,7 @@ Corrected text:
                         result += f"📅 **Date**: {mail_info['date']}\n"
                         
                         # Show summary if available
-                        if mail_info.get('summary') and mail_info['summary'] != '요약 없음':
+                        if mail_info.get('summary') and mail_info['summary'] != 'No summary':
                             result += f"📝 **Summary**: {mail_info['summary']}\n"
                         elif mail_info['preview']:
                             result += f"💬 **Preview**: {mail_info['preview'][:100]}{'...' if len(mail_info['preview']) > 100 else ''}\n"
@@ -1761,7 +1756,7 @@ Result:"""
             stats_result = "📊 **Email statistics**\n\n"
             
             # 1. Today's stats
-            if any(keyword in user_input_lower for keyword in ["오늘", "today"]):
+            if any(keyword in user_input_lower for keyword in ["today"]):
                 print(f"[🎯 Stats type] today's mail stats requested")
                 
                 print(f"[🔍 DB query] counting today's inbox mails...")
@@ -1784,7 +1779,7 @@ Result:"""
                 stats_result += f"📊 Total: **{today_inbox + today_sent}**\n\n"
             
             # 2. Yesterday's stats
-            elif any(keyword in user_input_lower for keyword in ["어제", "yesterday"]):
+            elif any(keyword in user_input_lower for keyword in ["yesterday"]):
                 print(f"[🎯 Stats type] yesterday's mail stats requested")
                 
                 print(f"[🔍 DB query] counting yesterday's inbox mails...")
@@ -1807,7 +1802,7 @@ Result:"""
                 stats_result += f"📊 Total: **{yesterday_inbox + yesterday_sent}**\n\n"
             
             # 3. This week's stats
-            elif any(keyword in user_input_lower for keyword in ["이번주", "이번 주", "this week"]):
+            elif any(keyword in user_input_lower for keyword in ["this week"]):
                 print(f"[🎯 Stats type] this week's mail stats requested")
                 
                 print(f"[🔍 DB query] counting this week's inbox mails...")
@@ -1830,7 +1825,7 @@ Result:"""
                 stats_result += f"📊 Total: **{week_inbox + week_sent}**\n\n"
             
             # 4. This month's stats
-            elif any(keyword in user_input_lower for keyword in ["이번달", "이번 달", "this month"]):
+            elif any(keyword in user_input_lower for keyword in ["this month"]):
                 print(f"[🎯 Stats type] this month's mail stats requested")
                 
                 print(f"[🔍 DB query] counting this month's inbox mails...")
@@ -1894,10 +1889,10 @@ Result:"""
             
             # Additional info
             stats_result += "💡 **More detailed statistics**\n"
-            stats_result += "• '오늘 메일 몇 개?' - today's stats\n"
-            stats_result += "• '이번주 메일 개수' - weekly stats\n"
-            stats_result += "• '이번달 메일 통계' - monthly stats\n"
-            stats_result += "• '어제 메일 몇 개?' - yesterday's stats"
+            stats_result += "• 'How many mails today?' - today's stats\n"
+            stats_result += "• 'Mail count this week' - weekly stats\n"
+            stats_result += "• 'Mail statistics this month' - monthly stats\n"
+            stats_result += "• 'How many mails yesterday?' - yesterday's stats"
             
             # Compute processing time
             processing_time = time.time() - start_time
@@ -2055,7 +2050,7 @@ Result:"""
         
         # Remove only filter keywords that were already extracted (avoid duplicates)
         if date_filter:
-            date_keywords = ["오늘", "어제", "그제", "지난주", "이번주", "이번달", "지난달", "최근"]
+            date_keywords = ["today", "yesterday", "day before yesterday", "last week", "this week", "this month", "last month", "recent"]
             for kw in date_keywords:
                 if kw in keywords:
                     keywords = keywords.replace(kw, "")
@@ -2063,16 +2058,16 @@ Result:"""
         if limit_count:
             import re
             # Remove only number + count-suffix patterns (already extracted as limit_count)
-            keywords = re.sub(r'\d+개\s*만?', '', keywords)
-            if "최신" in keywords:
-                keywords = keywords.replace("최신", "")
+            keywords = re.sub(r'\b(?:only|top|latest|first)\s+\d+\b|\b\d+\s+(?:mails?|emails?)\b', '', keywords)
+            if "latest" in keywords:
+                keywords = keywords.replace("latest", "")
         
         if mail_type_filter:
             # Remove only mail type keywords (already extracted as mail_type_filter)
-            if "받은메일" in keywords:
-                keywords = keywords.replace("받은메일", "")
-            if "보낸메일" in keywords:
-                keywords = keywords.replace("보낸메일", "")
+            if "inbox" in keywords:
+                keywords = keywords.replace("inbox", "")
+            if "sent mail" in keywords:
+                keywords = keywords.replace("sent mail", "")
         
         # Only normalize whitespace
         keywords = re.sub(r'\s+', ' ', keywords.strip())
@@ -2146,10 +2141,9 @@ Result:"""
         import re
         
         patterns = [
-            r'([가-힣]+)(?:님|씨|교수|선생)',
-            r'([a-zA-Z\s]+)(?:님|씨)',
+            r"([A-Za-z]+(?:\s[A-Za-z]+)?)'s\s+(?:mail|email)",
             r'from\s+([a-zA-Z\s]+)',
-            r'([가-힣]{2,4})(?:\s|의|에게|한테|로부터)'
+            r'sent\s+by\s+([a-zA-Z\s]+)'
         ]
         
         for pattern in patterns:
@@ -2164,15 +2158,15 @@ Result:"""
         return """❓ Sorry, I didn't understand your request. Please try rephrasing.
 
 🔧 **Available features:**
-• **Grammar/spelling correction**: "이 문장 교정해주세요" / "correct this sentence"
-• **Image generation**: "고양이 그림 그려줘" / "generate cat image"
-• **Mail search**: "회의 관련 메일 찾아줘" / "find meeting emails"
-• **Mail by person**: "김철수님 메일 검색" / "search john@company.com emails"
+• **Grammar/spelling correction**: "correct this sentence"
+• **Image generation**: "generate cat image"
+• **Mail search**: "find meeting emails"
+• **Mail by person**: "search john@company.com emails"
 
 💡 **Examples:**
-- Korean: "안녕하세요. 제가 오늘 회의에 참석못할것 같습니다 교정해주세요"
+- "Correct this: I cant attend the meeting today"
 - English: "correct the grammar: I can't attend meeting today"
-- Mixed: "find 프로젝트 관련 emails" """
+- "find project emails" """
 
     
 
@@ -2275,7 +2269,7 @@ Result:"""
             print(f"[📅 Date parsing] input: '{user_input}'")
             
             # Today
-            if any(keyword in user_input_lower for keyword in ["오늘", "today"]):
+            if any(keyword in user_input_lower for keyword in ["today"]):
                 start_date = today.replace(hour=0, minute=0, second=0, microsecond=0)
                 end_date = today.replace(hour=23, minute=59, second=59, microsecond=999999)
                 print(f"[📅 Parse result] today: {start_date.date()}")
@@ -2286,7 +2280,7 @@ Result:"""
                 }
             
             # Yesterday
-            elif any(keyword in user_input_lower for keyword in ["어제", "yesterday"]):
+            elif any(keyword in user_input_lower for keyword in ["yesterday"]):
                 yesterday = today - timedelta(days=1)
                 start_date = yesterday.replace(hour=0, minute=0, second=0, microsecond=0)
                 end_date = yesterday.replace(hour=23, minute=59, second=59, microsecond=999999)
@@ -2298,7 +2292,7 @@ Result:"""
                 }
             
             # Last week
-            elif any(keyword in user_input_lower for keyword in ["지난주", "last week"]):
+            elif any(keyword in user_input_lower for keyword in ["last week"]):
                 # From last Monday to Sunday
                 days_since_monday = today.weekday()
                 last_monday = today - timedelta(days=days_since_monday + 7)
@@ -2314,7 +2308,7 @@ Result:"""
                 }
             
             # This week
-            elif any(keyword in user_input_lower for keyword in ["이번주", "이번 주", "this week"]):
+            elif any(keyword in user_input_lower for keyword in ["this week"]):
                 days_since_monday = today.weekday()
                 this_monday = today - timedelta(days=days_since_monday)
                 
@@ -2328,7 +2322,7 @@ Result:"""
                 }
             
             # Last month
-            elif any(keyword in user_input_lower for keyword in ["지난달", "last month"]):
+            elif any(keyword in user_input_lower for keyword in ["last month"]):
                 # From the 1st to the last day of last month
                 first_day_this_month = today.replace(day=1)
                 last_day_last_month = first_day_this_month - timedelta(days=1)
@@ -2344,7 +2338,7 @@ Result:"""
                 }
             
             # This month
-            elif any(keyword in user_input_lower for keyword in ["이번달", "이번 달", "this month"]):
+            elif any(keyword in user_input_lower for keyword in ["this month"]):
                 first_day_this_month = today.replace(day=1)
                 
                 start_date = first_day_this_month.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -2358,7 +2352,7 @@ Result:"""
             
             # Last N days
             import re
-            recent_pattern = re.search(r'최근\s*(\d+)\s*일', user_input_lower)
+            recent_pattern = re.search(r'\b(?:last|past)\s+(\d+)\s+days?\b', user_input_lower)
             if recent_pattern:
                 days = int(recent_pattern.group(1))
                 start_date = today - timedelta(days=days)
@@ -2386,13 +2380,13 @@ Result:"""
             
             # "only N", "N", "up to N" count patterns
             limit_patterns = [
-                r'(\d+)\s*개\s*만',
-                r'(\d+)\s*개\s*까지',
-                r'(\d+)\s*개(?!\s*[이가는을])',  # when no particle follows the count suffix
-                r'최근\s*(\d+)\s*개',
-                r'최신\s*(\d+)\s*개',
-                r'처음\s*(\d+)\s*개',
-                r'상위\s*(\d+)\s*개'
+                r'\bonly\s+(\d+)\b',
+                r'\bup\s+to\s+(\d+)\b',
+                r'\b(\d+)\s+(?:mails?|emails?|items?)\b',
+                r'\brecent\s+(\d+)\b',
+                r'\blatest\s+(\d+)\b',
+                r'\bfirst\s+(\d+)\b',
+                r'\btop\s+(\d+)\b'
             ]
             
             for pattern in limit_patterns:
@@ -2417,15 +2411,15 @@ Result:"""
             user_lower = user_input.lower()
             
             # Detect theme setting
-            if any(keyword in user_lower for keyword in ['다크모드', '다크 모드', 'dark', '어두운']):
+            if any(keyword in user_lower for keyword in ['dark mode', 'dark', 'darker']):
                 return 'theme', 'dark'
-            elif any(keyword in user_lower for keyword in ['라이트모드', '라이트 모드', 'light', '밝은', '기본']):
+            elif any(keyword in user_lower for keyword in ['light mode', 'light', 'brighter', 'default']):
                 return 'theme', 'light'
-            elif any(keyword in user_lower for keyword in ['자동', 'auto', '시스템']):
+            elif any(keyword in user_lower for keyword in ['automatic', 'auto', 'system']):
                 return 'theme', 'auto'
             
             # Detect font size setting
-            if any(keyword in user_lower for keyword in ['폰트', '글자', '크기', 'font', 'size']):
+            if any(keyword in user_lower for keyword in ['font', 'text', 'size']):
                 import re
                 # Extract number
                 numbers = re.findall(r'\d+', user_input)
@@ -2435,13 +2429,13 @@ Result:"""
                         return 'fontSize', f'{size}px'
             
             # Detect font family setting
-            font_keywords = ['arial', 'helvetica', '나눔고딕', 'nanumgothic', '맑은고딕', 'malgun', 'times', '궁서']
+            font_keywords = ['arial', 'helvetica', 'nanumgothic', 'malgun', 'times', 'gungsuh']
             for font in font_keywords:
                 if font in user_lower:
                     return 'fontFamily', font
             
             # Gmail fetch count setting
-            if any(keyword in user_lower for keyword in ['gmail', '지메일', '가져오기', '개수']):
+            if any(keyword in user_lower for keyword in ['gmail', 'fetch', 'count']):
                 import re
                 numbers = re.findall(r'\d+', user_input)
                 if numbers:
@@ -2450,7 +2444,7 @@ Result:"""
                         return 'gmailFetchCount', str(count)
             
             # Items per page setting
-            if any(keyword in user_lower for keyword in ['페이지', '목록', '아이템', '개수', '보여', '표시']):
+            if any(keyword in user_lower for keyword in ['page', 'list', 'items', 'count', 'show', 'display']):
                 import re
                 numbers = re.findall(r'\d+', user_input)
                 if numbers:
@@ -2459,9 +2453,9 @@ Result:"""
                         return 'itemsPerPage', str(count)
             
             # Sender name setting - more precise pattern matching
-            sender_keywords = ['발신자', '발신장', '보낸사람', '보낸이', '발송자', '송신자', 'sender', '보내는사람', '보내는이']
-            name_keywords = ['이름', '명', '성명']
-            action_keywords = ['바꿔', '변경', '설정', '수정', '고쳐', '바꾸', '변경해', '설정해']
+            sender_keywords = ['sender', 'from name', 'display name', 'sender name']
+            name_keywords = ['name']
+            action_keywords = ['change', 'set', 'update', 'edit', 'switch', 'rename']
             
             # Check for sender-related keywords
             has_sender = any(keyword in user_lower for keyword in sender_keywords)
@@ -2493,7 +2487,7 @@ Result:"""
             setting_type, setting_value = self._extract_settings_with_keywords(user_input)
             
             if not setting_type or not setting_value:
-                return "❓ Could not understand the settings request. Please try again.\n\nExamples: '폰트 크기 18로', '다크모드로', 'Arial 폰트로'"
+                return "❓ Could not understand the settings request. Please try again.\n\nExamples: 'Font size 18', 'Switch to dark mode', 'Use Arial font'"
             
             # 2. Call API with the extracted settings values
             print(f"[🎯 Applying settings] {setting_type} → {setting_value}")
@@ -2556,17 +2550,17 @@ Result:"""
             elif setting_type == "fontFamily":
                 font_map = {
                     "Arial": "Arial",
-                    "맑은고딕": "맑은 고딕", 
-                    "돋움": "돋움",
-                    "굴림": "굴림",
-                    "바탕": "바탕",
-                    "궁서": "궁서",
+                    "MalgunGothic": "Malgun Gothic",
+                    "Dotum": "Dotum",
+                    "Gulim": "Gulim",
+                    "Batang": "Batang",
+                    "Gungsuh": "Gungsuh",
                     "Times": "Times New Roman",
                     "Helvetica": "Helvetica",
                     "Verdana": "Verdana", 
                     "Georgia": "Georgia",
                     "Courier": "Courier New",
-                    "시스템기본": "system"
+                    "SystemDefault": "system"
                 }
                 
                 font_family = font_map.get(setting_value, setting_value)
@@ -2738,12 +2732,12 @@ e.g. Jane Doe, John Smith"""
             user_input_lower = user_input.lower()
             
             # Inbox keywords
-            if any(keyword in user_input_lower for keyword in ["받은 메일", "받은메일", "수신", "inbox", "받은"]):
+            if any(keyword in user_input_lower for keyword in ["inbox", "received"]):
                 print(f"[📧 Type parsing] inbox only")
                 return 'inbox'
             
             # Sent keywords
-            elif any(keyword in user_input_lower for keyword in ["보낸 메일", "보낸메일", "발신", "sent", "보낸"]):
+            elif any(keyword in user_input_lower for keyword in ["sent mail", "sent folder", "sent"]):
                 print(f"[📧 Type parsing] sent only")
                 return 'sent'
             
@@ -2814,20 +2808,20 @@ e.g. Jane Doe, John Smith"""
         # Define core keywords (based on 8 types)
         key_words = [
             # sender
-            "교수님", "회사", "학과", "선생님", "교직원", "naver", "google", "microsoft",
+            "professor", "company", "department", "teacher", "staff", "naver", "google", "microsoft",
             # date  
-            "오늘", "어제", "이번주", "지난주", "이번달", "지난달", "최근",
+            "today", "yesterday", "this week", "last week", "this month", "last month", "recent",
             # tag
-            "중요", "스팸", "보안", "대학교",
+            "important", "spam", "security", "university",
             # attachment
-            "첨부파일", "이미지", "pdf", "문서", "파일", "사진",
+            "attachment", "image", "pdf", "document", "file", "photo",
             # action
-            "검색", "보여줘", "찾아줘", "작성", "답장", "삭제", "요약", "써줘",
+            "search", "show", "find", "write", "reply", "delete", "summary", "compose",
             # content
-            "과제", "회의", "공지", "영수증", "비밀번호", "로그인", "알림", "메일", "이메일",
+            "assignment", "meeting", "notice", "receipt", "password", "login", "alert", "mail", "email",
             # settings (newly added)
-            "폰트", "글꼴", "크기", "설정", "바꿔", "바꿔줘", "변경", "수정", "조절", "적용",
-            "테마", "다크모드", "라이트모드", "Gmail", "개수", "페이지"
+            "font", "typeface", "size", "setting", "change", "switch", "update", "edit", "adjust", "apply",
+            "theme", "dark mode", "light mode", "Gmail", "count", "page"
         ]
         
         common_keywords = 0
@@ -2879,7 +2873,7 @@ e.g. Jane Doe, John Smith"""
             print(f"[🎯 Search target] '{search_target}'")
             if search_target:
                 # Reuse existing function, passing the search target explicitly
-                user_input_reconstructed = f"{search_target} 메일"
+                user_input_reconstructed = f"mail from {search_target}"
                 print(f"[🔄 Reconstructed command] '{user_input_reconstructed}'")
                 response = self._handle_person_search(user_input_reconstructed, user_email, app_password)
             else:
@@ -2892,7 +2886,7 @@ e.g. Jane Doe, John Smith"""
             search_keyword = keywords.get('content', '') or keywords.get('sender', '') or keywords.get('tag', '')
             print(f"[🎯 Search keyword] '{search_keyword}'")
             if search_keyword:
-                user_input_reconstructed = f"{search_keyword} 검색"
+                user_input_reconstructed = f"search {search_keyword}"
                 print(f"[🔄 Reconstructed command] '{user_input_reconstructed}'")
                 response = self._handle_general_search(user_input_reconstructed, user_email, app_password)
             else:
@@ -2913,10 +2907,10 @@ e.g. Jane Doe, John Smith"""
             # Extract date info from keywords and generate stats
             date_keyword = keywords.get('date', '')
             if date_keyword:
-                reconstructed_input = f"{date_keyword} 메일 몇 개"
+                reconstructed_input = f"how many mails {date_keyword}"
                 response = self._handle_email_statistics(reconstructed_input, user_email, app_password)
             else:
-                response = self._handle_email_statistics("전체 통계", user_email, app_password)
+                response = self._handle_email_statistics("overall statistics", user_email, app_password)
             
         elif intent == "settings_control":
             print(f"[⚙️ Running settings change] using original command")
@@ -3038,13 +3032,13 @@ e.g. Jane Doe, John Smith"""
         
         # Check each of the 7 keyword types
         keyword_types = {
-            'sender': ['교수님', '회사', '학과', 'naver', 'google', 'microsoft', '선생님', '교직원'],
-            'date': ['오늘', '어제', '이번주', '지난주', '이번달', '지난달', '최근'],
-            'tag': ['중요메일', '스팸', '보안경고', '회사', '대학교', '중요', '보안', '받은메일', '보낸메일', '받은', '보낸'],
-            'attachment': ['첨부파일', '이미지', 'pdf', '문서', '파일', '사진', '동영상'],
-            'action': ['검색', '보여줘', '찾아줘', '작성', '답장', '삭제', '요약', '써줘', '몇개', '개수', '통계', '개만', '개까지', '설정', '변경', '바꿔'],
-            'content': ['과제', '회의', '공지', '영수증', '비밀번호', '로그인', '알림', '메일', '이메일', '프로젝트', '보고서'],
-            'setting': ['다크모드', '라이트모드', '테마', '폰트', '크기', 'gmail', '페이지', '표시', '보내는', '이름']
+            'sender': ['professor', 'company', 'department', 'naver', 'google', 'microsoft', 'teacher', 'staff'],
+            'date': ['today', 'yesterday', 'this week', 'last week', 'this month', 'last month', 'recent'],
+            'tag': ['important mail', 'spam', 'security alert', 'company', 'university', 'important', 'security', 'inbox', 'sent mail', 'received', 'sent'],
+            'attachment': ['attachment', 'image', 'pdf', 'document', 'file', 'photo', 'video'],
+            'action': ['search', 'show', 'find', 'write', 'reply', 'delete', 'summary', 'compose', 'how many', 'count', 'statistics', 'only', 'up to', 'setting', 'change', 'switch'],
+            'content': ['assignment', 'meeting', 'notice', 'receipt', 'password', 'login', 'alert', 'mail', 'email', 'project', 'report'],
+            'setting': ['dark mode', 'light mode', 'theme', 'font', 'size', 'gmail', 'page', 'display', 'sender', 'name']
         }
         
         for keyword_type, keyword_list in keyword_types.items():

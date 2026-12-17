@@ -406,7 +406,7 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
             >
               <div className="mail-subject">
                 {email.subject}
-                {email.tag === "중요" && (
+                {email.tag === "important" && (
                   <span className="important-icon">⭐</span>
                 )}
                 {email.classification && (
