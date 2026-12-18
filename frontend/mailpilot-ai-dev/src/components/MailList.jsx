@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { apiUrl } from "../api/client";
 
 const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailDeleted, onRefresh }) => {
   const [documentModalVisible, setDocumentModalVisible] = useState(false);
@@ -59,7 +60,7 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
       const userEmail = localStorage.getItem('email');
       if (!userEmail) return;
       
-      const response = await fetch(`http://localhost:5001/api/settings/GENERAL/READ?email=${encodeURIComponent(userEmail)}`, {
+      const response = await fetch(apiUrl(`/api/settings/GENERAL/READ?email=${encodeURIComponent(userEmail)}`), {
         credentials: 'include'
       });
       const data = await response.json();
@@ -238,7 +239,7 @@ const MailList = ({ emails, onSelectEmail, selectedIds, setSelectedIds, onEmailD
     try {
       const userEmail = localStorage.getItem('email');
       
-      const response = await fetch('http://localhost:5001/api/document-summary', {
+      const response = await fetch(apiUrl("/api/document-summary"), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

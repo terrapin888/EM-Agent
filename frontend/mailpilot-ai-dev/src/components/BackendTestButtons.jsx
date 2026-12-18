@@ -1,10 +1,11 @@
 import { useState } from "react";
+import { apiUrl } from "../api/client";
 
 function BackendTestButton() {
   const [result, setResult] = useState("");
 
   const testBackend = () => {
-    fetch("http://127.0.0.1:5001/api/test", {
+    fetch(apiUrl("/api/test"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text: "Test request sent from React." }),

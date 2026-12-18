@@ -5,6 +5,7 @@ import Login from "./components/Login";
 import { LanguageProvider } from "./contexts/LanguageContext";
 import "./App.css";
 import "./styles/theme.css";
+import { apiUrl } from "./api/client";
 
 const Root = () => {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -17,7 +18,7 @@ const Root = () => {
       console.log(`[🔑 Main login] ${userEmail}`);
       
       // Call backend login API
-      const response = await fetch("http://localhost:5001/api/login", {
+      const response = await fetch(apiUrl("/api/login"), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -60,7 +61,7 @@ const Root = () => {
       console.log(`[🚪 Main logout] ${email}`);
       
       // Call backend logout API
-      const response = await fetch("http://localhost:5001/api/logout", {
+      const response = await fetch(apiUrl("/api/logout"), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

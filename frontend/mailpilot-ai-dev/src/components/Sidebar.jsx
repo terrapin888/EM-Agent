@@ -1,6 +1,7 @@
 // components/Sidebar.jsx (modified version)
 import React, { useState, useEffect } from "react";
 import "./Sidebar.css";
+import { apiUrl } from "../api/client";
 
 // ✅ Added "Todos" tag
 const tags = ["Inbox", "Sent", "Important", "Spam", "Security alerts", "Todos", "AI Chatbot"];
@@ -67,7 +68,7 @@ const Sidebar = ({
 
   const fetchEmailCount = async () => {
     try {
-      const response = await fetch('http://localhost:5001/api/emails/stored', {
+      const response = await fetch(apiUrl("/api/emails/stored"), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

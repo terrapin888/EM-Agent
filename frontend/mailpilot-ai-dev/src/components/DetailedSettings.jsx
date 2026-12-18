@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import './Settings.css';
+import { apiUrl } from "../api/client";
 
 const DetailedSettings = ({ onClose }) => {
   const [structure, setStructure] = useState({});
@@ -40,7 +41,7 @@ const DetailedSettings = ({ onClose }) => {
     setRuntimeLoading(true);
     setRuntimeStatus('');
     try {
-      const response = await fetch('http://localhost:5001/api/runtime-info', {
+      const response = await fetch(apiUrl("/api/runtime-info"), {
         credentials: 'include'
       });
       const data = await response.json();
@@ -67,7 +68,7 @@ const DetailedSettings = ({ onClose }) => {
       if (baseUrl && baseUrl.trim()) {
         params.set('base_url', baseUrl.trim());
       }
-      const response = await fetch(`http://localhost:5001/api/runtime-models?${params.toString()}`, {
+      const response = await fetch(apiUrl(`/api/runtime-models?${params.toString()}`), {
         credentials: 'include'
       });
       const data = await response.json();
@@ -87,7 +88,7 @@ const DetailedSettings = ({ onClose }) => {
     setRuntimeTesting(true);
     setRuntimeTestResult(null);
     try {
-      const response = await fetch('http://localhost:5001/api/runtime-test', {
+      const response = await fetch(apiUrl("/api/runtime-test"), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -106,7 +107,7 @@ const DetailedSettings = ({ onClose }) => {
     setRuntimeSaving(true);
     setRuntimeStatus('');
     try {
-      const response = await fetch('http://localhost:5001/api/runtime-config', {
+      const response = await fetch(apiUrl("/api/runtime-config"), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -130,7 +131,7 @@ const DetailedSettings = ({ onClose }) => {
   const fetchSettingsStructure = async () => {
     try {
       console.log('[🎯 Frontend] settings structure request started');
-      const response = await fetch('http://localhost:5001/api/settings/structure', {
+      const response = await fetch(apiUrl("/api/settings/structure"), {
         credentials: 'include'
       });
       const data = await response.json();
@@ -155,7 +156,7 @@ const DetailedSettings = ({ onClose }) => {
         return;
       }
       
-      const response = await fetch(`http://localhost:5001/api/settings?email=${encodeURIComponent(userEmail)}`, {
+      const response = await fetch(apiUrl(`/api/settings?email=${encodeURIComponent(userEmail)}`), {
         credentials: 'include'
       });
       const data = await response.json();
@@ -232,7 +233,7 @@ const DetailedSettings = ({ onClose }) => {
       
       for (const [pendingKey, value] of actualChanges) {
         const [category, subcategory, fieldName] = pendingKey.split('.');
-        const url = `http://localhost:5001/api/settings/${category}/${subcategory}/${fieldName}`;
+        const url = apiUrl(`/api/settings/${category}/${subcategory}/${fieldName}`);
         
         console.log(`[🎯 Frontend] API request: PUT ${url} = ${value}`);
         
