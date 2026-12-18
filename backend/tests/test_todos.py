@@ -86,3 +86,29 @@ def test_cleanup_duplicates_unauthenticated_returns_401(client):
         json={"email": "nobody@example.com"},
     )
     assert resp.status_code == 401
+
+
+def test_todo_service_smart_date_iso_regression_and_offline_llm_fallback(monkeypatch):
+    from services.llm_provider import LLMUnavailableError
+    from services.todo_service import TodoService
+
+    svc = TodoService(config={})
+    assert svc._extract_smart_date("Submit report by 2027-01-15.") == "2027-01-15"
+    assert svc._extract_smart_date("Target date 2027.3.5.") == "2027-03-05"
+    assert svc._extract_smart_date("No specific date here.") is None
+
+    class OfflineRouter:
+        def chat(self, *_args, **_kwargs):
+            raise LLMUnavailableError("offline")
+
+    monkeypatch.setattr("services.todo_service.get_llm_router", lambda: OfflineRouter())
+    result = svc.extract_todos_from_email(
+        "We have a project meeting on 2027-01-15 at 3 PM. Please submit the agenda by deadline 2027-01-15.",
+        "Project meeting",
+        "alice@example.com",
+        "2026-12-18",
+    )
+    assert result["success"] is True
+    assert result["extraction_method"] == "improved_ai_analysis"
+    assert result["total_count"] >= 1
+    assert any(t.get("date") == "2027-01-15" for t in result["todos"])

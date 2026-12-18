@@ -221,4 +221,42 @@ describe("DetailedSettings", () => {
       { provider: "ollama", model: "phi4-mini", base_url: "", non_thinking: true },
     ]);
   });
+
+  it("handles runtime-models, runtime-test 503, and runtime-config save failures gracefully", async () => {
+    useSettingsApi();
+    server.use(
+      http.get(`${API}/runtime-info`, () =>
+        HttpResponse.json({
+          llm_config: { provider: "auto", model: "", base_url: "", non_thinking: true },
+          genie_npu: { available: false, bundle_dir: "" },
+          local_servers: {},
+          onnx_runtime: { installed: false, available_providers: [], selected_priority: ["CPUExecutionProvider"] },
+          torch_accelerators: { cuda: false, mps: false },
+        })
+      ),
+      http.get(`${API}/runtime-models`, () =>
+        HttpResponse.json({ success: false, error: "Probe failed" }, { status: 503 })
+      ),
+      http.post(`${API}/runtime-test`, () =>
+        HttpResponse.json({ success: false, error: "Connection refused" }, { status: 503 })
+      ),
+      http.put(`${API}/runtime-config`, () =>
+        HttpResponse.json({ success: false, error: "Unsupported provider" }, { status: 400 })
+      )
+    );
+
+    const { user } = await renderSettings();
+    await user.click(screen.getByText("AI Runtime"));
+    await screen.findByLabelText("Provider");
+
+    await user.click(screen.getByRole("button", { name: /fetch models/i }));
+    await waitFor(() => expect(screen.getByLabelText("Detected Models")).toBeDisabled());
+    expect(screen.getByRole("option", { name: /no models detected/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /test connection/i }));
+    expect(await screen.findByText(/Connection failed: Connection refused/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /apply runtime/i }));
+    expect(await screen.findByText(/Error: Unsupported provider/)).toBeInTheDocument();
+  });
 });
