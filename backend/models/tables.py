@@ -225,3 +225,24 @@ class UserSettings(db.Model):
         self.updated_at = datetime.utcnow()
         db.session.commit()
         return True
+
+
+class RuntimeConfig(db.Model):
+    """Persisted active AI runtime configuration (singleton row id=1)."""
+    __tablename__ = 'runtime_config'
+
+    id = db.Column(db.Integer, primary_key=True, default=1)
+    provider = db.Column(db.String(50), nullable=False, default='auto')
+    model = db.Column(db.String(255), nullable=False, default='')
+    base_url = db.Column(db.String(500), nullable=False, default='')
+    non_thinking = db.Column(db.Boolean, nullable=False, default=True)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    def to_dict(self):
+        return {
+            'provider': self.provider,
+            'model': self.model,
+            'base_url': self.base_url,
+            'non_thinking': bool(self.non_thinking),
+            'updated_at': self.updated_at.isoformat() if self.updated_at else None,
+        }

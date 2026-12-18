@@ -13,7 +13,13 @@ from services.email_service import EmailService
 from services.attachment_service import AttachmentService
 from services.todo_service import TodoService
 from services.chatbot_service import ChatbotService
-from services.llm_provider import VALID_PROVIDERS, detect_runtime_capabilities, set_runtime_override
+from services.llm_provider import (
+    VALID_PROVIDERS,
+    detect_runtime_capabilities,
+    load_runtime_override_from_db,
+    save_runtime_override_to_db,
+    set_runtime_override,
+)
 from services.reply_service import ReplyService
 
 # Route imports
@@ -46,6 +52,8 @@ def create_app():
 
      # Initialize SQLAlchemy
     db.init_app(app)
+    with app.app_context():
+        load_runtime_override_from_db()
     
     # CORS setup
     CORS(app, supports_credentials=True)
@@ -130,8 +138,10 @@ def create_app():
             base_url=data.get("base_url"),
             non_thinking=data.get("non_thinking"),
         )
+        persisted = save_runtime_override_to_db()
         return jsonify({
             "success": True,
+            "persisted": persisted,
             "runtime": detect_runtime_capabilities(probe_local_servers=not app.config.get("TESTING", False)),
         }), 200
     

@@ -3,6 +3,7 @@
 import re
 import time
 from datetime import datetime, timedelta
+from utils.text_utils import TextUtils
 
 # Optional imports
 try:
@@ -49,7 +50,8 @@ class TodoService:
         try:
             print(f"[📋 Todo extraction] {email_subject[:30]}...")
             
-            full_text = f"{email_subject} {email_body}"
+            cleaned_body = TextUtils.clean_email_body(email_body or "", max_chars=4000)
+            full_text = f"{email_subject} {cleaned_body}"
             todos = []
             
             # Base time and counter for unique ID generation

@@ -76,6 +76,49 @@ def clear_runtime_override() -> None:
     with _OVERRIDE_LOCK:
         _RUNTIME_OVERRIDE.clear()
 
+
+def save_runtime_override_to_db() -> bool:
+    """Persist current in-memory runtime override into SQLite RuntimeConfig (id=1)."""
+    override = get_runtime_override()
+    try:
+        from models.db import db
+        from models.tables import RuntimeConfig
+
+        row = RuntimeConfig.query.get(1)
+        if row is None:
+            row = RuntimeConfig(id=1)
+            db.session.add(row)
+        if "provider" in override:
+            row.provider = override["provider"]
+        if "model" in override:
+            row.model = override["model"]
+        if "base_url" in override:
+            row.base_url = override["base_url"]
+        if "non_thinking" in override:
+            row.non_thinking = bool(override["non_thinking"])
+        db.session.commit()
+        return True
+    except Exception:
+        return False
+
+
+def load_runtime_override_from_db() -> dict[str, Any] | None:
+    """Load persisted RuntimeConfig (id=1) into memory when DB and table exist."""
+    try:
+        from models.tables import RuntimeConfig
+
+        row = RuntimeConfig.query.get(1)
+        if row is None:
+            return None
+        return set_runtime_override(
+            provider=row.provider,
+            model=row.model,
+            base_url=row.base_url,
+            non_thinking=bool(row.non_thinking),
+        )
+    except Exception:
+        return None
+
 RUNTIME_PRESETS: dict[str, dict[str, str]] = {
     "ollama": {
         "base_url": "http://127.0.0.1:11434/v1",
