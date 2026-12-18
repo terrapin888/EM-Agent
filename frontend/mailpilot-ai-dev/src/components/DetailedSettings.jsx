@@ -9,12 +9,77 @@ const DetailedSettings = ({ onClose }) => {
   const [activeCategory, setActiveCategory] = useState('GENERAL');
   const [activeSubcategory, setActiveSubcategory] = useState('READ');
   const [saving, setSaving] = useState(false);
+  const [runtimeInfo, setRuntimeInfo] = useState(null);
+  const [runtimeLoading, setRuntimeLoading] = useState(false);
+  const [runtimeSaving, setRuntimeSaving] = useState(false);
+  const [runtimeStatus, setRuntimeStatus] = useState('');
+  const [runtimeForm, setRuntimeForm] = useState({
+    provider: 'auto',
+    model: '',
+    base_url: '',
+    non_thinking: true
+  });
 
   // Load settings structure and data
   useEffect(() => {
     fetchSettingsStructure();
     fetchAllSettings();
   }, []);
+
+  useEffect(() => {
+    if (activeSubcategory === 'AI_RUNTIME' && !runtimeInfo && !runtimeLoading) {
+      fetchRuntimeInfo();
+    }
+  }, [activeSubcategory]);
+
+  const fetchRuntimeInfo = async () => {
+    setRuntimeLoading(true);
+    setRuntimeStatus('');
+    try {
+      const response = await fetch('http://localhost:5001/api/runtime-info', {
+        credentials: 'include'
+      });
+      const data = await response.json();
+      setRuntimeInfo(data);
+      if (data?.llm_config) {
+        setRuntimeForm({
+          provider: data.llm_config.provider || 'auto',
+          model: data.llm_config.model || '',
+          base_url: data.llm_config.base_url || '',
+          non_thinking: data.llm_config.non_thinking !== false
+        });
+      }
+    } catch (error) {
+      setRuntimeStatus(`Failed to load runtime info: ${error.message}`);
+    } finally {
+      setRuntimeLoading(false);
+    }
+  };
+
+  const handleApplyRuntime = async () => {
+    setRuntimeSaving(true);
+    setRuntimeStatus('');
+    try {
+      const response = await fetch('http://localhost:5001/api/runtime-config', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(runtimeForm)
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || 'Failed to update AI runtime');
+      }
+      if (data.runtime) {
+        setRuntimeInfo(data.runtime);
+      }
+      setRuntimeStatus('AI runtime configuration applied.');
+    } catch (error) {
+      setRuntimeStatus(`Error: ${error.message}`);
+    } finally {
+      setRuntimeSaving(false);
+    }
+  };
 
   const fetchSettingsStructure = async () => {
     try {
@@ -445,11 +510,143 @@ const DetailedSettings = ({ onClose }) => {
     );
   };
 
+  const renderAiRuntimeSection = () => {
+    const onnxProviders = runtimeInfo?.onnx_runtime?.selected_priority || ['CPUExecutionProvider'];
+    const localServers = runtimeInfo?.local_servers || {};
+    const discoveredModels = Array.from(
+      new Set(
+        Object.values(localServers).flatMap(srv => (Array.isArray(srv?.models) ? srv.models : []))
+      )
+    );
+
+    return (
+      <div className="settings-sections">
+        <div className="settings-section">
+          <div className="list-header">
+            <h4>Detected Processors & Runtimes</h4>
+            <button
+              type="button"
+              className="btn-add"
+              onClick={fetchRuntimeInfo}
+              disabled={runtimeLoading}
+            >
+              {runtimeLoading ? 'Scanning...' : 'Refresh'}
+            </button>
+          </div>
+          <div className="section-fields">
+            <div className="setting-item">
+              <label className="setting-label">ONNX Execution Providers</label>
+              <p className="setting-description">{onnxProviders.join(' → ')}</p>
+            </div>
+            <div className="setting-item">
+              <label className="setting-label">Qualcomm Genie NPU</label>
+              <p className="setting-description">
+                {runtimeInfo?.genie_npu?.available ? 'Available' : 'Not detected'}
+              </p>
+            </div>
+            <div className="setting-item">
+              <label className="setting-label">Local LLM Servers</label>
+              <div className="section-fields">
+                {Object.entries(localServers).map(([name, info]) => (
+                  <div key={name} className="setting-description">
+                    <strong>{name}</strong>: {info?.available ? `Available (${(info.models || []).length} models)` : 'Offline'}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="settings-section">
+          <h4>Active LLM Configuration</h4>
+          <div className="section-fields">
+            <div className="setting-item">
+              <label htmlFor="ai-runtime-provider" className="setting-label">Provider</label>
+              <select
+                id="ai-runtime-provider"
+                value={runtimeForm.provider}
+                onChange={(e) => setRuntimeForm(prev => ({ ...prev, provider: e.target.value }))}
+                disabled={runtimeSaving}
+              >
+                <option value="auto">Auto (Genie NPU → Local Runtimes)</option>
+                <option value="genie">Qualcomm Genie NPU</option>
+                <option value="foundry_local">Microsoft Foundry Local (QNN / OpenVINO / XDNA)</option>
+                <option value="lemonade">Lemonade Server (AMD Ryzen AI NPU + iGPU)</option>
+                <option value="ollama">Ollama (GPU / CPU)</option>
+                <option value="lmstudio">LM Studio / llama.cpp</option>
+                <option value="openai_compat">Custom OpenAI-Compatible Endpoint</option>
+                <option value="huggingface">HuggingFace Local Fallback</option>
+              </select>
+            </div>
+
+            <div className="setting-item">
+              <label htmlFor="ai-runtime-model" className="setting-label">Model</label>
+              <input
+                id="ai-runtime-model"
+                type="text"
+                list="ai-runtime-models"
+                value={runtimeForm.model}
+                placeholder="e.g. qwen2.5:7b, qwen3:4b"
+                onChange={(e) => setRuntimeForm(prev => ({ ...prev, model: e.target.value }))}
+                disabled={runtimeSaving}
+              />
+              <datalist id="ai-runtime-models">
+                {discoveredModels.map(m => (
+                  <option key={m} value={m} />
+                ))}
+              </datalist>
+            </div>
+
+            <div className="setting-item">
+              <label htmlFor="ai-runtime-base-url" className="setting-label">Custom Base URL (optional)</label>
+              <input
+                id="ai-runtime-base-url"
+                type="text"
+                value={runtimeForm.base_url}
+                placeholder="http://127.0.0.1:11434/v1"
+                onChange={(e) => setRuntimeForm(prev => ({ ...prev, base_url: e.target.value }))}
+                disabled={runtimeSaving}
+              />
+            </div>
+
+            <div className="setting-item">
+              <label htmlFor="ai-runtime-non-thinking">
+                <input
+                  id="ai-runtime-non-thinking"
+                  type="checkbox"
+                  checked={runtimeForm.non_thinking}
+                  onChange={(e) => setRuntimeForm(prev => ({ ...prev, non_thinking: e.target.checked }))}
+                  disabled={runtimeSaving}
+                />
+                Disable thinking mode (faster responses on Qwen3)
+              </label>
+            </div>
+
+            <div className="setting-item">
+              <button
+                type="button"
+                className="btn-add"
+                onClick={handleApplyRuntime}
+                disabled={runtimeSaving}
+              >
+                {runtimeSaving ? 'Applying...' : 'Apply Runtime'}
+              </button>
+              {runtimeStatus && <p className="setting-description">{runtimeStatus}</p>}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   // Render section
   const renderSection = (category, subcategory) => {
     // Special handling for the theme section
     if (category === 'GENERAL' && subcategory === 'THEME') {
       return renderThemeSection();
+    }
+    if (category === 'GENERAL' && subcategory === 'AI_RUNTIME') {
+      return renderAiRuntimeSection();
     }
 
     const subcategoryData = structure[category]?.[subcategory];
@@ -539,6 +736,12 @@ const DetailedSettings = ({ onClose }) => {
                     >
                       Theme
                     </li>
+                    <li 
+                      className={activeSubcategory === 'AI_RUNTIME' ? 'active' : ''}
+                      onClick={() => setActiveSubcategory('AI_RUNTIME')}
+                    >
+                      AI Runtime
+                    </li>
                   </ul>
                 )}
               </li>
@@ -568,7 +771,9 @@ const DetailedSettings = ({ onClose }) => {
           <div className="settings-main">
             <div className="settings-content-header">
               <h3>
-                {structure[activeCategory]?.[activeSubcategory]?.name || activeSubcategory}
+                {activeSubcategory === 'AI_RUNTIME'
+                  ? 'AI Runtime & Processors'
+                  : (structure[activeCategory]?.[activeSubcategory]?.name || activeSubcategory)}
               </h3>
               {saving && <span className="saving-indicator">Saving...</span>}
             </div>

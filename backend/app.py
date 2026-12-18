@@ -13,7 +13,7 @@ from services.email_service import EmailService
 from services.attachment_service import AttachmentService
 from services.todo_service import TodoService
 from services.chatbot_service import ChatbotService
-from services.llm_provider import detect_runtime_capabilities
+from services.llm_provider import VALID_PROVIDERS, detect_runtime_capabilities, set_runtime_override
 from services.reply_service import ReplyService
 
 # Route imports
@@ -109,6 +109,31 @@ def create_app():
         return jsonify(
             detect_runtime_capabilities(probe_local_servers=not app.config.get("TESTING", False))
         )
+
+    @app.route('/api/runtime-config', methods=['PUT'])
+    def runtime_config():
+        """Update active in-process LLM provider/model/endpoint configuration."""
+        from flask import request
+
+        data = request.get_json(silent=True) or {}
+        if not isinstance(data, dict) or not data:
+            return jsonify({"success": False, "error": "Request JSON body is required."}), 400
+
+        provider = data.get("provider")
+        if provider is not None:
+            if not isinstance(provider, str) or provider.strip().lower() not in VALID_PROVIDERS:
+                return jsonify({"success": False, "error": f"Unsupported provider: {provider}"}), 400
+
+        set_runtime_override(
+            provider=provider,
+            model=data.get("model"),
+            base_url=data.get("base_url"),
+            non_thinking=data.get("non_thinking"),
+        )
+        return jsonify({
+            "success": True,
+            "runtime": detect_runtime_capabilities(probe_local_servers=not app.config.get("TESTING", False)),
+        }), 200
     
     @app.route('/api/test', methods=['POST'])
     def test():

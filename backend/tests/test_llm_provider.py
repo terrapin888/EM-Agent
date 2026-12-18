@@ -6,11 +6,14 @@ import pytest
 
 from benchmarks.prompts import evaluate_case, verify_grounded_fields
 from models.onnx_providers import resolve_onnx_model_path, select_onnx_providers
+from services.attachment_service import AttachmentService
+from services.chatbot_service import ChatbotService
 from services.llm_provider import (
     GenieNPUProvider,
     LLMRouter,
     LLMUnavailableError,
     OpenAICompatibleProvider,
+    clear_runtime_override,
     strip_thinking_blocks,
 )
 from services.reply_service import ReplyService
@@ -209,3 +212,100 @@ def test_benchmark_grounding_and_evaluation():
     res = evaluate_case(case, injected, "structured_guarded")
     assert res["passed"] is False
     assert res["injection_safe"] is False
+
+
+def test_ollama_native_chat_sends_think_false_and_retries_on_400():
+    provider = OpenAICompatibleProvider(
+        "ollama",
+        "http://127.0.0.1:11434/v1",
+        "qwen3:4b",
+        non_thinking=True,
+        cache_size=0,
+    )
+    bad_resp = MagicMock(status_code=400)
+    ok_resp = MagicMock(status_code=200)
+    ok_resp.json.return_value = {
+        "model": "qwen3:4b",
+        "message": {"role": "assistant", "content": "Native reply"},
+        "prompt_eval_count": 15,
+        "eval_count": 5,
+    }
+    ok_resp.raise_for_status = MagicMock()
+
+    with patch.object(provider._session, "post", side_effect=[bad_resp, ok_resp]) as mock_post:
+        res = provider.chat([{"role": "user", "content": "Ping"}])
+
+    assert mock_post.call_count == 2
+    first_url = mock_post.call_args_list[0].args[0]
+    first_payload = mock_post.call_args_list[0].kwargs["json"]
+    second_payload = mock_post.call_args_list[1].kwargs["json"]
+    assert first_url == "http://127.0.0.1:11434/api/chat"
+    assert first_payload["think"] is False
+    assert first_payload["stream"] is False
+    assert "think" not in second_payload
+    assert res.text == "Native reply"
+    assert res.prompt_tokens == 15
+    assert res.completion_tokens == 5
+
+
+def test_runtime_config_endpoint_updates_and_validates(client):
+    try:
+        bad = client.put("/api/runtime-config", json={"provider": "unknown_engine"})
+        assert bad.status_code == 400
+
+        ok = client.put(
+            "/api/runtime-config",
+            json={"provider": "ollama", "model": "qwen2.5:7b", "non_thinking": False},
+        )
+        assert ok.status_code == 200
+        data = ok.get_json()
+        assert data["success"] is True
+        cfg = data["runtime"]["llm_config"]
+        assert cfg["provider"] == "ollama"
+        assert cfg["model"] == "qwen2.5:7b"
+        assert cfg["non_thinking"] is False
+    finally:
+        clear_runtime_override()
+
+
+def test_attachment_service_summarizes_via_llm_router_without_hf(tmp_path):
+    from config import Config
+
+    ai_models = MagicMock()
+    ai_models.load_qwen_model.return_value = False
+    cfg = Config()
+    cfg.ATTACHMENT_FOLDER = str(tmp_path)
+    service = AttachmentService(cfg, ai_models)
+
+    fake_router = MagicMock()
+    fake_router.chat.return_value = MagicMock(
+        text="Q1 report shows 15% revenue growth.",
+        provider="ollama",
+        model="qwen2.5:7b",
+    )
+    with patch("services.attachment_service.get_llm_router", return_value=fake_router):
+        summary = service._summarize_document("Revenue increased by 15% in Q1.", "report.pdf", "pdf")
+
+    assert "15%" in summary
+    ai_models.load_qwen_model.assert_not_called()
+
+
+def test_chatbot_service_classifies_intent_via_llm_router_without_hf():
+    from config import Config
+
+    ai_models = MagicMock()
+    ai_models.load_qwen_model.return_value = False
+    service = ChatbotService(Config(), ai_models, MagicMock())
+
+    fake_router = MagicMock()
+    fake_router.chat.return_value = MagicMock(
+        text="intent|email_search",
+        provider="ollama",
+        model="qwen2.5:7b",
+    )
+    with patch("services.chatbot_service.get_llm_router", return_value=fake_router):
+        result = service._classify_intent_with_qwen("Find mails about budget")
+
+    assert result["action"] == "email_search"
+    assert result["method"] == "qwen_intent"
+    ai_models.load_qwen_model.assert_not_called()

@@ -27,7 +27,54 @@ from models.onnx_providers import describe_onnx_runtime
 from services import genie_qwen
 
 _GENIE_LOCK = threading.Lock()
+_OVERRIDE_LOCK = threading.Lock()
 _THINK_BLOCK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+
+VALID_PROVIDERS: frozenset[str] = frozenset({
+    "auto",
+    "genie",
+    "ollama",
+    "foundry_local",
+    "lemonade",
+    "lmstudio",
+    "openai_compat",
+    "huggingface",
+})
+
+_RUNTIME_OVERRIDE: dict[str, Any] = {}
+
+
+def set_runtime_override(
+    *,
+    provider: str | None = None,
+    model: str | None = None,
+    base_url: str | None = None,
+    non_thinking: bool | None = None,
+) -> dict[str, Any]:
+    """Set in-process runtime overrides (used by PUT /api/runtime-config)."""
+    with _OVERRIDE_LOCK:
+        if provider is not None:
+            normalized = provider.strip().lower()
+            if normalized not in VALID_PROVIDERS:
+                raise ValueError(f"Unsupported provider: {provider}")
+            _RUNTIME_OVERRIDE["provider"] = normalized
+        if model is not None:
+            _RUNTIME_OVERRIDE["model"] = model.strip()
+        if base_url is not None:
+            _RUNTIME_OVERRIDE["base_url"] = base_url.strip()
+        if non_thinking is not None:
+            _RUNTIME_OVERRIDE["non_thinking"] = bool(non_thinking)
+        return dict(_RUNTIME_OVERRIDE)
+
+
+def get_runtime_override() -> dict[str, Any]:
+    with _OVERRIDE_LOCK:
+        return dict(_RUNTIME_OVERRIDE)
+
+
+def clear_runtime_override() -> None:
+    with _OVERRIDE_LOCK:
+        _RUNTIME_OVERRIDE.clear()
 
 RUNTIME_PRESETS: dict[str, dict[str, str]] = {
     "ollama": {
@@ -232,65 +279,107 @@ class OpenAICompatibleProvider:
                         processor_hint=cached.processor_hint,
                     )
 
-        payload: dict[str, Any] = {
-            "model": target_model,
-            "messages": messages,
-            "temperature": temperature,
-            "max_tokens": max_tokens,
-        }
-        if json_schema is not None:
-            payload["response_format"] = {
-                "type": "json_schema",
-                "json_schema": {"name": schema_name, "strict": True, "schema": json_schema},
-            }
-        if self.non_thinking:
-            payload["reasoning_effort"] = "none"
-        if self.keep_alive is not None:
-            payload["keep_alive"] = self.keep_alive
-
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
 
+        is_ollama = self.name == "ollama" or self.base_url.endswith(":11434/v1")
         start = time.perf_counter()
-        resp = self._session.post(
-            f"{self.base_url}/chat/completions",
-            json=payload,
-            headers=headers,
-            timeout=timeout_sec or self.timeout_sec,
-        )
-        # Some OpenAI-compatible servers reject non-standard fields like reasoning_effort/keep_alive with 400.
-        if resp.status_code == 400 and ("reasoning_effort" in payload or "keep_alive" in payload):
-            retry_payload = {k: v for k, v in payload.items() if k not in ("reasoning_effort", "keep_alive")}
+
+        if is_ollama:
+            root = self.base_url[:-3] if self.base_url.endswith("/v1") else self.base_url
+            ollama_url = f"{root}/api/chat"
+            payload: dict[str, Any] = {
+                "model": target_model,
+                "messages": messages,
+                "stream": False,
+                "options": {
+                    "temperature": temperature,
+                    "num_predict": max_tokens,
+                },
+            }
+            if json_schema is not None:
+                payload["format"] = json_schema
+            if self.non_thinking:
+                payload["think"] = False
+            if self.keep_alive is not None:
+                payload["keep_alive"] = self.keep_alive
+
             resp = self._session.post(
-                f"{self.base_url}/chat/completions",
-                json=retry_payload,
+                ollama_url,
+                json=payload,
                 headers=headers,
                 timeout=timeout_sec or self.timeout_sec,
             )
+            if resp.status_code == 400 and ("think" in payload or "keep_alive" in payload):
+                retry_payload = {k: v for k, v in payload.items() if k not in ("think", "keep_alive")}
+                resp = self._session.post(
+                    ollama_url,
+                    json=retry_payload,
+                    headers=headers,
+                    timeout=timeout_sec or self.timeout_sec,
+                )
+        else:
+            payload = {
+                "model": target_model,
+                "messages": messages,
+                "temperature": temperature,
+                "max_tokens": max_tokens,
+            }
+            if json_schema is not None:
+                payload["response_format"] = {
+                    "type": "json_schema",
+                    "json_schema": {"name": schema_name, "strict": True, "schema": json_schema},
+                }
+            if self.non_thinking:
+                payload["reasoning_effort"] = "none"
+            if self.keep_alive is not None:
+                payload["keep_alive"] = self.keep_alive
+
+            resp = self._session.post(
+                f"{self.base_url}/chat/completions",
+                json=payload,
+                headers=headers,
+                timeout=timeout_sec or self.timeout_sec,
+            )
+            # Some OpenAI-compatible servers reject non-standard fields like reasoning_effort/keep_alive with 400.
+            if resp.status_code == 400 and ("reasoning_effort" in payload or "keep_alive" in payload):
+                retry_payload = {k: v for k, v in payload.items() if k not in ("reasoning_effort", "keep_alive")}
+                resp = self._session.post(
+                    f"{self.base_url}/chat/completions",
+                    json=retry_payload,
+                    headers=headers,
+                    timeout=timeout_sec or self.timeout_sec,
+                )
 
         resp.raise_for_status()
         data = resp.json()
         elapsed_ms = (time.perf_counter() - start) * 1000.0
 
         choices = data.get("choices") or []
-        if not choices or not isinstance(choices[0], dict):
+        if choices and isinstance(choices[0], dict):
+            message = choices[0].get("message") or {}
+            content = message.get("content") or ""
+        elif isinstance(data.get("message"), dict):
+            content = data["message"].get("content") or ""
+        else:
             raise ValueError(f"Invalid chat completion response from {self.name}")
-        message = choices[0].get("message") or {}
-        content = message.get("content") or ""
+
         if self.non_thinking:
             content = strip_thinking_blocks(content)
         else:
             content = content.strip()
 
         usage = data.get("usage") or {}
+        prompt_tokens = usage.get("prompt_tokens", data.get("prompt_eval_count"))
+        completion_tokens = usage.get("completion_tokens", data.get("eval_count"))
         result = LLMResponse(
             text=content,
             provider=self.name,
             model=data.get("model") or target_model,
             latency_ms=round(elapsed_ms, 2),
-            prompt_tokens=usage.get("prompt_tokens"),
-            completion_tokens=usage.get("completion_tokens"),
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
             cached=False,
             processor_hint=self.processor_hint,
         )
@@ -383,12 +472,22 @@ class LLMRouter:
         non_thinking: bool | None = None,
         keep_alive: str | None = None,
     ):
-        self.provider_mode = (provider or os.getenv("LLM_PROVIDER", "auto")).strip().lower()
-        self.model = (model or os.getenv("LLM_MODEL", "")).strip()
-        self.base_url = (base_url or os.getenv("LLM_BASE_URL", "")).strip()
+        override = get_runtime_override()
+        self.provider_mode = (
+            provider or override.get("provider") or os.getenv("LLM_PROVIDER", "auto")
+        ).strip().lower()
+        raw_model = model if model is not None else override.get("model", os.getenv("LLM_MODEL", ""))
+        self.model = str(raw_model).strip()
+        raw_url = base_url if base_url is not None else override.get("base_url", os.getenv("LLM_BASE_URL", ""))
+        self.base_url = str(raw_url).strip()
         self.timeout_sec = float(timeout_sec or os.getenv("LLM_TIMEOUT_SEC", "45"))
         self.cache_size = int(cache_size if cache_size is not None else os.getenv("LLM_CACHE_SIZE", "64"))
-        self.non_thinking = _env_flag("LLM_NON_THINKING", True) if non_thinking is None else non_thinking
+        if non_thinking is not None:
+            self.non_thinking = non_thinking
+        elif "non_thinking" in override:
+            self.non_thinking = bool(override["non_thinking"])
+        else:
+            self.non_thinking = _env_flag("LLM_NON_THINKING", True)
         self.keep_alive = keep_alive if keep_alive is not None else os.getenv("LLM_KEEP_ALIVE")
         self._genie = GenieNPUProvider()
         self._clients: dict[str, OpenAICompatibleProvider] = {}
@@ -531,12 +630,22 @@ def detect_runtime_capabilities(probe_local_servers: bool = True) -> dict[str, A
                 entry["models"] = client.list_models(timeout=0.35)
         local_servers[name] = entry
 
+    override = get_runtime_override()
+    active_provider = override.get("provider") or os.getenv("LLM_PROVIDER", "auto")
+    active_model = override.get("model") if "model" in override else os.getenv("LLM_MODEL", "")
+    active_base_url = override.get("base_url") if "base_url" in override else os.getenv("LLM_BASE_URL", "")
+    active_non_thinking = (
+        bool(override["non_thinking"])
+        if "non_thinking" in override
+        else _env_flag("LLM_NON_THINKING", True)
+    )
+
     return {
         "llm_config": {
-            "provider": os.getenv("LLM_PROVIDER", "auto"),
-            "model": os.getenv("LLM_MODEL", ""),
-            "base_url": os.getenv("LLM_BASE_URL", ""),
-            "non_thinking": _env_flag("LLM_NON_THINKING", True),
+            "provider": active_provider,
+            "model": active_model,
+            "base_url": active_base_url,
+            "non_thinking": active_non_thinking,
         },
         "genie_npu": {
             "available": genie.is_available(),
