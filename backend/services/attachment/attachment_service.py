@@ -8,9 +8,9 @@ from pathlib import Path
 import numpy as np
 
 #0824 modified
-from services.genie_qwen import genie_summarize_document
-from services.llm_provider import LLMUnavailableError, get_llm_router
-from services.prompt_templates import build_document_summary_messages
+from ai.llm import genie_summarize_document
+from ai.llm_provider import LLMUnavailableError, get_llm_router
+from ai.prompt_templates import build_document_summary_messages
 #0824 end
 
 # Optional imports - disable features for missing libraries

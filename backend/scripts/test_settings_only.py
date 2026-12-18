@@ -3,8 +3,8 @@ Simple Flask app for testing only the settings feature
 """
 from flask import Flask, session
 from flask_cors import CORS
-from models.db import db
-from services.settings_service_v2 import SettingsServiceV2
+from db.database import db
+from services.settings.settings_service_v2 import SettingsServiceV2
 # Import directly to avoid __init__.py issues
 import sys
 import os

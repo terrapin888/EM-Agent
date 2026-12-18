@@ -23,8 +23,8 @@ def test_file_backed_sqlite_pragmas_tables_and_json_persistence(tmp_path, mock_a
 
     with patch("app.AIModels", return_value=mock_ai_models):
         from app import create_app
-        from models.db import db
-        from models.tables import UserSettings
+        from db.database import db
+        from db.tables import UserSettings
 
         flask_app = create_app()
         flask_app.config["TESTING"] = True

@@ -1,6 +1,6 @@
 """Dedicated unit tests for backend/services/prompt_templates.py."""
 
-from services.prompt_templates import (
+from ai.prompt_templates import (
     TRIAGE_JSON_SCHEMA,
     build_chatbot_intent_messages,
     build_document_summary_messages,

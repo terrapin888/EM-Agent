@@ -2,7 +2,7 @@
 Signature management routes
 """
 from flask import Blueprint, request, jsonify, session
-from services.signature_service import SignatureService
+from services.settings.signature_service import SignatureService
 
 def create_signature_routes():
     """Create signature management routes"""

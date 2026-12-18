@@ -9,7 +9,7 @@ import pytest
 def test_chatbot_success_with_mocked_service(auth_client):
     client, email = auth_client
     with patch(
-        "services.chatbot_service.ChatbotService.process_user_input",
+        "services.chatbot.chatbot_service.ChatbotService.process_user_input",
         return_value=({"response": "Hello from mocked bot"}, 200),
     ):
         resp = client.post(
@@ -41,7 +41,7 @@ def test_chatbot_unauthenticated_returns_401(client):
 def test_chatbot_service_exception_returns_500(auth_client):
     client, email = auth_client
     with patch(
-        "services.chatbot_service.ChatbotService.process_user_input",
+        "services.chatbot.chatbot_service.ChatbotService.process_user_input",
         side_effect=RuntimeError("Model timeout"),
     ):
         resp = client.post(

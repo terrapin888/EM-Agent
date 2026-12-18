@@ -1,23 +1,23 @@
-"""
-Business logic services module
-
-This package contains the following services:
-- EmailService: IMAP/SMTP email handling
-- AttachmentService: attachments + AI analysis (YOLO, OCR)
-- TodoService: extract todos from emails
-- ChatbotService: chatbot and integrated AI features
-"""
-
-from .email_service import EmailService
-from .attachment_service import AttachmentService
-from .todo_service import TodoService
-from .chatbot_service import ChatbotService
+from services.auth.session_service import UserSessionManager
+from services.email.email_service import EmailService
+from services.email.reply_service import ReplyService
+from services.attachment.attachment_service import AttachmentService
+from services.todo.todo_service import TodoService
+from services.chatbot.chatbot_service import ChatbotService
+from services.settings.settings_service import SettingsService
+from services.settings.signature_service import SignatureService
+from services.mail_management.usage_service import UsageService
+from services.mail_management.mail_cleanup_service import MailCleanupService
 
 __all__ = [
-    'EmailService',
-    'AttachmentService', 
-    'TodoService',
-    'ChatbotService'
+    "UserSessionManager",
+    "EmailService",
+    "ReplyService",
+    "AttachmentService",
+    "TodoService",
+    "ChatbotService",
+    "SettingsService",
+    "SignatureService",
+    "UsageService",
+    "MailCleanupService",
 ]
-
-__version__ = '1.0.0'

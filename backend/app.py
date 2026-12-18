@@ -2,18 +2,18 @@ from pathlib import Path
 from flask import Flask, jsonify
 from flask_cors import CORS
 
-from models.db import db, configure_sqlite_pragmas  
-from models.tables import User, Mail, Todo  # to be used inside the app context
+from db.database import db, configure_sqlite_pragmas  
+from db.tables import User, Mail, Todo  # to be used inside the app context
 
 # Module imports
 from config import Config
-from models.ai_models import AIModels
-from models.user_session import UserSessionManager
-from services.email_service import EmailService
-from services.attachment_service import AttachmentService
-from services.todo_service import TodoService
-from services.chatbot_service import ChatbotService
-from services.llm_provider import (
+from ai.models import AIModels
+from services.auth.session_service import UserSessionManager
+from services.email.email_service import EmailService
+from services.attachment.attachment_service import AttachmentService
+from services.todo.todo_service import TodoService
+from services.chatbot.chatbot_service import ChatbotService
+from ai.llm_provider import (
     VALID_PROVIDERS,
     detect_runtime_capabilities,
     discover_provider_models,
@@ -22,7 +22,7 @@ from services.llm_provider import (
     set_runtime_override,
     test_runtime_connection,
 )
-from services.reply_service import ReplyService
+from services.email.reply_service import ReplyService
 
 # Route imports
 from routes.auth_routes import create_auth_routes

@@ -5,8 +5,8 @@ from email.header import decode_header
 from email.utils import parseaddr, parsedate_to_datetime
 from email.mime.text import MIMEText
 from datetime import datetime, timezone, timedelta
-from models.db import db
-from models.tables import Mail
+from db.database import db
+from db.tables import Mail
 
 class EmailService:
     def __init__(self, config, summarizer=None, ai_models=None):

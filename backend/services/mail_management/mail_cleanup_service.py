@@ -2,8 +2,8 @@
 Automatic mail deletion service
 """
 from datetime import datetime, timedelta
-from models.tables import UserSettings, Mail
-from models.db import db
+from db.tables import UserSettings, Mail
+from db.database import db
 from sqlalchemy import and_
 
 class MailCleanupService:

@@ -6,7 +6,7 @@ import json
 import re
 from typing import Any
 
-from services.prompt_templates import (
+from ai.prompt_templates import (
     TRIAGE_JSON_SCHEMA,
     VALID_CHATBOT_INTENTS,
     build_chatbot_intent_messages,

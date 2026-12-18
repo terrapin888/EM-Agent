@@ -45,8 +45,8 @@ from flask import jsonify  # noqa: E402
 import app as app_module  # noqa: E402
 import routes.email_routes as email_routes  # noqa: E402
 from config import Config  # noqa: E402
-from services.chatbot_service import ChatbotService  # noqa: E402
-from services.email_service import EmailService  # noqa: E402
+from services.chatbot.chatbot_service import ChatbotService  # noqa: E402
+from services.email.email_service import EmailService  # noqa: E402
 
 PORT = 5001  # the frontend calls http://localhost:5001 directly
 SENT_LOG = []
@@ -118,7 +118,7 @@ def build_app():
         return jsonify({"sent": SENT_LOG})
 
     with flask_app.app_context():
-        from models.db import db
+        from db.database import db
 
         db.create_all()
 

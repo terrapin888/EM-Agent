@@ -3,8 +3,8 @@ Usage monitoring service
 """
 from datetime import datetime, timedelta
 from sqlalchemy import and_, func
-from models.tables import Mail, UserSettings
-from models.db import db
+from db.tables import Mail, UserSettings
+from db.database import db
 
 class UsageService:
     """Usage monitoring service"""

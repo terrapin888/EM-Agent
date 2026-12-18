@@ -7,8 +7,8 @@ import pytest
 
 
 def _seed_mail(app, user_email, mail_id, attachments_data):
-    from models.db import db
-    from models.tables import Mail
+    from db.database import db
+    from db.tables import Mail
 
     with app.app_context():
         mail = Mail(

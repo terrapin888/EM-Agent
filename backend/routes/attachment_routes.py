@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
 import json
-from models.tables import db, Mail
+from db.tables import db, Mail
 
 def create_attachment_routes(attachment_service, session_manager):
     attachment_bp = Blueprint('attachment', __name__)

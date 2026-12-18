@@ -5,10 +5,10 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from benchmarks.prompts import evaluate_case, verify_grounded_fields
-from models.onnx_providers import resolve_onnx_model_path, select_onnx_providers
-from services.attachment_service import AttachmentService
-from services.chatbot_service import ChatbotService
-from services.llm_provider import (
+from ai.onnx_providers import resolve_onnx_model_path, select_onnx_providers
+from services.attachment.attachment_service import AttachmentService
+from services.chatbot.chatbot_service import ChatbotService
+from ai.llm_provider import (
     GenieNPUProvider,
     LLMRouter,
     LLMUnavailableError,
@@ -16,7 +16,7 @@ from services.llm_provider import (
     clear_runtime_override,
     strip_thinking_blocks,
 )
-from services.reply_service import ReplyService
+from services.email.reply_service import ReplyService
 
 
 def test_select_onnx_providers_orders_npu_then_gpu_then_cpu():
@@ -165,7 +165,7 @@ def test_reply_service_uses_llm_router_without_hf_qwen(app):
     )
 
     with app.app_context():
-        with patch("services.reply_service.get_llm_router", return_value=fake_router):
+        with patch("services.email.reply_service.get_llm_router", return_value=fake_router):
             payload, status = service.generate_ai_reply(
                 sender="vendor@example.com",
                 subject="Renewal",
@@ -290,7 +290,7 @@ def test_attachment_service_summarizes_via_llm_router_without_hf(tmp_path):
         provider="ollama",
         model="qwen2.5:7b",
     )
-    with patch("services.attachment_service.get_llm_router", return_value=fake_router):
+    with patch("services.attachment.attachment_service.get_llm_router", return_value=fake_router):
         summary = service._summarize_document("Revenue increased by 15% in Q1.", "report.pdf", "pdf")
 
     assert "15%" in summary
@@ -310,7 +310,7 @@ def test_chatbot_service_classifies_intent_via_llm_router_without_hf():
         provider="ollama",
         model="qwen2.5:7b",
     )
-    with patch("services.chatbot_service.get_llm_router", return_value=fake_router):
+    with patch("services.chatbot.chatbot_service.get_llm_router", return_value=fake_router):
         result = service._classify_intent_with_qwen("Find mails about budget")
 
     assert result["action"] == "email_search"
@@ -319,7 +319,7 @@ def test_chatbot_service_classifies_intent_via_llm_router_without_hf():
 
 
 def test_loopback_url_security_and_proxy_trust_env():
-    from services.llm_provider import _is_loopback_url
+    from ai.llm_provider import _is_loopback_url
 
     assert _is_loopback_url("http://127.0.0.1:11434/v1") is True
     assert _is_loopback_url("http://localhost:8080/v1") is True
@@ -377,7 +377,7 @@ def test_genie_npu_provider_unavailable_and_mocked_chat(tmp_path):
     )
     assert ready.is_available() is True
 
-    with patch("services.llm_provider.genie_qwen.run_qwen_with_genie", return_value="<think>x</think>Genie OK") as mock_run:
+    with patch("ai.llm_provider.genie_qwen.run_qwen_with_genie", return_value="<think>x</think>Genie OK") as mock_run:
         res = ready.chat([{"role": "user", "content": "Summarize"}])
     assert res.provider == "genie"
     assert res.text == "Genie OK"
@@ -395,7 +395,7 @@ def test_llm_router_supports_llamacpp_and_openvino_presets():
 
 
 def test_discover_provider_models_failure_and_runtime_test_503(client, monkeypatch):
-    from services.llm_provider import discover_provider_models, test_runtime_connection
+    from ai.llm_provider import discover_provider_models, test_runtime_connection
 
     with pytest.raises(ValueError, match="Unsupported provider"):
         discover_provider_models(provider="invalid_provider")

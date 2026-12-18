@@ -86,7 +86,7 @@ def app(tmp_path, mock_ai_models, monkeypatch):
 
     with patch("app.AIModels", return_value=mock_ai_models):
         from app import create_app
-        from models.db import db
+        from db.database import db
 
         flask_app = create_app()
         flask_app.config.update(

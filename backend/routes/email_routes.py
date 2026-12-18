@@ -1,15 +1,15 @@
 from flask import Blueprint, request, jsonify
 from datetime import datetime
 import json
-from models.tables import db, Mail, Todo
+from db.tables import db, Mail, Todo
 #0824 added
-from services.genie_qwen import (
+from ai.llm import (
     genie_summarize_email,
     genie_extract_search_target,
     _sanitize_for_prompt,
 )
-from services.llm_provider import LLMUnavailableError, get_llm_router
-from services.prompt_templates import (
+from ai.llm_provider import LLMUnavailableError, get_llm_router
+from ai.prompt_templates import (
     build_search_target_messages,
     build_summary_messages,
 )
@@ -42,7 +42,7 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
             if not session_manager.session_exists(email):
                 return jsonify({"error": "Login required."}), 401
 
-            from models.tables import Mail, UserSettings  # ✅ move to top if needed
+            from db.tables import Mail, UserSettings  # ✅ move to top if needed
 
             # Get emails-per-page from user settings (for pagination)
             settings = UserSettings.get_or_create(email, 'GENERAL', 'READ')
@@ -106,7 +106,7 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                 return jsonify({"error": "Login required."}), 401
             
             # Check existing sent mails in DB (for duplicate check)
-            from models.tables import Mail
+            from db.tables import Mail
             existing_sent_mails_dict = {}
             existing_sent_mails = Mail.query.filter_by(
                 user_email=email, 
@@ -250,7 +250,7 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                     print("[⚠️ Failed to parse after_date]", e)
             
             # Get Gmail fetch count and DB save count from user settings
-            from models.tables import UserSettings
+            from db.tables import UserSettings
             settings = UserSettings.get_or_create(username, 'GENERAL', 'READ')
             
             print(f"[📊 MailCount] READ settings data for {username}: {settings.settings_data}")
@@ -277,7 +277,7 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
             
             # 2. Fetch existing mails from DB
             print(f"[🔍 Debug] fetching existing mails from DB...")
-            from models.tables import Mail
+            from db.tables import Mail
             existing_mails = {}
             try:
                 # Check and recover DB session state
@@ -616,7 +616,7 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                 return jsonify({"error": "Login required."}), 401
             
             # Get user settings
-            from models.tables import UserSettings
+            from db.tables import UserSettings
             
             # Get write font settings
             write_settings = UserSettings.get_or_create(sender_email, 'GENERAL', 'WRITE')
@@ -632,7 +632,7 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
             """
             
             # Add signature (if enabled)
-            from services.signature_service import SignatureService
+            from services.settings.signature_service import SignatureService
             signature_result = SignatureService.get_active_signature(sender_email)
             if signature_result['success'] and signature_result['signature']:
                 signature = signature_result['signature']
@@ -689,7 +689,7 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
             print(f"[🔍 DB email search] user: {user_email}, query: {user_input}")
             
             # ✅ Search DB directly (instead of Gmail IMAP)
-            from models.tables import Mail
+            from db.tables import Mail
             
             try:
                 # Handle search query (email address or keyword)
@@ -771,7 +771,7 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
             print(f"[🗑️ Mail delete requested] user: {user_email}, mail ID: {email_id}")
             
             # Find and delete mail in DB
-            from models.tables import Mail
+            from db.tables import Mail
             
             # Try finding by mail ID
             mail_to_delete = None

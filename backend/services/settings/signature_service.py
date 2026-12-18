@@ -2,8 +2,8 @@
 Signature management service
 """
 from datetime import datetime
-from models.tables import UserSettings
-from models.db import db
+from db.tables import UserSettings
+from db.database import db
 
 class SignatureService:
     """Signature management service"""

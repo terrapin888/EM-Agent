@@ -17,7 +17,7 @@ import sys
 import textwrap
 from pathlib import Path
 
-from models.onnx_providers import (
+from ai.onnx_providers import (
     provider_device_label,
     resolve_onnx_model_path,
     select_onnx_providers,

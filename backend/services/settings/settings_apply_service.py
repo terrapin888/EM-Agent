@@ -1,8 +1,8 @@
 """
 Service that applies settings to the actual email service
 """
-from models.tables import UserSettingsV2
-from models.db import db
+from db.tables import UserSettingsV2
+from db.database import db
 
 class SettingsApplyService:
     """Settings apply service"""

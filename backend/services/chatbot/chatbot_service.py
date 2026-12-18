@@ -8,9 +8,9 @@ import torch
 from datetime import datetime
 
 #0825 modified
-from services.genie_qwen import genie_analyze_intent, qwen_prompt_command, _ensure_utf8
-from services.llm_provider import LLMUnavailableError, get_llm_router
-from services.prompt_templates import (
+from ai.llm import genie_analyze_intent, qwen_prompt_command, _ensure_utf8
+from ai.llm_provider import LLMUnavailableError, get_llm_router
+from ai.prompt_templates import (
     build_chatbot_intent_messages,
     build_grammar_correction_messages,
 )
@@ -160,7 +160,7 @@ class ChatbotService:
                     print(f"[🎨 Font input received] '{user_input_stripped}'")
                     
                     # Update font settings
-                    from services.settings_service import SettingsService
+                    from services.settings.settings_service import SettingsService
                     settings_service = SettingsService()
                     result = settings_service.set_setting_value(
                         user_email=user_email,
@@ -202,7 +202,7 @@ class ChatbotService:
                         theme_value = 'light'  # default
                     
                     # Update theme settings
-                    from services.settings_service import SettingsService
+                    from services.settings.settings_service import SettingsService
                     settings_service = SettingsService()
                     result = settings_service.set_setting_value(
                         user_email=user_email,
@@ -1756,8 +1756,8 @@ Result:"""
     def _handle_email_statistics(self, user_input, user_email, app_password):
         """Handle email statistics"""
         try:
-            from models.tables import Mail
-            from models.db import db
+            from db.tables import Mail
+            from db.database import db
             from datetime import datetime, timedelta
             import time
             
@@ -2207,8 +2207,8 @@ Result:"""
     def _search_emails_in_db(self, user_email, search_keywords, max_results=50, date_filter=None, mail_type_filter=None, limit_count=None):
         """Search emails in DB (supports date/type/count limits)"""
         try:
-            from models.tables import Mail
-            from models.db import db
+            from db.tables import Mail
+            from db.database import db
             import re
             
             print(f"[🔍 Advanced search started] keywords: '{search_keywords}'")
@@ -2785,7 +2785,7 @@ e.g. Jane Doe, John Smith"""
     def _try_learned_pattern(self, user_email, user_input, app_password):
         """Try matching against learned patterns"""
         try:
-            from models.tables import Chatbot
+            from db.tables import Chatbot
             
             # Fetch the user's learned commands from DB
             print(f"[🔍 DB query] searching learned commands for user '{user_email}'...")
@@ -2822,7 +2822,7 @@ e.g. Jane Doe, John Smith"""
                 # Increment use count
                 best_match.use_count += 1
                 
-                from models.db import db
+                from db.database import db
                 db.session.commit()
                 
                 # Execute with learned intent (including original input)
@@ -2972,8 +2972,8 @@ e.g. Jane Doe, John Smith"""
     def _auto_save_learned_command(self, user_email, command, intent_result, response):
         """Automatically save Qwen analysis results as learning data"""
         try:
-            from models.tables import Chatbot
-            from models.db import db
+            from db.tables import Chatbot
+            from db.database import db
             import json
             
             print(f"[💾 Auto-save] command: '{command}'")
@@ -3015,8 +3015,8 @@ e.g. Jane Doe, John Smith"""
     def _save_learned_command(self, user_email, command, intent, response):
         """Save AI-processed results as learning data"""
         try:
-            from models.tables import Chatbot
-            from models.db import db
+            from db.tables import Chatbot
+            from db.database import db
             import json
             
             print(f"[🔍 Keyword extraction] extracting 6 keyword types from command...")

@@ -3,7 +3,7 @@
 from datetime import date
 
 from benchmarks.prompts import evaluate_case
-from services.llm_provider import clear_runtime_override, load_runtime_override_from_db
+from ai.llm_provider import clear_runtime_override, load_runtime_override_from_db
 from utils.mail_signals import (
     compute_urgency,
     detect_amount_revision,
@@ -76,7 +76,7 @@ def test_benchmark_chatbot_intent_evaluator():
 
 
 def test_sanitize_grounded_triage_keeps_grounded_and_filters_hallucinations():
-    from services.prompt_templates import sanitize_grounded_triage
+    from ai.prompt_templates import sanitize_grounded_triage
 
     body = "Please approve the revised quote of €2,100 by 2026-12-20."
     good = sanitize_grounded_triage(
@@ -126,8 +126,8 @@ def test_sanitize_grounded_triage_keeps_grounded_and_filters_hallucinations():
 def test_todo_service_uses_grounded_llm_triage_and_rejects_hallucinations(monkeypatch):
     from unittest.mock import MagicMock
 
-    from services.llm_provider import LLMResponse
-    from services.todo_service import TodoService
+    from ai.llm_provider import LLMResponse
+    from services.todo.todo_service import TodoService
 
     body = "Please approve invoice #INV-42 for $1,250 by 2026-12-24."
     fake_router = MagicMock()
@@ -141,7 +141,7 @@ def test_todo_service_uses_grounded_llm_triage_and_rejects_hallucinations(monkey
         model="phi4-mini",
         latency_ms=110.0,
     )
-    monkeypatch.setattr("services.todo_service.get_llm_router", lambda: fake_router)
+    monkeypatch.setattr("services.todo.todo_service.get_llm_router", lambda: fake_router)
 
     svc = TodoService(config={})
     result = svc.extract_todos_from_email(body, "Invoice Approval", "billing@example.com", "2026-12-18")
@@ -172,8 +172,8 @@ def test_live_services_use_guarded_prompt_templates(monkeypatch):
     from unittest.mock import MagicMock
 
     from routes.email_routes import _summarize_with_qwen
-    from services.llm_provider import LLMResponse
-    from services.reply_service import ReplyService
+    from ai.llm_provider import LLMResponse
+    from services.email.reply_service import ReplyService
 
     captured = []
 
@@ -203,7 +203,7 @@ def test_live_services_use_guarded_prompt_templates(monkeypatch):
 
 
 def test_runtime_models_and_runtime_test_endpoints(client, monkeypatch):
-    from services.llm_provider import VALID_PROVIDERS
+    from ai.llm_provider import VALID_PROVIDERS
 
     assert "llamacpp" in VALID_PROVIDERS
     assert "openvino" in VALID_PROVIDERS
