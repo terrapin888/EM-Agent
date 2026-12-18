@@ -3,6 +3,12 @@
 import re
 import time
 from datetime import datetime, timedelta
+from services.llm_provider import LLMUnavailableError, get_llm_router
+from services.prompt_templates import (
+    build_triage_messages,
+    extract_json_object,
+    sanitize_grounded_triage,
+)
 from utils.text_utils import TextUtils
 
 # Optional imports
@@ -29,8 +35,8 @@ class TodoService:
         # Date/time extraction patterns
         self.date_patterns = [
             r'(\d{4})[./](\d{1,2})[./](\d{1,2})',
+            r'(\d{4})-(\d{1,2})-(\d{1,2})',
             r'(\d{1,2})/(\d{1,2})',
-            r'(\d{4}-\d{1,2}-\d{1,2})',
             r'(?i)\b(today|tomorrow|day after tomorrow)\b',
             r'(?i)\b(next week|this week|week after next)\b',
             r'(?i)\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b'
@@ -79,6 +85,17 @@ class TodoService:
             # 4. Extract events
             event_todos = self._extract_events(full_text, email_from, email_date, email_subject, base_timestamp, todo_counter)
             todos.extend(event_todos)
+            todo_counter += len(event_todos)
+
+            # 5. Grounded LLM triage enrichment (hallucination-filtered, graceful offline fallback)
+            extraction_method = 'improved_ai_analysis'
+            llm_triage = self._extract_grounded_llm_todo(
+                cleaned_body, email_from, email_date, email_subject, base_timestamp, todo_counter
+            )
+            if llm_triage is not None:
+                extraction_method = 'grounded_llm_hybrid'
+                if llm_triage.get('request_type') in ('approval', 'action') and llm_triage.get('todo'):
+                    todos.insert(0, llm_triage['todo'])
             
             # Deduplicate and set priority
             todos = self._deduplicate_todos(todos)
@@ -90,7 +107,7 @@ class TodoService:
                 'success': True,
                 'todos': todos,
                 'total_count': len(todos),
-                'extraction_method': 'improved_ai_analysis'
+                'extraction_method': extraction_method
             }
             
         except Exception as e:
@@ -246,6 +263,69 @@ class TodoService:
                 break
         
         return events
+
+    def _extract_grounded_llm_todo(self, cleaned_body, sender, email_date, email_subject, base_timestamp, counter_start):
+        """Run schema-guided LLM triage and discard ungrounded/hallucinated fields."""
+        if not cleaned_body or not cleaned_body.strip():
+            return None
+        try:
+            router = get_llm_router()
+            messages, schema = build_triage_messages(email_subject or "", cleaned_body)
+            resp = router.chat(
+                messages,
+                temperature=0.0,
+                max_tokens=220,
+                json_schema=schema,
+                schema_name="todo_triage_output",
+            )
+        except LLMUnavailableError:
+            return None
+        except Exception as exc:
+            print(f"[⚠️ Grounded LLM triage skipped] {exc}")
+            return None
+
+        parsed = extract_json_object(resp.text)
+        sanitized = sanitize_grounded_triage(cleaned_body, parsed)
+        if sanitized is None:
+            return None
+
+        req_type = sanitized["request_type"]
+        if req_type in ("info", "none"):
+            return {"request_type": req_type, "todo": None, "triage": sanitized}
+
+        deadline_date = None
+        if sanitized.get("deadline_raw"):
+            deadline_date = self._extract_smart_date(sanitized["deadline_raw"])
+
+        desc_parts = [f"Requested by {sender}"]
+        if sanitized.get("amount_raw"):
+            desc_parts.append(f"Amount: {sanitized['amount_raw']}")
+        if sanitized.get("evidence"):
+            desc_parts.append(f"Evidence: {sanitized['evidence']}")
+
+        todo_type = "deadline" if deadline_date else "task"
+        todo_item = {
+            "id": base_timestamp + counter_start,
+            "type": todo_type,
+            "title": self._clean_task_title(sanitized["action"]),
+            "description": " | ".join(desc_parts),
+            "date": deadline_date,
+            "time": self._extract_smart_time(sanitized.get("deadline_raw") or ""),
+            "priority": "high" if req_type == "approval" or deadline_date else "medium",
+            "status": "pending",
+            "editable_date": True,
+            "grounded": True,
+            "evidence": sanitized.get("evidence"),
+            "amount_raw": sanitized.get("amount_raw"),
+            "deadline_raw": sanitized.get("deadline_raw"),
+            "source_email": {
+                "from": sender,
+                "subject": email_subject,
+                "date": email_date,
+                "type": f"llm_{req_type}",
+            },
+        }
+        return {"request_type": req_type, "todo": todo_item, "triage": sanitized}
     
     def _generate_smart_title(self, text, keyword, email_subject, todo_type):
         """Generate a smart title"""

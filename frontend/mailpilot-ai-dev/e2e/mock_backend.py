@@ -8,6 +8,7 @@ Usage (from frontend/mailpilot-ai-dev): python e2e/mock_backend.py
 """
 
 import copy
+import os
 import sys
 import tempfile
 import types
@@ -92,13 +93,14 @@ def fake_process_user_input(self, user_input, user_email, app_password):
 
 
 def build_app():
+    os.environ["LLM_DISABLE_AUTO_PROBE"] = "1"
     data_dir = Path(tempfile.mkdtemp(prefix="emagent-e2e-"))
     Config.SQLALCHEMY_DATABASE_URI = f"sqlite:///{(data_dir / 'e2e.db').as_posix()}"
     Config.USER_DATA_DIR = data_dir / "user_sessions"
     Config.USER_DATA_DIR.mkdir()
 
     app_module.AIModels = FakeAIModels
-    email_routes._summarize_with_qwen = lambda text, ai_models=None: f"Summary: {text[:60]}"
+    email_routes._summarize_with_qwen = lambda text, ai_models=None, **_kwargs: f"Summary: {text[:60]}"
     EmailService.fetch_emails = fake_fetch_emails
     EmailService.fetch_sent_emails = fake_fetch_sent_emails
     EmailService.send_email = fake_send_email

@@ -24,6 +24,12 @@ export const defaultHandlers = [
     })
   ),
   http.put(`${API}/runtime-config`, () => HttpResponse.json({ success: true, runtime: {} })),
+  http.get(`${API}/runtime-models`, () =>
+    HttpResponse.json({ success: true, provider: "auto", available: false, models: [] })
+  ),
+  http.post(`${API}/runtime-test`, () =>
+    HttpResponse.json({ success: true, provider: "ollama", model: "phi4-mini", latency_ms: 120, reply: "OK" })
+  ),
 ];
 
 export const server = setupServer(...defaultHandlers);

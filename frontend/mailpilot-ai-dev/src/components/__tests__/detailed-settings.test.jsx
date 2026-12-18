@@ -146,4 +146,79 @@ describe("DetailedSettings", () => {
       { provider: "ollama", model: "qwen2.5:7b", base_url: "", non_thinking: true },
     ]);
   });
+
+  it("fetches provider models into the Detected Models dropdown and fills Model on selection", async () => {
+    useSettingsApi();
+    server.use(
+      http.get(`${API}/runtime-info`, () =>
+        HttpResponse.json({
+          llm_config: { provider: "auto", model: "", base_url: "", non_thinking: true },
+          genie_npu: { available: false, bundle_dir: "" },
+          local_servers: {},
+          onnx_runtime: { installed: false, available_providers: [], selected_priority: ["CPUExecutionProvider"] },
+          torch_accelerators: { cuda: false, mps: false },
+        })
+      ),
+      http.get(`${API}/runtime-models`, ({ request }) => {
+        const url = new URL(request.url);
+        const provider = url.searchParams.get("provider");
+        if (provider === "llamacpp") {
+          return HttpResponse.json({
+            success: true,
+            provider: "llamacpp",
+            available: true,
+            models: ["phi4-mini-q4.gguf", "qwen2.5-7b-q4.gguf"],
+          });
+        }
+        return HttpResponse.json({ success: true, provider, available: false, models: [] });
+      })
+    );
+
+    const { user } = await renderSettings();
+    await user.click(screen.getByText("AI Runtime"));
+    await screen.findByLabelText("Provider");
+
+    await user.selectOptions(screen.getByLabelText("Provider"), "llamacpp");
+    await screen.findByRole("option", { name: "phi4-mini-q4.gguf" });
+    await user.selectOptions(screen.getByLabelText("Detected Models"), "phi4-mini-q4.gguf");
+
+    expect(screen.getByLabelText("Model")).toHaveValue("phi4-mini-q4.gguf");
+  });
+
+  it("tests the runtime connection via POST /api/runtime-test and renders latency", async () => {
+    useSettingsApi();
+    const testRequests = [];
+    server.use(
+      http.get(`${API}/runtime-info`, () =>
+        HttpResponse.json({
+          llm_config: { provider: "ollama", model: "phi4-mini", base_url: "", non_thinking: true },
+          genie_npu: { available: false, bundle_dir: "" },
+          local_servers: { ollama: { available: true, models: ["phi4-mini"] } },
+          onnx_runtime: { installed: false, available_providers: [], selected_priority: ["CPUExecutionProvider"] },
+          torch_accelerators: { cuda: false, mps: false },
+        })
+      ),
+      http.post(`${API}/runtime-test`, async ({ request }) => {
+        testRequests.push(await request.json());
+        return HttpResponse.json({
+          success: true,
+          provider: "ollama",
+          model: "phi4-mini",
+          latency_ms: 312,
+          reply: "OK",
+        });
+      })
+    );
+
+    const { user } = await renderSettings();
+    await user.click(screen.getByText("AI Runtime"));
+    await screen.findByRole("button", { name: /test connection/i });
+
+    await user.click(screen.getByRole("button", { name: /test connection/i }));
+
+    expect(await screen.findByText(/Connected: ollama \/ phi4-mini \(312 ms\) — OK/)).toBeInTheDocument();
+    expect(testRequests).toEqual([
+      { provider: "ollama", model: "phi4-mini", base_url: "", non_thinking: true },
+    ]);
+  });
 });
