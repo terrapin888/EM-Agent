@@ -1,3 +1,1 @@
-from ai.models import AIModels
-
-__all__ = ["AIModels"]
+"""AI/ML package (models, ONNX providers, LLM router, prompt templates)."""
