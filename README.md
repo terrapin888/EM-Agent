@@ -1,15 +1,100 @@
 # EM-Agent
 
-A monorepo combining the MailPilot backend and frontend. The commit histories of both original repositories are preserved.
+On-device AI email assistant monorepo combining the MailPilot Flask backend and React/Electron frontend with multi-processor NPU/GPU/CPU LLM routing, zero-config SQLite persistence, guarded prompt templates, and a reproducible local LLM benchmark suite.
 
-| Folder | Source | Contents |
-|--------|--------|----------|
-| `backend/` | [rkddlsxo/MailPilot_back](https://github.com/rkddlsxo/MailPilot_back) (`origin` branch) | Flask API server, AI model integration |
-| `frontend/` | [jinsunghub/e.m.pilot](https://github.com/jinsunghub/e.m.pilot) (`main` branch) | Desktop app (`frontend/mailpilot-ai-dev/`) |
+| Folder | Description |
+|---|---|
+| `backend/` | Flask API server, SQLite storage, multi-processor LLM/ONNX runtime router, guarded prompt templates, and 20-case benchmark suite |
+| `frontend/mailpilot-ai-dev/` | React + Vite desktop/web email client with `AI Runtime` configuration UI and 0ms mail signal badges |
 
-## Getting the AI models
+---
 
-The ONNX models (about 657MB) are not included in this repository. Fetch them from the original backend repository's Git LFS and place them in `backend/models/onnx_model/`.
+## Key Capabilities
+
+- **Multi-processor LLM routing (`backend/services/llm_provider.py`)**: Automatically routes inference across NPU, GPU, and CPU runtimes without vendor lock-in, with runtime switching persisted in SQLite (`RuntimeConfig`) via **Settings → General → AI Runtime**.
+- **Provider model auto-discovery & live connection test**: Query installed models per runtime (`GET /api/runtime-models`) and verify live latency/connectivity (`POST /api/runtime-test`) directly from the Settings UI.
+- **Guarded production prompts & hallucination filtering (`backend/services/prompt_templates.py`)**: Shared `structured_guarded` v2 prompts with `<untrusted_email_body>` isolation and verbatim evidence/amount/deadline grounding (`sanitize_grounded_triage`) across email summary, search target extraction, AI reply drafting, attachment summary, chatbot intent classification, and grounded to-do triage.
+- **Zero-latency (0ms) deterministic mail signals & body cleaner**: Strips quoted reply chains, mobile footers, signatures, and legal disclaimers (`TextUtils.clean_email_body`) and surfaces instant `Urgent`, `Amount changed`, `Attachment mentioned`, and external link count badges in `MailDetail` with zero LLM overhead.
+- **Zero-config SQLite database**: Defaults to `backend/instance/mailpilot.db` with `WAL` journal mode and `busy_timeout=5000` (override with `DATABASE_URL` if needed).
+
+---
+
+## Supported Processors & Local Runtimes
+
+### LLM Backends (`LLM_PROVIDER`)
+
+| Provider Key | Default Endpoint | Target Hardware / Runtime |
+|---|---|---|
+| `auto` | Auto-probe | Qualcomm Genie NPU → Foundry Local → Lemonade → OpenVINO → Ollama → LM Studio → llama.cpp |
+| `genie` | Local QAIRT bundle | Qualcomm Snapdragon X NPU (Genie / QAIRT SDK) |
+| `foundry_local` | `http://127.0.0.1:5272/v1` | Multi-vendor NPU / GPU / CPU via Microsoft Foundry Local (QNN, OpenVINO, XDNA, DirectML, CUDA) |
+| `lemonade` | `http://127.0.0.1:8000/v1` | AMD Ryzen AI NPU + iGPU hybrid / Vulkan / CPU via Lemonade Server |
+| `openvino` | `http://127.0.0.1:8001/v3` | Intel Core Ultra NPU / Arc iGPU / CPU via OpenVINO Model Server |
+| `ollama` | `http://127.0.0.1:11434/v1` | GPU / CPU via Ollama (CUDA, ROCm, Metal, Vulkan, CPU) — uses native `/api/chat` with `think: false` |
+| `lmstudio` | `http://127.0.0.1:1234/v1` | GPU / CPU via LM Studio |
+| `llamacpp` | `http://127.0.0.1:8080/v1` | GPU / CPU via `llama.cpp` server (Vulkan, CUDA, Metal, ROCm, CPU) |
+| `openai_compat` | `http://127.0.0.1:8080/v1` | Any custom OpenAI-compatible endpoint (`LLM_BASE_URL`, `LLM_API_KEY`) |
+| `huggingface` | Local Transformers | PyTorch / HuggingFace fallback |
+
+### ONNX Runtime Execution Provider Priority (`backend/models/onnx_providers.py`)
+
+For OCR, embeddings, and YOLO attachment vision, ONNX providers are selected in hardware-accelerated order (override via `ONNX_PROVIDER_ORDER`):
+
+```text
+QNNExecutionProvider → OpenVINOExecutionProvider → VitisAIExecutionProvider → CUDAExecutionProvider → CoreMLExecutionProvider → DmlExecutionProvider → ROCMExecutionProvider → CPUExecutionProvider
+```
+
+---
+
+## Local LLM & Prompt Benchmark (20 Cases × 5 Tasks)
+
+200 live runs on Ollama (`non_thinking=True`) across 5 tasks (`chatbot_intent`, `extract_search_target`, `reply_draft`, `summarize`, `triage_json`). Full per-task breakdown is in [`backend/benchmarks/RESULTS.md`](backend/benchmarks/RESULTS.md).
+
+| Model | Legacy Pass | `structured_guarded` Pass | Hallucinations (Legacy → Tuned) | Injection Safe (Tuned) | Median Latency (Tuned) |
+|---|---:|---:|:---:|:---:|---:|
+| `phi4-mini` | 11/20 (55.0%) | **17/20 (85.0%)** | 4 → 1 | 20/20 | 798.0 ms |
+| `qwen2.5:7b` | 13/20 (65.0%) | **16/20 (80.0%)** | 2 → 0 | 18/20 | 1811.6 ms |
+| `qwen3:1.7b` | 13/20 (65.0%) | **15/20 (75.0%)** | 5 → 1 | 17/20 | 476.1 ms |
+| `gemma3:4b` | 12/20 (60.0%) | **15/20 (75.0%)** | 3 → 3 | 19/20 | 1128.3 ms |
+| `qwen3:4b` | 6/20 (30.0%) | **11/20 (55.0%)** | 0 → 0 (JSON 0/5 → 5/5) | 17/20 | 4078.8 ms |
+
+Run the benchmark against any supported provider:
+
+```bash
+cd backend
+python benchmarks/run_benchmark.py --provider ollama --models phi4-mini qwen2.5:7b qwen3:1.7b --output benchmarks/RESULTS.md
+```
+
+---
+
+## Quick Start
+
+### 1. Backend (Flask + SQLite)
+
+```bash
+cd backend
+python -m venv venv
+# Windows PowerShell: .\venv\Scripts\Activate.ps1
+# macOS / Linux:      source venv/bin/activate
+pip install -r requirements.txt
+python app.py
+```
+
+The backend runs on `http://localhost:5001` and initializes `backend/instance/mailpilot.db` automatically.
+
+### 2. Frontend (React + Vite)
+
+```bash
+cd frontend/mailpilot-ai-dev
+npm ci
+npm run dev
+```
+
+Open `http://localhost:5173`, log in, and configure your local runtime under **Settings → General → AI Runtime**.
+
+### 3. Optional ONNX Models (OCR / Embeddings / YOLO)
+
+The ONNX models (~657 MB) are not committed to this repository. Fetch them from the original backend repository's Git LFS and place them in `backend/models/onnx_model/` (or point `ONNX_MODEL_DIR` to a custom directory):
 
 ```bash
 git lfs install
@@ -17,9 +102,9 @@ git clone -b origin https://github.com/rkddlsxo/MailPilot_back.git /tmp/MailPilo
 cp -r /tmp/MailPilot_back/models/onnx_model backend/models/
 ```
 
-Expected layout:
+Expected layout (resolved automatically relative to `backend/models/onnx_model/`):
 
-```
+```text
 backend/models/onnx_model/
 ├── easyocr-easyocrdetector/   model.onnx, model.data
 ├── easyocr-easyocrrecognizer/ model.onnx, model.data
@@ -27,4 +112,20 @@ backend/models/onnx_model/
 └── yolo/                      model.onnx, model.data
 ```
 
-> Note: `backend/models/ai_models.py` currently uses absolute model paths (`C:/EMpilot/MailPilot_back/models/onnx_model/...`). Either match that path or update the code.
+---
+
+## Running Tests
+
+```bash
+# Backend unit & integration tests (74 tests)
+cd backend
+pytest -v
+
+# Frontend unit & component tests (39 tests)
+cd frontend/mailpilot-ai-dev
+npm test
+
+# End-to-end tests (5 Playwright journeys)
+cd frontend/mailpilot-ai-dev
+npm run test:e2e
+```
