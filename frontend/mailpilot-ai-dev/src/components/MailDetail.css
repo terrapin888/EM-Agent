@@ -299,3 +299,39 @@
     gap: 12px;
   }
 }
+
+.signal-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  align-items: center;
+}
+
+.signal-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.signal-badge.urgent {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.signal-badge.revision {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.signal-badge.attachment {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.signal-badge.links {
+  background: #ede9fe;
+  color: #5b21b6;
+}

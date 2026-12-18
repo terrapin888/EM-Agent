@@ -13,10 +13,17 @@ from services.email_service import EmailService
 from services.attachment_service import AttachmentService
 from services.todo_service import TodoService
 from services.chatbot_service import ChatbotService
-from services.llm_provider import VALID_PROVIDERS, detect_runtime_capabilities, set_runtime_override
+from services.llm_provider import (
+    VALID_PROVIDERS,
+    detect_runtime_capabilities,
+    load_runtime_override_from_db,
+    save_runtime_override_to_db,
+    set_runtime_override,
+)
 from services.reply_service import ReplyService
 
 # Route imports
+from routes.agent_routes import create_agent_routes
 from routes.auth_routes import create_auth_routes
 from routes.email_routes import create_email_routes
 from routes.todo_routes import create_todo_routes
@@ -46,6 +53,8 @@ def create_app():
 
      # Initialize SQLAlchemy
     db.init_app(app)
+    with app.app_context():
+        load_runtime_override_from_db()
     
     # CORS setup
     CORS(app, supports_credentials=True)
@@ -86,6 +95,9 @@ def create_app():
     
     mail_mgmt_routes = create_mail_management_routes()
     app.register_blueprint(mail_mgmt_routes)
+
+    agent_routes = create_agent_routes(session_manager)
+    app.register_blueprint(agent_routes)
     
     # Default route
     @app.route('/', methods=['GET'])
@@ -130,8 +142,10 @@ def create_app():
             base_url=data.get("base_url"),
             non_thinking=data.get("non_thinking"),
         )
+        persisted = save_runtime_override_to_db()
         return jsonify({
             "success": True,
+            "persisted": persisted,
             "runtime": detect_runtime_capabilities(probe_local_servers=not app.config.get("TESTING", False)),
         }), 200
     

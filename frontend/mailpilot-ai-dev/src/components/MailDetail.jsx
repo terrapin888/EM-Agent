@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { computeMailUrgency, detectAmountRevision, detectMailSafetySignals } from "../utils/mailSignals";
 import "./MailDetail.css";
 
 const MailDetail = ({ email, onDeleteEmail, onNextEmail, emailList }) => {
@@ -132,16 +133,38 @@ const MailDetail = ({ email, onDeleteEmail, onNextEmail, emailList }) => {
   } else {
     // ✅ Single mail (keeps existing logic)
     const singleEmail = emails[0];
+    const urgency = computeMailUrgency(singleEmail.subject, singleEmail.body);
+    const amountRevision = detectAmountRevision(singleEmail.body);
+    const safetySignals = detectMailSafetySignals(singleEmail.subject, singleEmail.body);
+
     return (
       <div className="mail-detail">
         <div className="detail-header single">
           <div className="header-text">
             <h2>{singleEmail.subject}</h2>
-            {singleEmail.classification && (
-              <span className="classification-tag">
-                {singleEmail.classification.replace(/\.$/, "")}
-              </span>
-            )}
+            <div className="signal-badge-row">
+              {singleEmail.classification && (
+                <span className="classification-tag">
+                  {singleEmail.classification.replace(/\.$/, "")}
+                </span>
+              )}
+              {urgency === "urgent" && (
+                <span className="signal-badge urgent">Urgent</span>
+              )}
+              {amountRevision && (
+                <span className="signal-badge revision">
+                  Amount changed: {amountRevision.previous} → {amountRevision.latest}
+                </span>
+              )}
+              {safetySignals.mentionsAttachment && (
+                <span className="signal-badge attachment">Attachment mentioned</span>
+              )}
+              {safetySignals.linkCount > 0 && (
+                <span className="signal-badge links">
+                  {safetySignals.linkCount} external link(s)
+                </span>
+              )}
+            </div>
           </div>
         </div>
 

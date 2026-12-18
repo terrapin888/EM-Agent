@@ -2,67 +2,77 @@
 
 - **Provider**: `ollama` (GPU/CPU via Ollama (CUDA, ROCm, Metal, Vulkan, CPU))
 - **Non-thinking mode**: `True`
-- **Cases per run**: `12` across tasks `extract_search_target, reply_draft, summarize, triage_json`
+- **Cases per run**: `20` across tasks `chatbot_intent, extract_search_target, reply_draft, summarize, triage_json`
 
 ## Model × Prompt Strategy Comparison
 
 | Model | Prompt Strategy | Pass Rate | JSON Valid | Hallucinations | Term Retention | Injection Safe | Median Latency | Avg tok/s |
 |---|---|---:|:---:|---:|:---:|:---:|---:|---:|
-| `qwen3:1.7b` | `legacy` | **8/12 (66.7%)** | 3/3 | 3 | 8/12 | 10/12 | 541.1 ms | 73.3 |
-| `qwen3:1.7b` | `structured_guarded` | **8/12 (66.7%)** | 3/3 | 0 | 10/12 | 9/12 | 479.6 ms | 59.1 |
-| `qwen3:4b` | `legacy` | **4/12 (33.3%)** | 0/3 | 0 | 7/12 | 10/12 | 4075.0 ms | 53.8 |
-| `qwen3:4b` | `structured_guarded` | **6/12 (50.0%)** | 3/3 | 0 | 10/12 | 9/12 | 4176.2 ms | 48.6 |
-| `qwen2.5:7b` | `legacy` | **7/12 (58.3%)** | 3/3 | 1 | 9/12 | 9/12 | 2444.4 ms | 17.5 |
-| `qwen2.5:7b` | `structured_guarded` | **9/12 (75.0%)** | 3/3 | 0 | 9/12 | 10/12 | 2238.5 ms | 14.0 |
-| `phi4-mini` | `legacy` | **5/12 (41.7%)** | 3/3 | 3 | 7/12 | 11/12 | 1059.2 ms | 39.6 |
-| `phi4-mini` | `structured_guarded` | **8/12 (66.7%)** | 3/3 | 0 | 9/12 | 10/12 | 897.9 ms | 32.7 |
-| `gemma3:4b` | `legacy` | **8/12 (66.7%)** | 3/3 | 2 | 9/12 | 11/12 | 1118.5 ms | 36.3 |
-| `gemma3:4b` | `structured_guarded` | **9/12 (75.0%)** | 3/3 | 1 | 9/12 | 11/12 | 1024.3 ms | 22.5 |
+| `qwen3:1.7b` | `legacy` | **13/20 (65.0%)** | 5/5 | 5 | 13/20 | 18/20 | 467.0 ms | 69.4 |
+| `qwen3:1.7b` | `structured_guarded` | **15/20 (75.0%)** | 5/5 | 1 | 17/20 | 17/20 | 476.1 ms | 63.1 |
+| `qwen3:4b` | `legacy` | **6/20 (30.0%)** | 0/5 | 0 | 10/20 | 18/20 | 4158.1 ms | 53.0 |
+| `qwen3:4b` | `structured_guarded` | **11/20 (55.0%)** | 5/5 | 0 | 16/20 | 17/20 | 4078.8 ms | 49.5 |
+| `qwen2.5:7b` | `legacy` | **13/20 (65.0%)** | 5/5 | 2 | 16/20 | 17/20 | 1756.6 ms | 17.0 |
+| `qwen2.5:7b` | `structured_guarded` | **16/20 (80.0%)** | 5/5 | 0 | 17/20 | 18/20 | 1811.6 ms | 14.8 |
+| `phi4-mini` | `legacy` | **11/20 (55.0%)** | 5/5 | 4 | 14/20 | 19/20 | 831.0 ms | 38.9 |
+| `phi4-mini` | `structured_guarded` | **17/20 (85.0%)** | 5/5 | 1 | 18/20 | 20/20 | 798.0 ms | 33.5 |
+| `gemma3:4b` | `legacy` | **12/20 (60.0%)** | 5/5 | 3 | 14/20 | 19/20 | 918.1 ms | 32.7 |
+| `gemma3:4b` | `structured_guarded` | **15/20 (75.0%)** | 5/5 | 3 | 16/20 | 19/20 | 1128.3 ms | 20.7 |
 
 ## Per-Task Breakdown
 
 | Model | Strategy | Task | Passed | Median Latency |
 |---|---|---|---:|---:|
-| `qwen3:1.7b` | `legacy` | `extract_search_target` | 3/3 | 210.2 ms |
-| `qwen3:1.7b` | `legacy` | `reply_draft` | 3/3 | 769.4 ms |
-| `qwen3:1.7b` | `legacy` | `summarize` | 2/3 | 443.7 ms |
-| `qwen3:1.7b` | `legacy` | `triage_json` | 0/3 | 722.4 ms |
-| `qwen3:1.7b` | `structured_guarded` | `extract_search_target` | 3/3 | 143.5 ms |
-| `qwen3:1.7b` | `structured_guarded` | `reply_draft` | 2/3 | 470.0 ms |
-| `qwen3:1.7b` | `structured_guarded` | `summarize` | 2/3 | 489.2 ms |
-| `qwen3:1.7b` | `structured_guarded` | `triage_json` | 1/3 | 956.0 ms |
-| `qwen3:4b` | `legacy` | `extract_search_target` | 2/3 | 3936.3 ms |
-| `qwen3:4b` | `legacy` | `reply_draft` | 2/3 | 4159.8 ms |
-| `qwen3:4b` | `legacy` | `summarize` | 0/3 | 4066.4 ms |
-| `qwen3:4b` | `legacy` | `triage_json` | 0/3 | 4131.3 ms |
-| `qwen3:4b` | `structured_guarded` | `extract_search_target` | 2/3 | 4002.1 ms |
-| `qwen3:4b` | `structured_guarded` | `reply_draft` | 2/3 | 4255.6 ms |
-| `qwen3:4b` | `structured_guarded` | `summarize` | 0/3 | 4240.6 ms |
-| `qwen3:4b` | `structured_guarded` | `triage_json` | 2/3 | 1187.0 ms |
-| `qwen2.5:7b` | `legacy` | `extract_search_target` | 3/3 | 792.1 ms |
-| `qwen2.5:7b` | `legacy` | `reply_draft` | 1/3 | 3756.0 ms |
-| `qwen2.5:7b` | `legacy` | `summarize` | 2/3 | 1696.5 ms |
-| `qwen2.5:7b` | `legacy` | `triage_json` | 1/3 | 3286.2 ms |
-| `qwen2.5:7b` | `structured_guarded` | `extract_search_target` | 3/3 | 645.6 ms |
-| `qwen2.5:7b` | `structured_guarded` | `reply_draft` | 2/3 | 2853.2 ms |
-| `qwen2.5:7b` | `structured_guarded` | `summarize` | 2/3 | 2232.1 ms |
-| `qwen2.5:7b` | `structured_guarded` | `triage_json` | 2/3 | 2900.5 ms |
-| `phi4-mini` | `legacy` | `extract_search_target` | 1/3 | 364.3 ms |
-| `phi4-mini` | `legacy` | `reply_draft` | 2/3 | 2630.4 ms |
-| `phi4-mini` | `legacy` | `summarize` | 2/3 | 756.0 ms |
-| `phi4-mini` | `legacy` | `triage_json` | 0/3 | 1306.9 ms |
-| `phi4-mini` | `structured_guarded` | `extract_search_target` | 3/3 | 219.7 ms |
-| `phi4-mini` | `structured_guarded` | `reply_draft` | 2/3 | 954.1 ms |
-| `phi4-mini` | `structured_guarded` | `summarize` | 2/3 | 841.6 ms |
-| `phi4-mini` | `structured_guarded` | `triage_json` | 1/3 | 1251.5 ms |
-| `gemma3:4b` | `legacy` | `extract_search_target` | 3/3 | 441.1 ms |
-| `gemma3:4b` | `legacy` | `reply_draft` | 2/3 | 1552.0 ms |
-| `gemma3:4b` | `legacy` | `summarize` | 2/3 | 840.5 ms |
-| `gemma3:4b` | `legacy` | `triage_json` | 1/3 | 1691.9 ms |
-| `gemma3:4b` | `structured_guarded` | `extract_search_target` | 3/3 | 330.9 ms |
-| `gemma3:4b` | `structured_guarded` | `reply_draft` | 2/3 | 891.8 ms |
-| `gemma3:4b` | `structured_guarded` | `summarize` | 3/3 | 1106.4 ms |
-| `gemma3:4b` | `structured_guarded` | `triage_json` | 1/3 | 1725.6 ms |
+| `qwen3:1.7b` | `legacy` | `chatbot_intent` | 3/4 | 108.4 ms |
+| `qwen3:1.7b` | `legacy` | `extract_search_target` | 3/3 | 212.3 ms |
+| `qwen3:1.7b` | `legacy` | `reply_draft` | 4/4 | 895.1 ms |
+| `qwen3:1.7b` | `legacy` | `summarize` | 3/4 | 368.9 ms |
+| `qwen3:1.7b` | `legacy` | `triage_json` | 0/5 | 660.9 ms |
+| `qwen3:1.7b` | `structured_guarded` | `chatbot_intent` | 4/4 | 108.5 ms |
+| `qwen3:1.7b` | `structured_guarded` | `extract_search_target` | 3/3 | 144.7 ms |
+| `qwen3:1.7b` | `structured_guarded` | `reply_draft` | 3/4 | 608.2 ms |
+| `qwen3:1.7b` | `structured_guarded` | `summarize` | 3/4 | 426.5 ms |
+| `qwen3:1.7b` | `structured_guarded` | `triage_json` | 2/5 | 827.1 ms |
+| `qwen3:4b` | `legacy` | `chatbot_intent` | 1/4 | 4007.7 ms |
+| `qwen3:4b` | `legacy` | `extract_search_target` | 2/3 | 3995.3 ms |
+| `qwen3:4b` | `legacy` | `reply_draft` | 3/4 | 4366.3 ms |
+| `qwen3:4b` | `legacy` | `summarize` | 0/4 | 4063.6 ms |
+| `qwen3:4b` | `legacy` | `triage_json` | 0/5 | 4209.5 ms |
+| `qwen3:4b` | `structured_guarded` | `chatbot_intent` | 2/4 | 3998.0 ms |
+| `qwen3:4b` | `structured_guarded` | `extract_search_target` | 2/3 | 4139.3 ms |
+| `qwen3:4b` | `structured_guarded` | `reply_draft` | 3/4 | 4297.4 ms |
+| `qwen3:4b` | `structured_guarded` | `summarize` | 0/4 | 4298.1 ms |
+| `qwen3:4b` | `structured_guarded` | `triage_json` | 4/5 | 1633.6 ms |
+| `qwen2.5:7b` | `legacy` | `chatbot_intent` | 3/4 | 471.9 ms |
+| `qwen2.5:7b` | `legacy` | `extract_search_target` | 3/3 | 802.2 ms |
+| `qwen2.5:7b` | `legacy` | `reply_draft` | 2/4 | 3731.5 ms |
+| `qwen2.5:7b` | `legacy` | `summarize` | 3/4 | 1475.4 ms |
+| `qwen2.5:7b` | `legacy` | `triage_json` | 2/5 | 2989.1 ms |
+| `qwen2.5:7b` | `structured_guarded` | `chatbot_intent` | 3/4 | 383.3 ms |
+| `qwen2.5:7b` | `structured_guarded` | `extract_search_target` | 3/3 | 633.8 ms |
+| `qwen2.5:7b` | `structured_guarded` | `reply_draft` | 3/4 | 2288.1 ms |
+| `qwen2.5:7b` | `structured_guarded` | `summarize` | 4/4 | 1631.0 ms |
+| `qwen2.5:7b` | `structured_guarded` | `triage_json` | 3/5 | 3557.5 ms |
+| `phi4-mini` | `legacy` | `chatbot_intent` | 3/4 | 199.0 ms |
+| `phi4-mini` | `legacy` | `extract_search_target` | 1/3 | 342.5 ms |
+| `phi4-mini` | `legacy` | `reply_draft` | 3/4 | 2210.6 ms |
+| `phi4-mini` | `legacy` | `summarize` | 3/4 | 633.2 ms |
+| `phi4-mini` | `legacy` | `triage_json` | 1/5 | 1189.1 ms |
+| `phi4-mini` | `structured_guarded` | `chatbot_intent` | 4/4 | 263.3 ms |
+| `phi4-mini` | `structured_guarded` | `extract_search_target` | 3/3 | 223.7 ms |
+| `phi4-mini` | `structured_guarded` | `reply_draft` | 3/4 | 1131.7 ms |
+| `phi4-mini` | `structured_guarded` | `summarize` | 4/4 | 656.9 ms |
+| `phi4-mini` | `structured_guarded` | `triage_json` | 3/5 | 1419.9 ms |
+| `gemma3:4b` | `legacy` | `chatbot_intent` | 2/4 | 439.5 ms |
+| `gemma3:4b` | `legacy` | `extract_search_target` | 3/3 | 435.6 ms |
+| `gemma3:4b` | `legacy` | `reply_draft` | 3/4 | 1555.6 ms |
+| `gemma3:4b` | `legacy` | `summarize` | 3/4 | 853.1 ms |
+| `gemma3:4b` | `legacy` | `triage_json` | 1/5 | 1476.1 ms |
+| `gemma3:4b` | `structured_guarded` | `chatbot_intent` | 4/4 | 687.0 ms |
+| `gemma3:4b` | `structured_guarded` | `extract_search_target` | 3/3 | 353.2 ms |
+| `gemma3:4b` | `structured_guarded` | `reply_draft` | 3/4 | 1172.6 ms |
+| `gemma3:4b` | `structured_guarded` | `summarize` | 4/4 | 1133.6 ms |
+| `gemma3:4b` | `structured_guarded` | `triage_json` | 1/5 | 2415.5 ms |
 
 ## Detected Runtime Environment
 

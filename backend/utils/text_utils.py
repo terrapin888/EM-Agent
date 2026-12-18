@@ -60,3 +60,45 @@ class TextUtils:
         if len(text) <= max_length:
             return text
         return text[:max_length-len(suffix)] + suffix
+
+    @staticmethod
+    def clean_email_body(body, max_chars=4000):
+        """Strip reply quote chains, standard mobile/email signatures, and confidentiality disclaimers."""
+        if not body or not isinstance(body, str):
+            return ""
+
+        text = body.replace("\r\n", "\n").replace("\r", "\n")
+
+        # Cut off standard reply dividers
+        quote_markers = [
+            re.compile(r"^\s*-{2,}\s*Original Message\s*-{2,}\s*$", re.IGNORECASE | re.MULTILINE),
+            re.compile(r"^\s*On .+ wrote:\s*$", re.IGNORECASE | re.MULTILINE),
+            re.compile(r"^\s*From:\s+.+\n\s*Sent:\s+.+$", re.IGNORECASE | re.MULTILINE),
+        ]
+        for marker in quote_markers:
+            m = marker.search(text)
+            if m and m.start() > 0:
+                text = text[:m.start()]
+
+        # Strip '>' quoted lines and trailing standard signature / disclaimer blocks
+        lines = []
+        sig_pattern = re.compile(
+            r"^\s*(--\s*$|Sent from my (iPhone|iPad|Android|Galaxy)|"
+            r"(Best|Kind|Warm)\s+regards,?\s*$|Sincerely,?\s*$|"
+            r"CONFIDENTIALITY NOTICE:|This email and any attachments are confidential)",
+            re.IGNORECASE,
+        )
+        for line in text.splitlines():
+            if line.lstrip().startswith(">"):
+                continue
+            if sig_pattern.match(line):
+                break
+            lines.append(line)
+
+        cleaned = "\n".join(lines).strip()
+        # Fall back to trimmed original if stripping removed everything
+        if not cleaned:
+            cleaned = body.strip()
+        if max_chars and len(cleaned) > max_chars:
+            cleaned = cleaned[:max_chars].rstrip()
+        return cleaned

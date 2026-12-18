@@ -9,6 +9,7 @@ from services.genie_qwen import (
     _sanitize_for_prompt,
 )
 from services.llm_provider import LLMUnavailableError, get_llm_router
+from utils.text_utils import TextUtils
 
 
 def _parse_search_target(text):
@@ -975,7 +976,8 @@ def extract_search_target_with_qwen(text, ai_models):
 def _summarize_with_qwen(text, ai_models):
     """Summarize email via LLMRouter (Genie NPU / local runtimes), then HF Qwen, then excerpt."""
     try:
-        snippet = _sanitize_for_prompt((text or "")[:1200])
+        cleaned = TextUtils.clean_email_body(text or "", max_chars=1200)
+        snippet = _sanitize_for_prompt(cleaned)
         if snippet:
             router = get_llm_router()
             resp = router.chat(
