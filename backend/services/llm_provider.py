@@ -36,7 +36,9 @@ VALID_PROVIDERS: frozenset[str] = frozenset({
     "ollama",
     "foundry_local",
     "lemonade",
+    "openvino",
     "lmstudio",
+    "llamacpp",
     "openai_compat",
     "huggingface",
 })
@@ -84,7 +86,7 @@ def save_runtime_override_to_db() -> bool:
         from models.db import db
         from models.tables import RuntimeConfig
 
-        row = RuntimeConfig.query.get(1)
+        row = db.session.get(RuntimeConfig, 1)
         if row is None:
             row = RuntimeConfig(id=1)
             db.session.add(row)
@@ -105,9 +107,10 @@ def save_runtime_override_to_db() -> bool:
 def load_runtime_override_from_db() -> dict[str, Any] | None:
     """Load persisted RuntimeConfig (id=1) into memory when DB and table exist."""
     try:
+        from models.db import db
         from models.tables import RuntimeConfig
 
-        row = RuntimeConfig.query.get(1)
+        row = db.session.get(RuntimeConfig, 1)
         if row is None:
             return None
         return set_runtime_override(
@@ -135,10 +138,20 @@ RUNTIME_PRESETS: dict[str, dict[str, str]] = {
         "default_model": "Qwen2.5-7B-Instruct-Hybrid",
         "processor_hint": "AMD Ryzen AI NPU + iGPU hybrid / CPU via Lemonade Server",
     },
+    "openvino": {
+        "base_url": "http://127.0.0.1:8001/v3",
+        "default_model": "Qwen/Qwen2.5-7B-Instruct",
+        "processor_hint": "Intel Core Ultra NPU / Arc iGPU / CPU via OpenVINO Model Server",
+    },
     "lmstudio": {
         "base_url": "http://127.0.0.1:1234/v1",
         "default_model": "local-model",
-        "processor_hint": "GPU/CPU via LM Studio / llama.cpp",
+        "processor_hint": "GPU/CPU via LM Studio",
+    },
+    "llamacpp": {
+        "base_url": "http://127.0.0.1:8080/v1",
+        "default_model": "local-model",
+        "processor_hint": "GPU/CPU via llama.cpp server (Vulkan, CUDA, Metal, ROCm, CPU)",
     },
     "openai_compat": {
         "base_url": "http://127.0.0.1:8080/v1",
@@ -147,7 +160,14 @@ RUNTIME_PRESETS: dict[str, dict[str, str]] = {
     },
 }
 
-_AUTO_LOCAL_ORDER: tuple[str, ...] = ("foundry_local", "lemonade", "ollama", "lmstudio")
+_AUTO_LOCAL_ORDER: tuple[str, ...] = (
+    "foundry_local",
+    "lemonade",
+    "openvino",
+    "ollama",
+    "lmstudio",
+    "llamacpp",
+)
 
 
 class LLMUnavailableError(RuntimeError):
@@ -698,3 +718,131 @@ def detect_runtime_capabilities(probe_local_servers: bool = True) -> dict[str, A
         "onnx_runtime": describe_onnx_runtime(),
         "torch_accelerators": _detect_torch_accelerators(),
     }
+
+
+def discover_provider_models(
+    provider: str = "auto",
+    base_url: str = "",
+    *,
+    timeout: float = 0.6,
+) -> dict[str, Any]:
+    """Probe a specific runtime provider (or all local servers in auto mode) for installed models."""
+    normalized = (provider or "auto").strip().lower()
+    if normalized not in VALID_PROVIDERS:
+        raise ValueError(f"Unsupported provider: {provider}")
+
+    override_url = (base_url or "").strip()
+
+    if normalized == "genie":
+        genie = GenieNPUProvider()
+        avail = genie.is_available()
+        return {
+            "provider": "genie",
+            "base_url": genie.bundle_dir,
+            "available": avail,
+            "models": ["qwen2.5-7b-genie"] if avail else [],
+            "processor_hint": genie.processor_hint,
+        }
+
+    if normalized == "huggingface":
+        return {
+            "provider": "huggingface",
+            "base_url": "",
+            "available": True,
+            "models": ["Qwen/Qwen2.5-1.5B-Instruct"],
+            "processor_hint": "Local PyTorch / Transformers fallback",
+        }
+
+    if normalized == "auto":
+        models: list[str] = []
+        any_avail = False
+        if not _env_flag("LLM_DISABLE_AUTO_PROBE", False):
+            for preset_name in _AUTO_LOCAL_ORDER:
+                preset = RUNTIME_PRESETS[preset_name]
+                client = OpenAICompatibleProvider(preset_name, preset["base_url"], preset["default_model"])
+                if client.is_available(timeout=min(timeout, 0.35)):
+                    any_avail = True
+                    for m in client.list_models(timeout=timeout):
+                        if m not in models:
+                            models.append(m)
+        genie = GenieNPUProvider()
+        if genie.is_available():
+            any_avail = True
+            if "qwen2.5-7b-genie" not in models:
+                models.insert(0, "qwen2.5-7b-genie")
+        return {
+            "provider": "auto",
+            "base_url": override_url,
+            "available": any_avail,
+            "models": models,
+            "processor_hint": "Auto (Genie NPU -> Foundry Local / Lemonade / OpenVINO / Ollama / LM Studio / llama.cpp)",
+        }
+
+    preset = RUNTIME_PRESETS[normalized]
+    target_url = (override_url or preset["base_url"]).rstrip("/")
+    client = OpenAICompatibleProvider(
+        normalized,
+        target_url,
+        preset["default_model"],
+        api_key=os.getenv("LLM_API_KEY", "local"),
+        processor_hint=preset["processor_hint"],
+    )
+    available = client.is_available(timeout=timeout)
+    models = client.list_models(timeout=timeout) if available else []
+    return {
+        "provider": normalized,
+        "base_url": target_url,
+        "available": available,
+        "models": models,
+        "processor_hint": preset["processor_hint"],
+    }
+
+
+def test_runtime_connection(
+    *,
+    provider: str | None = None,
+    model: str | None = None,
+    base_url: str | None = None,
+    non_thinking: bool | None = None,
+    timeout_sec: float = 15.0,
+) -> dict[str, Any]:
+    """Run a lightweight 1-line completion test against the requested runtime configuration."""
+    if provider is not None:
+        normalized = str(provider).strip().lower()
+        if normalized not in VALID_PROVIDERS:
+            raise ValueError(f"Unsupported provider: {provider}")
+        provider = normalized
+
+    router = LLMRouter(
+        provider=provider,
+        model=model,
+        base_url=base_url,
+        non_thinking=non_thinking,
+        cache_size=0,
+        timeout_sec=timeout_sec,
+    )
+    try:
+        resp = router.chat(
+            [
+                {"role": "system", "content": "Reply with exactly: OK"},
+                {"role": "user", "content": "Health check ping."},
+            ],
+            temperature=0.0,
+            max_tokens=16,
+            timeout_sec=timeout_sec,
+        )
+        return {
+            "success": True,
+            "provider": resp.provider,
+            "model": resp.model,
+            "latency_ms": resp.latency_ms,
+            "processor_hint": resp.processor_hint,
+            "reply": (resp.text or "").strip()[:120],
+        }
+    except Exception as exc:
+        return {
+            "success": False,
+            "provider": router.provider_mode,
+            "model": router.model,
+            "error": str(exc),
+        }

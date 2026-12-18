@@ -16,9 +16,11 @@ from services.chatbot_service import ChatbotService
 from services.llm_provider import (
     VALID_PROVIDERS,
     detect_runtime_capabilities,
+    discover_provider_models,
     load_runtime_override_from_db,
     save_runtime_override_to_db,
     set_runtime_override,
+    test_runtime_connection,
 )
 from services.reply_service import ReplyService
 
@@ -144,6 +146,44 @@ def create_app():
             "persisted": persisted,
             "runtime": detect_runtime_capabilities(probe_local_servers=not app.config.get("TESTING", False)),
         }), 200
+
+    @app.route('/api/runtime-models', methods=['GET'])
+    def runtime_models():
+        """Discover installed/loaded models for a specific local LLM provider."""
+        from flask import request
+
+        provider = (request.args.get("provider") or "auto").strip().lower()
+        base_url = (request.args.get("base_url") or "").strip()
+        if provider not in VALID_PROVIDERS:
+            return jsonify({"success": False, "error": f"Unsupported provider: {provider}"}), 400
+        try:
+            info = discover_provider_models(provider=provider, base_url=base_url)
+            return jsonify({"success": True, **info}), 200
+        except Exception as exc:
+            return jsonify({"success": False, "error": str(exc)}), 500
+
+    @app.route('/api/runtime-test', methods=['POST'])
+    def runtime_test():
+        """Execute a lightweight live completion check against the requested runtime."""
+        from flask import request
+
+        data = request.get_json(silent=True) or {}
+        if not isinstance(data, dict):
+            return jsonify({"success": False, "error": "Invalid JSON body."}), 400
+
+        provider = data.get("provider")
+        if provider is not None:
+            if not isinstance(provider, str) or provider.strip().lower() not in VALID_PROVIDERS:
+                return jsonify({"success": False, "error": f"Unsupported provider: {provider}"}), 400
+
+        result = test_runtime_connection(
+            provider=provider,
+            model=data.get("model"),
+            base_url=data.get("base_url"),
+            non_thinking=data.get("non_thinking"),
+        )
+        status_code = 200 if result.get("success") else 503
+        return jsonify(result), status_code
     
     @app.route('/api/test', methods=['POST'])
     def test():

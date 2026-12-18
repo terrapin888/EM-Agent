@@ -10,6 +10,10 @@ from datetime import datetime
 #0825 modified
 from services.genie_qwen import genie_analyze_intent, qwen_prompt_command, _ensure_utf8
 from services.llm_provider import LLMUnavailableError, get_llm_router
+from services.prompt_templates import (
+    build_chatbot_intent_messages,
+    build_grammar_correction_messages,
+)
 
 # Choose whether to use the Nomic API or ONNX
 USE_ONNX = True  # True: use ONNX model, False: use Nomic API
@@ -703,16 +707,7 @@ Answer with the intent in one word only (e.g. settings_control):"""
             try:
                 router = get_llm_router()
                 resp = router.chat(
-                    [
-                        {
-                            "role": "system",
-                            "content": (
-                                "You are a professional proofreader. Fix spelling, grammar, and spacing errors "
-                                "while preserving the original meaning. Respond with only the corrected text."
-                            ),
-                        },
-                        {"role": "user", "content": correction_text},
-                    ],
+                    build_grammar_correction_messages(correction_text),
                     temperature=0.2,
                     max_tokens=200,
                 )
@@ -1602,30 +1597,7 @@ Result:"""
         try:
             router = get_llm_router()
             resp = router.chat(
-                [
-                    {
-                        "role": "system",
-                        "content": (
-                            "Classify the intent of the user command.\n"
-                            "Respond in exact format: intent|<intent_type>\n"
-                            "Allowed intent types:\n"
-                            "- grammar_correction: grammar/spelling correction request\n"
-                            "- email_search: search mail by keyword\n"
-                            "- person_search: search mail from a specific person\n"
-                            "- email_statistics: mail count/statistics lookup\n"
-                            "- settings_control: change app settings\n"
-                            "- generate_ai_reply: generate AI reply\n\n"
-                            "Examples:\n"
-                            "\"Hello, please correct this\" -> intent|grammar_correction\n"
-                            "\"Find mails about the meeting\" -> intent|email_search\n"
-                            "\"Show mail from Mr. John Kim\" -> intent|person_search\n"
-                            "\"How many mails today?\" -> intent|email_statistics\n"
-                            "\"Change font size to 18\" -> intent|settings_control\n"
-                            "\"Generate a reply\" -> intent|generate_ai_reply"
-                        ),
-                    },
-                    {"role": "user", "content": (user_input or "").strip()},
-                ],
+                build_chatbot_intent_messages(user_input),
                 temperature=0.0,
                 max_tokens=32,
             )

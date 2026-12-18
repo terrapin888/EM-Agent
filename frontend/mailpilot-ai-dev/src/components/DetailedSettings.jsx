@@ -13,6 +13,10 @@ const DetailedSettings = ({ onClose }) => {
   const [runtimeLoading, setRuntimeLoading] = useState(false);
   const [runtimeSaving, setRuntimeSaving] = useState(false);
   const [runtimeStatus, setRuntimeStatus] = useState('');
+  const [providerModels, setProviderModels] = useState([]);
+  const [modelsLoading, setModelsLoading] = useState(false);
+  const [runtimeTesting, setRuntimeTesting] = useState(false);
+  const [runtimeTestResult, setRuntimeTestResult] = useState(null);
   const [runtimeForm, setRuntimeForm] = useState({
     provider: 'auto',
     model: '',
@@ -53,6 +57,48 @@ const DetailedSettings = ({ onClose }) => {
       setRuntimeStatus(`Failed to load runtime info: ${error.message}`);
     } finally {
       setRuntimeLoading(false);
+    }
+  };
+
+  const fetchProviderModels = async (provider, baseUrl = '') => {
+    setModelsLoading(true);
+    try {
+      const params = new URLSearchParams({ provider: provider || 'auto' });
+      if (baseUrl && baseUrl.trim()) {
+        params.set('base_url', baseUrl.trim());
+      }
+      const response = await fetch(`http://localhost:5001/api/runtime-models?${params.toString()}`, {
+        credentials: 'include'
+      });
+      const data = await response.json();
+      if (response.ok && Array.isArray(data?.models)) {
+        setProviderModels(data.models);
+      } else {
+        setProviderModels([]);
+      }
+    } catch (_error) {
+      setProviderModels([]);
+    } finally {
+      setModelsLoading(false);
+    }
+  };
+
+  const handleTestRuntime = async () => {
+    setRuntimeTesting(true);
+    setRuntimeTestResult(null);
+    try {
+      const response = await fetch('http://localhost:5001/api/runtime-test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(runtimeForm)
+      });
+      const data = await response.json();
+      setRuntimeTestResult(data);
+    } catch (error) {
+      setRuntimeTestResult({ success: false, error: error.message });
+    } finally {
+      setRuntimeTesting(false);
     }
   };
 
@@ -513,11 +559,11 @@ const DetailedSettings = ({ onClose }) => {
   const renderAiRuntimeSection = () => {
     const onnxProviders = runtimeInfo?.onnx_runtime?.selected_priority || ['CPUExecutionProvider'];
     const localServers = runtimeInfo?.local_servers || {};
-    const discoveredModels = Array.from(
-      new Set(
-        Object.values(localServers).flatMap(srv => (Array.isArray(srv?.models) ? srv.models : []))
-      )
-    );
+    const serverScopedModels =
+      runtimeForm.provider === 'auto'
+        ? Object.values(localServers).flatMap(srv => (Array.isArray(srv?.models) ? srv.models : []))
+        : (Array.isArray(localServers[runtimeForm.provider]?.models) ? localServers[runtimeForm.provider].models : []);
+    const discoveredModels = Array.from(new Set([...providerModels, ...serverScopedModels]));
 
     return (
       <div className="settings-sections">
@@ -565,17 +611,57 @@ const DetailedSettings = ({ onClose }) => {
               <select
                 id="ai-runtime-provider"
                 value={runtimeForm.provider}
-                onChange={(e) => setRuntimeForm(prev => ({ ...prev, provider: e.target.value }))}
+                onChange={(e) => {
+                  const nextProvider = e.target.value;
+                  setRuntimeForm(prev => ({ ...prev, provider: nextProvider }));
+                  setRuntimeTestResult(null);
+                  fetchProviderModels(nextProvider, runtimeForm.base_url);
+                }}
                 disabled={runtimeSaving}
               >
                 <option value="auto">Auto (Genie NPU → Local Runtimes)</option>
                 <option value="genie">Qualcomm Genie NPU</option>
                 <option value="foundry_local">Microsoft Foundry Local (QNN / OpenVINO / XDNA)</option>
                 <option value="lemonade">Lemonade Server (AMD Ryzen AI NPU + iGPU)</option>
+                <option value="openvino">OpenVINO Model Server (Intel NPU / iGPU / CPU)</option>
                 <option value="ollama">Ollama (GPU / CPU)</option>
-                <option value="lmstudio">LM Studio / llama.cpp</option>
+                <option value="lmstudio">LM Studio</option>
+                <option value="llamacpp">llama.cpp Server (Vulkan / CUDA / Metal / CPU)</option>
                 <option value="openai_compat">Custom OpenAI-Compatible Endpoint</option>
                 <option value="huggingface">HuggingFace Local Fallback</option>
+              </select>
+            </div>
+
+            <div className="setting-item">
+              <div className="list-header">
+                <label htmlFor="ai-runtime-model-select" className="setting-label">Detected Models</label>
+                <button
+                  type="button"
+                  className="btn-add"
+                  onClick={() => fetchProviderModels(runtimeForm.provider, runtimeForm.base_url)}
+                  disabled={modelsLoading || runtimeSaving}
+                >
+                  {modelsLoading ? 'Checking...' : 'Fetch Models'}
+                </button>
+              </div>
+              <select
+                id="ai-runtime-model-select"
+                value={discoveredModels.includes(runtimeForm.model) ? runtimeForm.model : ''}
+                onChange={(e) => {
+                  if (e.target.value) {
+                    setRuntimeForm(prev => ({ ...prev, model: e.target.value }));
+                  }
+                }}
+                disabled={runtimeSaving || discoveredModels.length === 0}
+              >
+                <option value="">
+                  {discoveredModels.length > 0
+                    ? `Select a detected model (${discoveredModels.length})`
+                    : 'No models detected for this provider'}
+                </option>
+                {discoveredModels.map(m => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
               </select>
             </div>
 
@@ -586,7 +672,7 @@ const DetailedSettings = ({ onClose }) => {
                 type="text"
                 list="ai-runtime-models"
                 value={runtimeForm.model}
-                placeholder="e.g. qwen2.5:7b, qwen3:4b"
+                placeholder="e.g. phi4-mini, qwen2.5:7b, qwen3:1.7b"
                 onChange={(e) => setRuntimeForm(prev => ({ ...prev, model: e.target.value }))}
                 disabled={runtimeSaving}
               />
@@ -623,15 +709,32 @@ const DetailedSettings = ({ onClose }) => {
             </div>
 
             <div className="setting-item">
-              <button
-                type="button"
-                className="btn-add"
-                onClick={handleApplyRuntime}
-                disabled={runtimeSaving}
-              >
-                {runtimeSaving ? 'Applying...' : 'Apply Runtime'}
-              </button>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn-add"
+                  onClick={handleApplyRuntime}
+                  disabled={runtimeSaving || runtimeTesting}
+                >
+                  {runtimeSaving ? 'Applying...' : 'Apply Runtime'}
+                </button>
+                <button
+                  type="button"
+                  className="btn-add"
+                  onClick={handleTestRuntime}
+                  disabled={runtimeTesting || runtimeSaving}
+                >
+                  {runtimeTesting ? 'Testing...' : 'Test Connection'}
+                </button>
+              </div>
               {runtimeStatus && <p className="setting-description">{runtimeStatus}</p>}
+              {runtimeTestResult && (
+                <p className="setting-description" role="status">
+                  {runtimeTestResult.success
+                    ? `Connected: ${runtimeTestResult.provider} / ${runtimeTestResult.model} (${runtimeTestResult.latency_ms} ms) — ${runtimeTestResult.reply || 'OK'}`
+                    : `Connection failed: ${runtimeTestResult.error || 'Unavailable'}`}
+                </p>
+              )}
             </div>
           </div>
         </div>

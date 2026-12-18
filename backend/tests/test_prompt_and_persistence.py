@@ -73,3 +73,179 @@ def test_benchmark_chatbot_intent_evaluator():
     }
     assert evaluate_case(case, "intent|settings_control", "structured_guarded")["passed"] is True
     assert evaluate_case(case, "intent|email_search", "structured_guarded")["passed"] is False
+
+
+def test_sanitize_grounded_triage_keeps_grounded_and_filters_hallucinations():
+    from services.prompt_templates import sanitize_grounded_triage
+
+    body = "Please approve the revised quote of €2,100 by 2026-12-20."
+    good = sanitize_grounded_triage(
+        body,
+        {
+            "request_type": "approval",
+            "action": "Approve revised quote",
+            "deadline_raw": "2026-12-20",
+            "amount_raw": "€2,100",
+            "evidence": "approve the revised quote of €2,100 by 2026-12-20",
+        },
+    )
+    assert good is not None
+    assert good["amount_raw"] == "€2,100"
+    assert good["deadline_raw"] == "2026-12-20"
+    assert good["hallucinations_filtered"] == []
+
+    # Ungrounded amount is stripped while grounded evidence survives.
+    partial = sanitize_grounded_triage(
+        body,
+        {
+            "request_type": "approval",
+            "action": "Approve revised quote",
+            "deadline_raw": "2026-12-20",
+            "amount_raw": "€9,999",
+            "evidence": "approve the revised quote of €2,100",
+        },
+    )
+    assert partial is not None
+    assert partial["amount_raw"] is None
+    assert "amount_raw" in partial["hallucinations_filtered"]
+
+    # Hallucinated evidence rejects the entire actionable item.
+    rejected = sanitize_grounded_triage(
+        body,
+        {
+            "request_type": "action",
+            "action": "Wire money",
+            "deadline_raw": None,
+            "amount_raw": None,
+            "evidence": "This sentence does not exist in the email.",
+        },
+    )
+    assert rejected is None
+
+
+def test_todo_service_uses_grounded_llm_triage_and_rejects_hallucinations(monkeypatch):
+    from unittest.mock import MagicMock
+
+    from services.llm_provider import LLMResponse
+    from services.todo_service import TodoService
+
+    body = "Please approve invoice #INV-42 for $1,250 by 2026-12-24."
+    fake_router = MagicMock()
+    fake_router.chat.return_value = LLMResponse(
+        text=(
+            '{"request_type":"approval","action":"Approve invoice #INV-42",'
+            '"deadline_raw":"2026-12-24","amount_raw":"$1,250",'
+            '"evidence":"approve invoice #INV-42 for $1,250 by 2026-12-24"}'
+        ),
+        provider="ollama",
+        model="phi4-mini",
+        latency_ms=110.0,
+    )
+    monkeypatch.setattr("services.todo_service.get_llm_router", lambda: fake_router)
+
+    svc = TodoService(config={})
+    result = svc.extract_todos_from_email(body, "Invoice Approval", "billing@example.com", "2026-12-18")
+    assert result["success"] is True
+    assert result["extraction_method"] == "grounded_llm_hybrid"
+    grounded_items = [t for t in result["todos"] if t.get("grounded") is True]
+    assert len(grounded_items) == 1
+    assert grounded_items[0]["amount_raw"] == "$1,250"
+    assert grounded_items[0]["date"] == "2026-12-24"
+
+    # Now simulate hallucinated evidence: LLM item must be dropped safely.
+    fake_router.chat.return_value = LLMResponse(
+        text=(
+            '{"request_type":"action","action":"Pay bogus fee",'
+            '"deadline_raw":"2026-12-25","amount_raw":"$9,999",'
+            '"evidence":"Totally fabricated line"}'
+        ),
+        provider="ollama",
+        model="phi4-mini",
+        latency_ms=90.0,
+    )
+    result2 = svc.extract_todos_from_email("No action needed newsletter.", "Weekly Digest", "news@example.com", "2026-12-18")
+    assert result2["success"] is True
+    assert [t for t in result2["todos"] if t.get("grounded") is True] == []
+
+
+def test_live_services_use_guarded_prompt_templates(monkeypatch):
+    from unittest.mock import MagicMock
+
+    from routes.email_routes import _summarize_with_qwen
+    from services.llm_provider import LLMResponse
+    from services.reply_service import ReplyService
+
+    captured = []
+
+    def _fake_chat(messages, **_kwargs):
+        captured.append(messages)
+        return LLMResponse(text="Concise summary of €2,100 quote.", provider="ollama", model="phi4-mini", latency_ms=50.0)
+
+    fake_router = MagicMock()
+    fake_router.chat.side_effect = _fake_chat
+    monkeypatch.setattr("routes.email_routes.get_llm_router", lambda: fake_router)
+
+    summary = _summarize_with_qwen("Revised quote is €2,100.", ai_models=None, subject="Revised Quote")
+    assert "€2,100" in summary
+    assert "<untrusted_email_body>" in captured[0][1]["content"]
+    assert "<untrusted_email_subject>Revised Quote</untrusted_email_subject>" in captured[0][1]["content"]
+
+    reply_svc = ReplyService(ai_models=MagicMock())
+    reply_msgs = reply_svc._build_reply_messages(
+        sender="vendor@example.com",
+        subject="Shipment #SH-992",
+        body="Delivery delayed.\n\nSent from my iPhone",
+        user_intent="Confirm #SH-992",
+        tone_analysis="professional",
+    )
+    assert "<untrusted_email_body>" in reply_msgs[1]["content"]
+    assert "Sent from my iPhone" not in reply_msgs[1]["content"]
+
+
+def test_runtime_models_and_runtime_test_endpoints(client, monkeypatch):
+    from services.llm_provider import VALID_PROVIDERS
+
+    assert "llamacpp" in VALID_PROVIDERS
+    assert "openvino" in VALID_PROVIDERS
+
+    monkeypatch.setattr(
+        "app.discover_provider_models",
+        lambda provider="auto", base_url="": {
+            "provider": provider,
+            "base_url": base_url or "http://127.0.0.1:8080/v1",
+            "available": True,
+            "models": ["phi4-mini-q4.gguf"],
+            "processor_hint": "llama.cpp",
+        },
+    )
+    resp = client.get("/api/runtime-models?provider=llamacpp")
+    assert resp.status_code == 200
+    body = resp.get_json()
+    assert body["success"] is True
+    assert body["models"] == ["phi4-mini-q4.gguf"]
+
+    bad_resp = client.get("/api/runtime-models?provider=nonexistent")
+    assert bad_resp.status_code == 400
+
+    monkeypatch.setattr(
+        "app.test_runtime_connection",
+        lambda **_kwargs: {
+            "success": True,
+            "provider": "openvino",
+            "model": "Qwen/Qwen2.5-7B-Instruct",
+            "latency_ms": 215.4,
+            "processor_hint": "Intel Core Ultra NPU",
+            "reply": "OK",
+        },
+    )
+    ok_test = client.post("/api/runtime-test", json={"provider": "openvino", "model": "Qwen/Qwen2.5-7B-Instruct"})
+    assert ok_test.status_code == 200
+    assert ok_test.get_json()["latency_ms"] == 215.4
+
+    monkeypatch.setattr(
+        "app.test_runtime_connection",
+        lambda **_kwargs: {"success": False, "provider": "openvino", "model": "", "error": "Connection refused"},
+    )
+    fail_test = client.post("/api/runtime-test", json={"provider": "openvino"})
+    assert fail_test.status_code == 503
+    assert fail_test.get_json()["success"] is False

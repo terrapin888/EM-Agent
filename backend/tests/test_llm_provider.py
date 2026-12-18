@@ -140,7 +140,14 @@ def test_runtime_info_endpoint_returns_capabilities(client):
     assert "llm_config" in data
     assert "genie_npu" in data
     assert "local_servers" in data
-    assert set(data["local_servers"].keys()) == {"foundry_local", "lemonade", "ollama", "lmstudio"}
+    assert set(data["local_servers"].keys()) == {
+        "foundry_local",
+        "lemonade",
+        "openvino",
+        "ollama",
+        "lmstudio",
+        "llamacpp",
+    }
     assert "onnx_runtime" in data
     assert "torch_accelerators" in data
 
