@@ -116,3 +116,39 @@ test("J5: chatbot answers a question", async ({ page }) => {
 
   await expect(page.getByText("E2E bot reply: How many mails today?")).toBeVisible();
 });
+
+test("J6: mail detail shows 0ms signals and AI Runtime persists config and handles offline test", async ({ page, request }) => {
+  const pageErrors = [];
+  page.on("pageerror", (err) => pageErrors.push(err.message));
+
+  await login(page);
+
+  await listedSubjects(page).filter({ hasText: "Project meeting tomorrow" }).click();
+  await expect(page.locator(".signal-badge.attachment")).toContainText("Attachment mentioned");
+
+  try {
+    await page.getByRole("button", { name: /⚙️/ }).click();
+    await page.locator(".settings-sidebar").getByText("AI Runtime", { exact: true }).click();
+    await expect(page.getByText("Detected Processors & Runtimes")).toBeVisible();
+
+    await page.getByLabel("Provider").selectOption("huggingface");
+    await page.getByLabel("Model", { exact: true }).fill("e2e-runtime-model");
+    await page.getByRole("button", { name: /apply runtime/i }).click();
+    await expect(page.getByText("AI runtime configuration applied.")).toBeVisible();
+
+    await page.getByRole("button", { name: "✕" }).click();
+    await page.getByRole("button", { name: /⚙️/ }).click();
+    await page.locator(".settings-sidebar").getByText("AI Runtime", { exact: true }).click();
+    await expect(page.getByLabel("Provider")).toHaveValue("huggingface");
+    await expect(page.getByLabel("Model", { exact: true })).toHaveValue("e2e-runtime-model");
+
+    await page.getByRole("button", { name: /test connection/i }).click();
+    await expect(page.getByRole("status")).toContainText(/Connection failed:/);
+  } finally {
+    await request.put(`${BACKEND}/api/runtime-config`, {
+      data: { provider: "auto", model: "", base_url: "", non_thinking: true },
+    });
+  }
+
+  expect(pageErrors).toEqual([]);
+});

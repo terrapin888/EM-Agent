@@ -40,4 +40,36 @@ describe("mailSignals", () => {
     expect(screen.getByText("Attachment mentioned")).toBeInTheDocument();
     expect(screen.getByText("1 external link(s)")).toBeInTheDocument();
   });
+
+  it("ignores identical repeated amounts, hides absent badges, and differentiates normal vs info urgency", () => {
+    expect(detectAmountRevision("Total is $1,000. Confirmed: $ 1,000.")).toBeNull();
+    expect(detectAmountRevision("")).toBeNull();
+    expect(detectMailSafetySignals("Status update", "Everything is on track.")).toEqual({
+      mentionsAttachment: false,
+      linkCount: 0,
+    });
+
+    expect(computeMailUrgency("Weekly digest", "FYI, no action needed.")).toBe("info");
+    expect(computeMailUrgency("FYI", "Revised from $500 to $450.")).toBe("normal");
+    expect(computeMailUrgency("안내", "내일 일정 확인 바랍니다.")).toBe("normal");
+
+    localStorage.setItem("email", USER_EMAIL);
+    renderWithProviders(
+      <MailDetail
+        email={{
+          subject: "Weekly digest",
+          from: "news@example.com",
+          date: "2026-12-18",
+          summary: "Digest summary.",
+          body: "FYI, no action needed. Repeated amount $1,000 and $1,000.",
+          classification: "company.",
+        }}
+      />
+    );
+
+    expect(screen.queryByText("Urgent")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Amount changed:/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Attachment mentioned")).not.toBeInTheDocument();
+    expect(screen.queryByText(/external link\(s\)/)).not.toBeInTheDocument();
+  });
 });

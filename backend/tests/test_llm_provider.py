@@ -316,3 +316,104 @@ def test_chatbot_service_classifies_intent_via_llm_router_without_hf():
     assert result["action"] == "email_search"
     assert result["method"] == "qwen_intent"
     ai_models.load_qwen_model.assert_not_called()
+
+
+def test_loopback_url_security_and_proxy_trust_env():
+    from services.llm_provider import _is_loopback_url
+
+    assert _is_loopback_url("http://127.0.0.1:11434/v1") is True
+    assert _is_loopback_url("http://localhost:8080/v1") is True
+    assert _is_loopback_url("http://[::1]:11434/v1") is True
+    assert _is_loopback_url("https://api.openai.com/v1") is False
+    assert _is_loopback_url("http://192.168.1.10:11434/v1") is False
+    assert _is_loopback_url("http://localhost.evil.com:8080") is False
+    assert _is_loopback_url("") is False
+
+    local_client = OpenAICompatibleProvider("llamacpp", "http://127.0.0.1:8080/v1", "m")
+    remote_client = OpenAICompatibleProvider("openai_compat", "https://api.example.com/v1", "m")
+    assert local_client._session.trust_env is False
+    assert remote_client._session.trust_env is True
+
+
+def test_openai_compatible_provider_lru_eviction_and_clear_cache():
+    provider = OpenAICompatibleProvider(
+        "llamacpp", "http://127.0.0.1:8080/v1", "m", cache_size=2, non_thinking=True
+    )
+    ok_resp = MagicMock(status_code=200)
+    ok_resp.raise_for_status = MagicMock()
+    ok_resp.json.side_effect = [
+        {"choices": [{"message": {"content": "R1"}}]},
+        {"choices": [{"message": {"content": "R2"}}]},
+        {"choices": [{"message": {"content": "R3"}}]},
+        {"choices": [{"message": {"content": "R1-again"}}]},
+    ]
+
+    with patch.object(provider._session, "post", return_value=ok_resp) as mock_post:
+        assert provider.chat([{"role": "user", "content": "q1"}]).text == "R1"
+        assert provider.chat([{"role": "user", "content": "q2"}]).text == "R2"
+        # Touch q1 so q2 becomes least recently used, then insert q3.
+        assert provider.chat([{"role": "user", "content": "q1"}]).cached is True
+        assert provider.chat([{"role": "user", "content": "q3"}]).text == "R3"
+        assert len(provider._cache) == 2
+
+        provider.clear_cache()
+        assert len(provider._cache) == 0
+        assert provider.chat([{"role": "user", "content": "q1"}]).text == "R1-again"
+        assert mock_post.call_count == 4
+
+
+def test_genie_npu_provider_unavailable_and_mocked_chat(tmp_path):
+    missing = GenieNPUProvider(bundle_dir=str(tmp_path))
+    assert missing.is_available() is False
+    with pytest.raises(LLMUnavailableError):
+        missing.chat([{"role": "user", "content": "Hi"}])
+
+    (tmp_path / "genie-t2t-run.exe").write_bytes(b"exe")
+    (tmp_path / "genie_config.json").write_text("{}", encoding="utf-8")
+    ready = GenieNPUProvider(
+        bundle_dir=str(tmp_path),
+        config_name="genie_config.json",
+        exe_name="genie-t2t-run.exe",
+    )
+    assert ready.is_available() is True
+
+    with patch("services.llm_provider.genie_qwen.run_qwen_with_genie", return_value="<think>x</think>Genie OK") as mock_run:
+        res = ready.chat([{"role": "user", "content": "Summarize"}])
+    assert res.provider == "genie"
+    assert res.text == "Genie OK"
+    mock_run.assert_called_once()
+
+
+def test_llm_router_supports_llamacpp_and_openvino_presets():
+    for preset_name, expected_port in (("llamacpp", "8080"), ("openvino", "8001")):
+        router = LLMRouter(provider=preset_name, model="test-model", cache_size=0)
+        candidates = router._candidates()
+        assert len(candidates) == 1
+        client = candidates[0]
+        assert client.name == preset_name
+        assert expected_port in client.base_url
+
+
+def test_discover_provider_models_failure_and_runtime_test_503(client, monkeypatch):
+    from services.llm_provider import discover_provider_models, test_runtime_connection
+
+    with pytest.raises(ValueError, match="Unsupported provider"):
+        discover_provider_models(provider="invalid_provider")
+
+    with patch.object(OpenAICompatibleProvider, "is_available", return_value=False):
+        res = discover_provider_models(provider="llamacpp", base_url="http://127.0.0.1:8080/v1")
+    assert res["available"] is False
+    assert res["models"] == []
+
+    # Live runtime_test_connection handles router failure cleanly without raising
+    monkeypatch.setenv("LLM_DISABLE_AUTO_PROBE", "1")
+    fail_res = test_runtime_connection(provider="huggingface")
+    assert fail_res["success"] is False
+    assert "error" in fail_res
+
+    bad_http = client.post("/api/runtime-test", json={"provider": "bad_provider"})
+    assert bad_http.status_code == 400
+
+    unavail_http = client.post("/api/runtime-test", json={"provider": "huggingface"})
+    assert unavail_http.status_code == 503
+    assert unavail_http.get_json()["success"] is False
