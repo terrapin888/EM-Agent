@@ -14,7 +14,7 @@ class Mail(db.Model):
     subject = db.Column(db.Text)
     from_ = db.Column("from", db.String(255))
     body = db.Column(db.Text)
-    raw_message = db.Column(db.Text(4294967295))
+    raw_message = db.Column(db.Text)
     date = db.Column(db.DateTime)
     summary = db.Column(db.Text)
     tag = db.Column(db.String(50))
@@ -83,7 +83,7 @@ class UserSettings(db.Model):
     user_email = db.Column(db.String(255), db.ForeignKey('user.email'), nullable=False)
     category = db.Column(db.String(50), nullable=False)  # GENERAL, MY_EMAIL
     subcategory = db.Column(db.String(50), nullable=False)  # READ, WRITE, AUTO_CLASSIFICATION, etc.
-    settings_data = db.Column(db.JSON, default={})
+    settings_data = db.Column(db.JSON, default=dict)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
@@ -218,11 +218,10 @@ class UserSettings(db.Model):
         return subcategories.get(category, [])
     
     def update_settings(self, data):
-        """Update settings"""
-        if self.settings_data:
-            self.settings_data.update(data)
-        else:
-            self.settings_data = data
+        """Update settings (reassign dict so SQLAlchemy tracks JSON column changes)"""
+        merged = dict(self.settings_data) if isinstance(self.settings_data, dict) else {}
+        merged.update(data)
+        self.settings_data = merged
         self.updated_at = datetime.utcnow()
         db.session.commit()
         return True

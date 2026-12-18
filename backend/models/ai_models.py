@@ -17,12 +17,34 @@ import sys
 import textwrap
 from pathlib import Path
 
-# ONNX model settings
+from models.onnx_providers import (
+    provider_device_label,
+    resolve_onnx_model_path,
+    select_onnx_providers,
+)
+
+# ONNX model settings (resolved via env vars, repo models/onnx_model, or legacy paths)
 USE_ONNX = True  # True: use ONNX model, False: use Nomic API
-ONNX_MODEL_PATH = "C:/EMpilot/MailPilot_back/models/onnx_model/nomic_embed_text/model.onnx"
-EASYOCR_DETECTOR_PATH = "C:/EMpilot/MailPilot_back/models/onnx_model/easyocr-easyocrdetector/model.onnx"
-EASYOCR_RECOGNIZER_PATH = "C:/EMpilot/MailPilot_back/models/onnx_model/easyocr-easyocrrecognizer/model.onnx"
-YOLO_ONNX_PATH = "C:/EMpilot/MailPilot_back/models/onnx_model/yolo/model.onnx"
+ONNX_MODEL_PATH = resolve_onnx_model_path(
+    "nomic_embed_text/model.onnx",
+    env_var="NOMIC_ONNX_PATH",
+    legacy_path="C:/EMpilot/MailPilot_back/models/onnx_model/nomic_embed_text/model.onnx",
+)
+EASYOCR_DETECTOR_PATH = resolve_onnx_model_path(
+    "easyocr-easyocrdetector/model.onnx",
+    env_var="EASYOCR_DETECTOR_ONNX_PATH",
+    legacy_path="C:/EMpilot/MailPilot_back/models/onnx_model/easyocr-easyocrdetector/model.onnx",
+)
+EASYOCR_RECOGNIZER_PATH = resolve_onnx_model_path(
+    "easyocr-easyocrrecognizer/model.onnx",
+    env_var="EASYOCR_RECOGNIZER_ONNX_PATH",
+    legacy_path="C:/EMpilot/MailPilot_back/models/onnx_model/easyocr-easyocrrecognizer/model.onnx",
+)
+YOLO_ONNX_PATH = resolve_onnx_model_path(
+    "yolo/model.onnx",
+    env_var="YOLO_ONNX_PATH",
+    legacy_path="C:/EMpilot/MailPilot_back/models/onnx_model/yolo/model.onnx",
+)
 USE_EASYOCR_ONNX = True  # True: use EasyOCR ONNX, False: use EasyOCR API
 USE_YOLO_ONNX = True  # True: use YOLO ONNX, False: use PyTorch YOLO
 
@@ -133,41 +155,38 @@ class AIModels:
         print('\033[0m', end='')  # ANSI reset code
     
     def _load_onnx_model(self, model_path, model_name):
-        """Load ONNX model (GPU first, CPU fallback)"""
+        """Load ONNX model across prioritized accelerators (NPU -> GPU -> CPU)."""
         # Set ONNX log level to WARNING (hide error messages)
         ort.set_default_logger_severity(3)  # 0=VERBOSE, 1=INFO, 2=WARNING, 3=ERROR, 4=FATAL
-        
-        providers_to_try = [
-            ('CUDAExecutionProvider', {'device_id': 0}),  # GPU
-            ('CPUExecutionProvider', {})  # CPU
-        ]
-        
+
+        providers_to_try = select_onnx_providers()
+
         for provider_name, provider_options in providers_to_try:
+            device_type = provider_device_label(provider_name)
             try:
-                device_type = "GPU" if "CUDA" in provider_name else "CPU"
-                print(f"[🚀 ONNX] attempting to load {model_name} model ({device_type})...")
-                
+                print(f"[🚀 ONNX] attempting to load {model_name} model ({device_type}: {provider_name})...")
+
                 session = ort.InferenceSession(
                     model_path,
                     providers=[provider_name],
-                    provider_options=[provider_options]
+                    provider_options=[provider_options],
                 )
-                
+
                 # Check the provider actually in use
                 actual_provider = session.get_providers()[0]
-                actual_device = "GPU" if "CUDA" in actual_provider else "CPU"
-                
+                actual_device = provider_device_label(actual_provider)
+
                 self._reset_console_color()
                 print(f"[✅ ONNX] {model_name} model loaded! ({actual_device}: {actual_provider})")
-                
+
                 return session
-                
+
             except Exception as e:
-                # Handle GPU failures quietly, log only CPU failures
-                if "CUDA" not in provider_name:
+                # Handle accelerator failures quietly, log CPU failures
+                if device_type == "CPU":
                     print(f"[❌ ONNX] {model_name} {device_type} load failed: {e}")
                 continue
-        
+
         print(f"[❌ ONNX] {model_name} model load failed - tried all providers")
         return None
     

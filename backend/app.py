@@ -1,7 +1,8 @@
+from pathlib import Path
 from flask import Flask, jsonify
 from flask_cors import CORS
 
-from models.db import db  
+from models.db import db, configure_sqlite_pragmas  
 from models.tables import User, Mail, Todo  # to be used inside the app context
 
 # Module imports
@@ -12,6 +13,7 @@ from services.email_service import EmailService
 from services.attachment_service import AttachmentService
 from services.todo_service import TodoService
 from services.chatbot_service import ChatbotService
+from services.llm_provider import VALID_PROVIDERS, detect_runtime_capabilities, set_runtime_override
 from services.reply_service import ReplyService
 
 # Route imports
@@ -34,6 +36,13 @@ def create_app():
     
     # Set SECRET_KEY for Flask sessions (important!)
     app.secret_key = config.SECRET_KEY or 'dev-secret-key-for-sessions-2024'
+
+    # Ensure parent folder exists for file-backed SQLite databases and enable WAL/busy_timeout
+    db_uri = app.config.get("SQLALCHEMY_DATABASE_URI", "")
+    if db_uri.startswith("sqlite:///") and db_uri != "sqlite:///:memory:":
+        db_path = db_uri[len("sqlite:///"):]
+        Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+    configure_sqlite_pragmas()
 
      # Initialize SQLAlchemy
     db.init_app(app)
@@ -93,6 +102,38 @@ def create_app():
             "qwen_model_loaded": ai_models.qwen_model is not None,
             "ocr_model_loaded": ai_models.ocr_reader is not None
         })
+
+    @app.route('/api/runtime-info', methods=['GET'])
+    def runtime_info():
+        """Return detected LLM runtimes, NPU/GPU/CPU ONNX providers, and Torch accelerators."""
+        return jsonify(
+            detect_runtime_capabilities(probe_local_servers=not app.config.get("TESTING", False))
+        )
+
+    @app.route('/api/runtime-config', methods=['PUT'])
+    def runtime_config():
+        """Update active in-process LLM provider/model/endpoint configuration."""
+        from flask import request
+
+        data = request.get_json(silent=True) or {}
+        if not isinstance(data, dict) or not data:
+            return jsonify({"success": False, "error": "Request JSON body is required."}), 400
+
+        provider = data.get("provider")
+        if provider is not None:
+            if not isinstance(provider, str) or provider.strip().lower() not in VALID_PROVIDERS:
+                return jsonify({"success": False, "error": f"Unsupported provider: {provider}"}), 400
+
+        set_runtime_override(
+            provider=provider,
+            model=data.get("model"),
+            base_url=data.get("base_url"),
+            non_thinking=data.get("non_thinking"),
+        )
+        return jsonify({
+            "success": True,
+            "runtime": detect_runtime_capabilities(probe_local_servers=not app.config.get("TESTING", False)),
+        }), 200
     
     @app.route('/api/test', methods=['POST'])
     def test():

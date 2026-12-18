@@ -84,4 +84,66 @@ describe("DetailedSettings", () => {
     expect(screen.queryByText(/1 changes/)).not.toBeInTheDocument();
     expect(screen.getByLabelText(/light mode/i)).toBeChecked();
   });
+
+  it("displays detected processors and local LLM runtimes in AI Runtime", async () => {
+    useSettingsApi();
+    server.use(
+      http.get(`${API}/runtime-info`, () =>
+        HttpResponse.json({
+          llm_config: { provider: "auto", model: "", base_url: "", non_thinking: true },
+          genie_npu: { available: false, bundle_dir: "C:/Genie" },
+          local_servers: {
+            ollama: { available: true, models: ["qwen2.5:7b", "qwen3:4b"] },
+            foundry_local: { available: false, models: [] },
+          },
+          onnx_runtime: {
+            installed: true,
+            available_providers: ["QNNExecutionProvider", "CPUExecutionProvider"],
+            selected_priority: ["QNNExecutionProvider", "CPUExecutionProvider"],
+          },
+          torch_accelerators: { cuda: false, mps: false },
+        })
+      )
+    );
+
+    const { user } = await renderSettings();
+    await user.click(screen.getByText("AI Runtime"));
+
+    expect(await screen.findByText(/QNNExecutionProvider → CPUExecutionProvider/)).toBeInTheDocument();
+    expect(screen.getByText(/Available \(2 models\)/)).toBeInTheDocument();
+  });
+
+  it("applies runtime configuration via PUT /api/runtime-config", async () => {
+    useSettingsApi();
+    const runtimeSaves = [];
+    server.use(
+      http.get(`${API}/runtime-info`, () =>
+        HttpResponse.json({
+          llm_config: { provider: "auto", model: "", base_url: "", non_thinking: true },
+          genie_npu: { available: false, bundle_dir: "" },
+          local_servers: { ollama: { available: true, models: ["qwen2.5:7b"] } },
+          onnx_runtime: { installed: false, available_providers: [], selected_priority: ["CPUExecutionProvider"] },
+          torch_accelerators: { cuda: false, mps: false },
+        })
+      ),
+      http.put(`${API}/runtime-config`, async ({ request }) => {
+        const body = await request.json();
+        runtimeSaves.push(body);
+        return HttpResponse.json({ success: true });
+      })
+    );
+
+    const { user } = await renderSettings();
+    await user.click(screen.getByText("AI Runtime"));
+    await screen.findByLabelText("Provider");
+
+    await user.selectOptions(screen.getByLabelText("Provider"), "ollama");
+    await user.type(screen.getByLabelText("Model"), "qwen2.5:7b");
+    await user.click(screen.getByRole("button", { name: /apply runtime/i }));
+
+    expect(await screen.findByText("AI runtime configuration applied.")).toBeInTheDocument();
+    expect(runtimeSaves).toEqual([
+      { provider: "ollama", model: "qwen2.5:7b", base_url: "", non_thinking: true },
+    ]);
+  });
 });

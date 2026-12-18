@@ -14,6 +14,16 @@ export const defaultHandlers = [
   http.post(`${API}/summary`, () => HttpResponse.json({ emails: [] })),
   http.get(`${API}/signatures`, () => HttpResponse.json({ success: true, signatures: [] })),
   http.post(`${API}/signatures`, () => HttpResponse.json({ success: true, signatures: [] })),
+  http.get(`${API}/runtime-info`, () =>
+    HttpResponse.json({
+      llm_config: { provider: "auto", model: "", base_url: "", non_thinking: true },
+      genie_npu: { available: false, bundle_dir: "" },
+      local_servers: {},
+      onnx_runtime: { installed: false, available_providers: [], selected_priority: ["CPUExecutionProvider"] },
+      torch_accelerators: { cuda: false, mps: false },
+    })
+  ),
+  http.put(`${API}/runtime-config`, () => HttpResponse.json({ success: true, runtime: {} })),
 ];
 
 export const server = setupServer(...defaultHandlers);

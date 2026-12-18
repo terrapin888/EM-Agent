@@ -9,6 +9,7 @@ from datetime import datetime
 
 #0825 modified
 from services.genie_qwen import genie_analyze_intent, qwen_prompt_command, _ensure_utf8
+from services.llm_provider import LLMUnavailableError, get_llm_router
 
 # Choose whether to use the Nomic API or ONNX
 USE_ONNX = True  # True: use ONNX model, False: use Nomic API
@@ -697,8 +698,40 @@ Answer with the intent in one word only (e.g. settings_control):"""
             
             if not correction_text:
                 return "📝 **Grammar and spelling correction**\n\nPlease enter the text you want corrected.\n\nExample: 'Correct this: I cant attend the meeting today'"
-            
-            # Use local Qwen model
+
+            # 1) Multi-processor LLMRouter
+            try:
+                router = get_llm_router()
+                resp = router.chat(
+                    [
+                        {
+                            "role": "system",
+                            "content": (
+                                "You are a professional proofreader. Fix spelling, grammar, and spacing errors "
+                                "while preserving the original meaning. Respond with only the corrected text."
+                            ),
+                        },
+                        {"role": "user", "content": correction_text},
+                    ],
+                    temperature=0.2,
+                    max_tokens=200,
+                )
+                if resp.text:
+                    return f"""📝 **Grammar and spelling correction complete**
+
+**Original:**
+{correction_text}
+
+**Corrected text:**
+{resp.text}
+
+✅ **AI correction complete!**"""
+            except LLMUnavailableError:
+                pass
+            except Exception as re_exc:
+                print(f"[⚠️ LLMRouter grammar correction failed] {re_exc}")
+
+            # 2) Use local HF Qwen model fallback
             if self.ai_models.load_qwen_model():
                 try:
                     prompt = f"""<|im_start|>system
@@ -1543,47 +1576,76 @@ Result:"""
 #             print(f"[❗ Qwen Intent classification error] {str(e)}")
 #             return None
 
+    @staticmethod
+    def _parse_intent_response(raw_text):
+        """Parse 'intent|<type>' from model output into a standardized intent result."""
+        valid_intents = {
+            'grammar_correction', 'email_search', 'person_search',
+            'email_statistics', 'settings_control', 'generate_ai_reply'
+        }
+        for line in (raw_text or "").strip().splitlines():
+            line = line.strip()
+            if '|' in line and line.startswith('intent|'):
+                intent_type = line.split('|', 1)[1].strip().rstrip('.')
+                if intent_type in valid_intents:
+                    return {
+                        'action': intent_type,
+                        'confidence': 0.9,
+                        'method': 'qwen_intent',
+                        'detailed_intent': f'{intent_type} classified by LLM',
+                    }
+        return None
+
 #0826 modified
     def _classify_intent_with_qwen(self, user_input):
-        """Accurate Qwen-based intent analysis"""
-        # Parse new simple format: "action, keyword"
+        """Accurate LLM-based intent analysis via LLMRouter, Genie NPU, then HF Qwen."""
         try:
-            # Assume the NPU returns "only the response" without the prompt
+            router = get_llm_router()
+            resp = router.chat(
+                [
+                    {
+                        "role": "system",
+                        "content": (
+                            "Classify the intent of the user command.\n"
+                            "Respond in exact format: intent|<intent_type>\n"
+                            "Allowed intent types:\n"
+                            "- grammar_correction: grammar/spelling correction request\n"
+                            "- email_search: search mail by keyword\n"
+                            "- person_search: search mail from a specific person\n"
+                            "- email_statistics: mail count/statistics lookup\n"
+                            "- settings_control: change app settings\n"
+                            "- generate_ai_reply: generate AI reply\n\n"
+                            "Examples:\n"
+                            "\"Hello, please correct this\" -> intent|grammar_correction\n"
+                            "\"Find mails about the meeting\" -> intent|email_search\n"
+                            "\"Show mail from Mr. John Kim\" -> intent|person_search\n"
+                            "\"How many mails today?\" -> intent|email_statistics\n"
+                            "\"Change font size to 18\" -> intent|settings_control\n"
+                            "\"Generate a reply\" -> intent|generate_ai_reply"
+                        ),
+                    },
+                    {"role": "user", "content": (user_input or "").strip()},
+                ],
+                temperature=0.0,
+                max_tokens=32,
+            )
+            parsed = self._parse_intent_response(resp.text)
+            if parsed:
+                print(f"[✅ {resp.provider}] Intent classification succeeded: '{parsed['action']}'")
+                return parsed
+        except LLMUnavailableError:
+            pass
+        except Exception as re_exc:
+            print(f"[⚠️ LLMRouter intent classification failed] {re_exc}")
+
+        # Legacy NPU (Genie) path
+        try:
             qwen_response = genie_analyze_intent(user_input)
-            # Clean up anchor
-            #qwen_response = npu_out.split("Result:", 1)[-1].strip() if "Result:" in npu_out else npu_out.strip()
-
-            # Debug (full string for logging)
-            # debug_prompt = qwen_prompt_command(user_input)
-            # generated_text = _ensure_utf8(debug_prompt) + qwen_response
-            # print(f"[🔍 Debug] total generated text length: {len(generated_text)}")
-            # print(f"[🔍 Debug] generated text excerpt: {generated_text[:200]}...")
             print(f"[🤖 NPU raw response] {qwen_response}")
-
-            # Parse response: "intent|type" format
-            lines = qwen_response.strip().split('\n')
-            for line in lines:
-                line = line.strip()
-                if '|' in line and line.startswith('intent|'):
-                    parts = line.split('|', 1)
-                    if len(parts) == 2:
-                        intent_type = parts[1].strip()
-                        valid_intents = [
-                            'grammar_correction', 'email_search', 'person_search',
-                            'email_statistics', 'settings_control', 'generate_ai_reply'
-                        ]
-                        if intent_type in valid_intents:
-                            print(f"[✅ Intent classification succeeded] '{intent_type}'")
-                            return {
-                                'action': intent_type,
-                                'confidence': 0.9,  # Qwen has high confidence
-                                'method': 'qwen_intent',
-                                'detailed_intent': f'{intent_type} classified by Qwen'
-                            }
-
-            # NPU response parse failed -> internal keyword fallback
-            #print("[🔄 NPU fallback] response parse failed, switching to keyword-based analysis")
-            #return self._parse_qwen_response_fallback(user_input, qwen_response)
+            parsed = self._parse_intent_response(qwen_response)
+            if parsed:
+                print(f"[✅ Intent classification succeeded] '{parsed['action']}'")
+                return parsed
 
         except Exception as ge:
             print(f"[⚠️ NPU (Genie) failed] {ge} -> falling back to HF (Qwen) path")
