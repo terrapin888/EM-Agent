@@ -23,7 +23,6 @@ from services.llm_provider import (
 from services.reply_service import ReplyService
 
 # Route imports
-from routes.agent_routes import create_agent_routes
 from routes.auth_routes import create_auth_routes
 from routes.email_routes import create_email_routes
 from routes.todo_routes import create_todo_routes
@@ -95,9 +94,6 @@ def create_app():
     
     mail_mgmt_routes = create_mail_management_routes()
     app.register_blueprint(mail_mgmt_routes)
-
-    agent_routes = create_agent_routes(session_manager)
-    app.register_blueprint(agent_routes)
     
     # Default route
     @app.route('/', methods=['GET'])

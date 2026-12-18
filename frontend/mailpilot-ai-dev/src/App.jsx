@@ -11,7 +11,6 @@ import WriteMail from "./components/WriteMail";
 import Chatbot from "./components/Chatbot";
 import TodoDashboard from "./components/TodoDashboard";  // ✅ newly added
 import DetailedSettings from "./components/DetailedSettings";  // detailed settings component
-import AgentDrawer from "./components/AgentDrawer";
 import { useLanguage } from "./contexts/LanguageContext";
 
 // ✅ Move date parsing to the App level for consistency
@@ -47,7 +46,6 @@ const App = ({ email, appPassword, onLogout }) => {
   const [aiModalEmail, setAiModalEmail] = useState(null); // email used in the AI modal
   const [userIntent, setUserIntent] = useState(""); // user intent
   const [showSettings, setShowSettings] = useState(false); // settings screen visibility
-  const [showAgentDrawer, setShowAgentDrawer] = useState(false); // right-side proactive agent drawer
   const [theme, setTheme] = useState('light'); // theme setting (light/dark)
   const [uiFontSettings, setUiFontSettings] = useState({
     uiFontFamily: 'system',
@@ -395,16 +393,8 @@ const App = ({ email, appPassword, onLogout }) => {
               
               <button
                 className="setting-button"
-                aria-label="Toggle AI Agent Drawer"
-                onClick={() => setShowAgentDrawer((prev) => !prev)}
-                style={{ marginLeft: "auto" }}
-              >
-                🤖 Agent
-              </button>
-
-              <button
-                className="setting-button"
                 onClick={() => setShowSettings(true)}
+                style={{ marginLeft: "auto" }}
               >
                 ⚙️ {t.common.settings}
               </button>
@@ -743,14 +733,6 @@ const App = ({ email, appPassword, onLogout }) => {
             // Only close settings, removed extra API call (avoids 404 error)
           }} />
         )}
-
-        <AgentDrawer
-          email={email}
-          appPassword={appPassword}
-          activeMail={Array.isArray(selectedEmail) ? null : selectedEmail}
-          isOpen={showAgentDrawer}
-          onClose={() => setShowAgentDrawer(false)}
-        />
     </div>
   );
 };

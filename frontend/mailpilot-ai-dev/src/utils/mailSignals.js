@@ -4,7 +4,7 @@
 
 const ATTACHMENT_RE = /첨부|별첨|동봉|\b(?:attached|attachments?|enclosed|see attached)\b/i;
 const WEB_LINK_RE = /(?<![\w@./])(?:https?:\/\/|www\.)[^\s<>"'“”‘’]+/gi;
-const AMOUNT_RE = /(?:(?:USD|KRW|EUR|JPY|CNY|GBP)\s*\d[\d,]*(?:\.\d+)?|[$₩€¥£]\s*\d[\d,]*(?:\.\d+)?|\d[\d,]*(?:\.\d+)?\s*(?:원|달러|엔|유로|USD|KRW|EUR|JPY))/gi;
+const AMOUNT_RE = /(?:(?:USD|KRW|EUR|JPY|CNY|GBP)\s*\d(?:[\d,]*\d)?(?:\.\d+)?|[$₩€¥£]\s*\d(?:[\d,]*\d)?(?:\.\d+)?|\d(?:[\d,]*\d)?(?:\.\d+)?\s*(?:원|달러|엔|유로|USD|KRW|EUR|JPY))/gi;
 const URGENT_RE = /\b(?:urgent|asap|immediately|today|tomorrow|overdue|action required|final notice|deadline)\b/i;
 const INFO_RE = /\b(?:newsletter|digest|unsubscribe|no action needed|no action required|fyi)\b/i;
 

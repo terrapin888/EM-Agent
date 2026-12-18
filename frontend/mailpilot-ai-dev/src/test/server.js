@@ -24,16 +24,6 @@ export const defaultHandlers = [
     })
   ),
   http.put(`${API}/runtime-config`, () => HttpResponse.json({ success: true, runtime: {} })),
-  http.get(`${API}/agent/briefing`, () =>
-    HttpResponse.json({
-      success: true,
-      briefing: { headline: "Inbox is clear.", summary_text: "Inbox is clear.", stats: {}, categories: {}, issues: [] },
-    })
-  ),
-  http.get(`${API}/agent/rules`, () => HttpResponse.json({ success: true, rules: [] })),
-  http.post(`${API}/agent/rules`, () => HttpResponse.json({ success: true, rule: { id: 1, rule_type: "watch", name: "Default", enabled: true } })),
-  http.get(`${API}/agent/messages`, () => HttpResponse.json({ success: true, messages: [] })),
-  http.post(`${API}/agent/watch/check`, () => HttpResponse.json({ success: true, alerts: [], count: 0 })),
 ];
 
 export const server = setupServer(...defaultHandlers);

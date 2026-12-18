@@ -7,9 +7,9 @@ from datetime import date, datetime
 from typing import Any
 
 _AMOUNT_RE = re.compile(
-    r"(?:(?:USD|KRW|EUR|JPY|CNY|GBP)\s*\d[\d,]*(?:\.\d+)?|"
-    r"[$₩€¥£]\s*\d[\d,]*(?:\.\d+)?|"
-    r"\d[\d,]*(?:\.\d+)?\s*(?:원|달러|엔|유로|USD|KRW|EUR|JPY))",
+    r"(?:(?:USD|KRW|EUR|JPY|CNY|GBP)\s*\d(?:[\d,]*\d)?(?:\.\d+)?|"
+    r"[$₩€¥£]\s*\d(?:[\d,]*\d)?(?:\.\d+)?|"
+    r"\d(?:[\d,]*\d)?(?:\.\d+)?\s*(?:원|달러|엔|유로|USD|KRW|EUR|JPY))",
     re.IGNORECASE,
 )
 
