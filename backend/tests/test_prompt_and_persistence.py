@@ -183,7 +183,7 @@ def test_live_services_use_guarded_prompt_templates(monkeypatch):
 
     fake_router = MagicMock()
     fake_router.chat.side_effect = _fake_chat
-    monkeypatch.setattr("routes.email_routes.get_llm_router", lambda: fake_router)
+    monkeypatch.setattr("services.email.ai_helpers.get_llm_router", lambda: fake_router)
 
     summary = _summarize_with_qwen("Revised quote is €2,100.", ai_models=None, subject="Revised Quote")
     assert "€2,100" in summary

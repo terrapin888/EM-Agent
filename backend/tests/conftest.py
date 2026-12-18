@@ -1,9 +1,10 @@
 """Shared pytest fixtures for backend integration and exception tests.
 
-Stubs heavy ML/OCR modules when they are not installed (e.g., in CI) and
-mocks AIModels so tests run fast without ONNX model files or external APIs.
+Stubs heavy ML/OCR modules and mocks AIModels so tests run in seconds
+without ONNX model files or external APIs.
 """
 
+import os
 import sys
 import types
 from unittest.mock import MagicMock, patch
@@ -11,7 +12,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 
-# Optional heavy dependencies that may not be installed in lightweight CI.
+# Heavy ML/OCR/external modules that are never needed in REST API tests.
 _OPTIONAL_HEAVY_MODULES = [
     "torch",
     "transformers",
@@ -48,23 +49,20 @@ _OPTIONAL_HEAVY_MODULES = [
 ]
 
 
-def _install_missing_module_stubs():
-    """Register lightweight MagicMock stubs for missing optional modules."""
+def _install_module_stubs():
+    """Register lightweight MagicMock stubs for heavy optional modules."""
     for mod_name in _OPTIONAL_HEAVY_MODULES:
         if mod_name in sys.modules:
             continue
-        try:
-            __import__(mod_name)
-        except ImportError:
-            stub = types.ModuleType(mod_name)
-            stub.__getattr__ = lambda name, _m=mod_name: MagicMock()
-            sys.modules[mod_name] = stub
+        stub = types.ModuleType(mod_name)
+        stub.__getattr__ = lambda name, _m=mod_name: MagicMock()
+        sys.modules[mod_name] = stub
 
 
-_install_missing_module_stubs()
+_install_module_stubs()
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def mock_ai_models():
     """Return a mocked AIModels instance with no heavy model loading."""
     ai = MagicMock()
@@ -75,30 +73,43 @@ def mock_ai_models():
     return ai
 
 
-@pytest.fixture
-def app(tmp_path, mock_ai_models, monkeypatch):
-    """Create a Flask app configured with an in-memory SQLite DB and mocked AIModels."""
+@pytest.fixture(scope="session")
+def _base_app(tmp_path_factory, mock_ai_models):
+    """Create the Flask app once per test session with in-memory SQLite."""
     from config import Config
 
-    monkeypatch.setattr(Config, "SQLALCHEMY_DATABASE_URI", "sqlite:///:memory:", raising=False)
-    monkeypatch.setattr(Config, "USER_SESSIONS_DIR", str(tmp_path / "user_sessions"), raising=False)
-    monkeypatch.setenv("LLM_DISABLE_AUTO_PROBE", "1")
+    os.environ["LLM_DISABLE_AUTO_PROBE"] = "1"
+    sessions_dir = tmp_path_factory.mktemp("user_sessions")
+    orig_uri = Config.SQLALCHEMY_DATABASE_URI
+    Config.SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
+    Config.USER_DATA_DIR = sessions_dir
+    Config.USER_SESSIONS_DIR = str(sessions_dir)
 
-    with patch("app.AIModels", return_value=mock_ai_models):
-        from app import create_app
-        from db.database import db
+    try:
+        with patch("app.AIModels", return_value=mock_ai_models):
+            from app import create_app
 
-        flask_app = create_app()
-        flask_app.config.update(
-            TESTING=True,
-            SQLALCHEMY_DATABASE_URI="sqlite:///:memory:",
-        )
+            flask_app = create_app()
+            flask_app.config.update(
+                TESTING=True,
+                SQLALCHEMY_DATABASE_URI="sqlite:///:memory:",
+            )
+    finally:
+        Config.SQLALCHEMY_DATABASE_URI = orig_uri
 
-        with flask_app.app_context():
-            db.create_all()
-            yield flask_app
-            db.session.remove()
-            db.drop_all()
+    yield flask_app
+
+
+@pytest.fixture
+def app(_base_app):
+    """Provide a clean DB state for each test."""
+    from db.database import db
+
+    with _base_app.app_context():
+        db.create_all()
+        yield _base_app
+        db.session.remove()
+        db.drop_all()
 
 
 @pytest.fixture
@@ -117,4 +128,3 @@ def auth_client(client):
     )
     assert resp.status_code == 200
     return client, email
-
