@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import './Settings.css';
 import { apiUrl } from "../api/client";
+import { useRuntimeConfig } from "../hooks/useRuntimeConfig";
 
 const DetailedSettings = ({ onClose }) => {
   const [structure, setStructure] = useState({});
@@ -10,123 +11,30 @@ const DetailedSettings = ({ onClose }) => {
   const [activeCategory, setActiveCategory] = useState('GENERAL');
   const [activeSubcategory, setActiveSubcategory] = useState('READ');
   const [saving, setSaving] = useState(false);
-  const [runtimeInfo, setRuntimeInfo] = useState(null);
-  const [runtimeLoading, setRuntimeLoading] = useState(false);
-  const [runtimeSaving, setRuntimeSaving] = useState(false);
-  const [runtimeStatus, setRuntimeStatus] = useState('');
-  const [providerModels, setProviderModels] = useState([]);
-  const [modelsLoading, setModelsLoading] = useState(false);
-  const [runtimeTesting, setRuntimeTesting] = useState(false);
-  const [runtimeTestResult, setRuntimeTestResult] = useState(null);
-  const [runtimeForm, setRuntimeForm] = useState({
-    provider: 'auto',
-    model: '',
-    base_url: '',
-    non_thinking: true
-  });
+
+  const {
+    runtimeInfo,
+    runtimeLoading,
+    runtimeSaving,
+    runtimeStatus,
+    providerModels,
+    modelsLoading,
+    runtimeTesting,
+    runtimeTestResult,
+    setRuntimeTestResult,
+    runtimeForm,
+    setRuntimeForm,
+    fetchRuntimeInfo,
+    fetchProviderModels,
+    handleTestRuntime,
+    handleApplyRuntime
+  } = useRuntimeConfig(activeSubcategory);
 
   // Load settings structure and data
   useEffect(() => {
     fetchSettingsStructure();
     fetchAllSettings();
   }, []);
-
-  useEffect(() => {
-    if (activeSubcategory === 'AI_RUNTIME' && !runtimeInfo && !runtimeLoading) {
-      fetchRuntimeInfo();
-    }
-  }, [activeSubcategory]);
-
-  const fetchRuntimeInfo = async () => {
-    setRuntimeLoading(true);
-    setRuntimeStatus('');
-    try {
-      const response = await fetch(apiUrl("/api/runtime-info"), {
-        credentials: 'include'
-      });
-      const data = await response.json();
-      setRuntimeInfo(data);
-      if (data?.llm_config) {
-        setRuntimeForm({
-          provider: data.llm_config.provider || 'auto',
-          model: data.llm_config.model || '',
-          base_url: data.llm_config.base_url || '',
-          non_thinking: data.llm_config.non_thinking !== false
-        });
-      }
-    } catch (error) {
-      setRuntimeStatus(`Failed to load runtime info: ${error.message}`);
-    } finally {
-      setRuntimeLoading(false);
-    }
-  };
-
-  const fetchProviderModels = async (provider, baseUrl = '') => {
-    setModelsLoading(true);
-    try {
-      const params = new URLSearchParams({ provider: provider || 'auto' });
-      if (baseUrl && baseUrl.trim()) {
-        params.set('base_url', baseUrl.trim());
-      }
-      const response = await fetch(apiUrl(`/api/runtime-models?${params.toString()}`), {
-        credentials: 'include'
-      });
-      const data = await response.json();
-      if (response.ok && Array.isArray(data?.models)) {
-        setProviderModels(data.models);
-      } else {
-        setProviderModels([]);
-      }
-    } catch (_error) {
-      setProviderModels([]);
-    } finally {
-      setModelsLoading(false);
-    }
-  };
-
-  const handleTestRuntime = async () => {
-    setRuntimeTesting(true);
-    setRuntimeTestResult(null);
-    try {
-      const response = await fetch(apiUrl("/api/runtime-test"), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify(runtimeForm)
-      });
-      const data = await response.json();
-      setRuntimeTestResult(data);
-    } catch (error) {
-      setRuntimeTestResult({ success: false, error: error.message });
-    } finally {
-      setRuntimeTesting(false);
-    }
-  };
-
-  const handleApplyRuntime = async () => {
-    setRuntimeSaving(true);
-    setRuntimeStatus('');
-    try {
-      const response = await fetch(apiUrl("/api/runtime-config"), {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify(runtimeForm)
-      });
-      const data = await response.json();
-      if (!response.ok || !data.success) {
-        throw new Error(data.error || 'Failed to update AI runtime');
-      }
-      if (data.runtime) {
-        setRuntimeInfo(data.runtime);
-      }
-      setRuntimeStatus('AI runtime configuration applied.');
-    } catch (error) {
-      setRuntimeStatus(`Error: ${error.message}`);
-    } finally {
-      setRuntimeSaving(false);
-    }
-  };
 
   const fetchSettingsStructure = async () => {
     try {
