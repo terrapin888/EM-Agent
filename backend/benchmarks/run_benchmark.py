@@ -39,7 +39,7 @@ def _stub_missing_heavy_modules() -> None:
 _stub_missing_heavy_modules()
 
 from benchmarks.prompts import build_prompt_messages, evaluate_case  # noqa: E402
-from services.llm_provider import (  # noqa: E402
+from ai.llm_provider import (  # noqa: E402
     RUNTIME_PRESETS,
     GenieNPUProvider,
     OpenAICompatibleProvider,

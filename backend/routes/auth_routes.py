@@ -1,8 +1,8 @@
 from flask import Blueprint, request, jsonify, session
-from models.tables import User
-from models.db import db
+from db.tables import User
+from db.database import db
 
-from services.email_service import EmailService
+from services.email.email_service import EmailService
 from config import Config  # config including Gmail server addresses, etc.
 from transformers import pipeline  # summarization model
 import torch

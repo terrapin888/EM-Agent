@@ -7,8 +7,8 @@ import pytest
 
 
 def _seed_mail(app, user_email, mail_id="1", subject="Hello"):
-    from models.db import db
-    from models.tables import Mail
+    from db.database import db
+    from db.tables import Mail
 
     with app.app_context():
         mail = Mail(
@@ -49,7 +49,7 @@ def test_delete_email_removes_mail_from_db(app, auth_client):
 @pytest.mark.integration
 def test_send_email_success_with_mocked_smtp(auth_client):
     client, email = auth_client
-    with patch("services.email_service.EmailService.send_email", return_value=True):
+    with patch("services.email.email_service.EmailService.send_email", return_value=True):
         resp = client.post(
             "/api/send",
             json={
@@ -101,7 +101,7 @@ def test_send_email_missing_fields_returns_500(auth_client):
 @pytest.mark.exception
 def test_send_email_smtp_failure_returns_500(auth_client):
     client, email = auth_client
-    with patch("services.email_service.EmailService.send_email", return_value=False):
+    with patch("services.email.email_service.EmailService.send_email", return_value=False):
         resp = client.post(
             "/api/send",
             json={

@@ -1,5 +1,5 @@
 # models/tables.py
-from models.db import db
+from db.database import db
 from datetime import datetime
 import json
 

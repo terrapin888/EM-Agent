@@ -1,6 +1,6 @@
-from services.genie_qwen import genie_reply
-from services.llm_provider import LLMUnavailableError, get_llm_router
-from services.prompt_templates import build_reply_messages
+from ai.llm import genie_reply
+from ai.llm_provider import LLMUnavailableError, get_llm_router
+from ai.prompt_templates import build_reply_messages
 from utils.text_utils import TextUtils
 
 class ReplyService:
@@ -97,8 +97,8 @@ class ReplyService:
     def _analyze_previous_email_tone(self, current_user_email, sender_email):
         """Analyze tone from previous mail history"""
         try:
-            from models.tables import Mail
-            from models.db import db
+            from db.tables import Mail
+            from db.database import db
             
             # Fetch previous mail history between sender and recipient
             previous_mails = Mail.query.filter(

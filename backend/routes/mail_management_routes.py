@@ -2,8 +2,8 @@
 Mail management routes (usage, deletion, etc.)
 """
 from flask import Blueprint, request, jsonify, session
-from services.usage_service import UsageService
-from services.mail_cleanup_service import MailCleanupService
+from services.mail_management.usage_service import UsageService
+from services.mail_management.mail_cleanup_service import MailCleanupService
 
 def create_mail_management_routes():
     """Create mail management routes"""

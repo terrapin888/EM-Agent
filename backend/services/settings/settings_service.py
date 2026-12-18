@@ -1,8 +1,8 @@
 """
 Hierarchical settings management service
 """
-from models.tables import UserSettings
-from models.db import db
+from db.tables import UserSettings
+from db.database import db
 from flask import jsonify
 from datetime import datetime
 

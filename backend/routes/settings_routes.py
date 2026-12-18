@@ -1,5 +1,5 @@
 from flask import Blueprint, request, jsonify
-from services.settings_service import SettingsService
+from services.settings.settings_service import SettingsService
 
 def create_settings_routes(session_manager):
     """Create hierarchical settings routes"""
@@ -46,7 +46,7 @@ def create_settings_routes(session_manager):
         # For signature requests, call the signature API
         if category == 'MY_EMAIL' and subcategory == 'SIGNATURE_MANAGEMENT':
             print(f"[🔄 Settings] signature data request detected, calling signature API: {user_email}")
-            from services.signature_service import SignatureService
+            from services.settings.signature_service import SignatureService
             signature_result = SignatureService.get_signatures(user_email)
             if signature_result['success']:
                 # Convert to settings format and return
@@ -77,7 +77,7 @@ def create_settings_routes(session_manager):
         # For signature updates, call the signature API
         if category == 'MY_EMAIL' and subcategory == 'SIGNATURE_MANAGEMENT':
             print(f"[🔄 Settings] signature update request detected, calling signature API: {user_email}")
-            from services.signature_service import SignatureService
+            from services.settings.signature_service import SignatureService
             
             # Handle based on signature data structure
             if 'signatures' in data:
@@ -155,7 +155,7 @@ def create_settings_routes(session_manager):
     def get_settings_structure():
         """Provide settings structure info"""
         print("[🏗️ SettingsStructure] settings structure requested")
-        from models.settings_structure import SETTINGS_STRUCTURE
+        from db.settings_schema import SETTINGS_STRUCTURE
         print(f"[🏗️ SettingsStructure] structure category count: {len(SETTINGS_STRUCTURE)}")
         return jsonify({'success': True, 'structure': SETTINGS_STRUCTURE})
     

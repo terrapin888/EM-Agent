@@ -12,7 +12,7 @@ from benchmarks.run_benchmark import (
     render_markdown_report,
     run_benchmark,
 )
-from services.llm_provider import LLMResponse
+from ai.llm_provider import LLMResponse
 
 
 def test_load_benchmark_cases_has_20_cases_across_5_tasks():

@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
 from datetime import datetime
-from models.tables import db, Todo, Mail
+from db.tables import db, Todo, Mail
 
 def create_todo_routes(session_manager, todo_service):
     todo_bp = Blueprint('todo', __name__)

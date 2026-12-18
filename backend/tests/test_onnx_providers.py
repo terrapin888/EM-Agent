@@ -3,8 +3,8 @@
 import sys
 import types
 
-from models import onnx_providers
-from models.onnx_providers import (
+from ai import onnx_providers
+from ai.onnx_providers import (
     DEFAULT_ONNX_MODEL_DIR,
     default_provider_options,
     describe_onnx_runtime,

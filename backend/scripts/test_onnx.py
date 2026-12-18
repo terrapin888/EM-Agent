@@ -5,7 +5,7 @@ import sys
 import os
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-from models.ai_models import AIModels
+from ai.models import AIModels
 from config.config import Config
 
 def test_onnx_models():

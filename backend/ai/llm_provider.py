@@ -23,8 +23,8 @@ from urllib.parse import urlparse
 
 import requests
 
-from models.onnx_providers import describe_onnx_runtime
-from services import genie_qwen
+from ai.onnx_providers import describe_onnx_runtime
+from ai import llm as genie_qwen
 
 _GENIE_LOCK = threading.Lock()
 _OVERRIDE_LOCK = threading.Lock()
@@ -83,8 +83,8 @@ def save_runtime_override_to_db() -> bool:
     """Persist current in-memory runtime override into SQLite RuntimeConfig (id=1)."""
     override = get_runtime_override()
     try:
-        from models.db import db
-        from models.tables import RuntimeConfig
+        from db.database import db
+        from db.tables import RuntimeConfig
 
         row = db.session.get(RuntimeConfig, 1)
         if row is None:
@@ -107,8 +107,8 @@ def save_runtime_override_to_db() -> bool:
 def load_runtime_override_from_db() -> dict[str, Any] | None:
     """Load persisted RuntimeConfig (id=1) into memory when DB and table exist."""
     try:
-        from models.db import db
-        from models.tables import RuntimeConfig
+        from db.database import db
+        from db.tables import RuntimeConfig
 
         row = db.session.get(RuntimeConfig, 1)
         if row is None:
