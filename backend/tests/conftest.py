@@ -82,6 +82,7 @@ def app(tmp_path, mock_ai_models, monkeypatch):
 
     monkeypatch.setattr(Config, "SQLALCHEMY_DATABASE_URI", "sqlite:///:memory:", raising=False)
     monkeypatch.setattr(Config, "USER_SESSIONS_DIR", str(tmp_path / "user_sessions"), raising=False)
+    monkeypatch.setenv("LLM_DISABLE_AUTO_PROBE", "1")
 
     with patch("app.AIModels", return_value=mock_ai_models):
         from app import create_app

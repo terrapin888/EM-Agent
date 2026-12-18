@@ -15,6 +15,16 @@ class Config:
     # AI model settings
     YOLO_MODEL = 'yolov8n.pt'
     QWEN_MODEL = "Qwen/Qwen2-1.5B-Instruct"
+
+    # Multi-processor LLM & ONNX settings (env-overridable)
+    LLM_PROVIDER = os.getenv('LLM_PROVIDER', 'auto')
+    LLM_MODEL = os.getenv('LLM_MODEL', '')
+    LLM_BASE_URL = os.getenv('LLM_BASE_URL', '')
+    LLM_TIMEOUT_SEC = float(os.getenv('LLM_TIMEOUT_SEC', '45'))
+    LLM_CACHE_SIZE = int(os.getenv('LLM_CACHE_SIZE', '64'))
+    LLM_NON_THINKING = os.getenv('LLM_NON_THINKING', '1')
+    ONNX_MODEL_DIR = os.getenv('ONNX_MODEL_DIR', '')
+    ONNX_PROVIDER_ORDER = os.getenv('ONNX_PROVIDER_ORDER', '')
     
     # API tokens (read from environment variables)
     NOMIC_TOKEN = os.getenv('NOMIC_TOKEN', 'token here')  # replace with real token

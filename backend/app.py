@@ -12,6 +12,7 @@ from services.email_service import EmailService
 from services.attachment_service import AttachmentService
 from services.todo_service import TodoService
 from services.chatbot_service import ChatbotService
+from services.llm_provider import detect_runtime_capabilities
 from services.reply_service import ReplyService
 
 # Route imports
@@ -93,6 +94,13 @@ def create_app():
             "qwen_model_loaded": ai_models.qwen_model is not None,
             "ocr_model_loaded": ai_models.ocr_reader is not None
         })
+
+    @app.route('/api/runtime-info', methods=['GET'])
+    def runtime_info():
+        """Return detected LLM runtimes, NPU/GPU/CPU ONNX providers, and Torch accelerators."""
+        return jsonify(
+            detect_runtime_capabilities(probe_local_servers=not app.config.get("TESTING", False))
+        )
     
     @app.route('/api/test', methods=['POST'])
     def test():
