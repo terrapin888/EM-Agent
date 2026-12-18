@@ -1,4 +1,5 @@
 import { useEffect, useState, forwardRef, useImperativeHandle } from "react";
+import { apiUrl } from "../api/client";
 
 const GmailSummaryForm = forwardRef(
   ({ email, appPassword, after, setEmails, selectedTag }, ref) => {
@@ -25,7 +26,7 @@ const GmailSummaryForm = forwardRef(
       if (!email) return;
       
       try {
-        const settingsRes = await fetch(`http://localhost:5001/api/settings/GENERAL/READ?email=${encodeURIComponent(email)}`, {
+        const settingsRes = await fetch(apiUrl(`/api/settings/GENERAL/READ?email=${encodeURIComponent(email)}`), {
           credentials: 'include'
         });
         const settingsData = await settingsRes.json();
@@ -69,7 +70,7 @@ const GmailSummaryForm = forwardRef(
         console.log("[📧 Requesting sent mail first]");
           
           // 1. Fetch sent mail first
-          const sentRes = await fetch("http://localhost:5001/api/emails/sent", {
+          const sentRes = await fetch(apiUrl("/api/emails/sent"), {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
@@ -83,7 +84,7 @@ const GmailSummaryForm = forwardRef(
           
           // 2. Fetch inbox mail
           console.log("[📧 Requesting inbox mail]");
-          const inboxRes = await fetch("http://localhost:5001/api/summary", {
+          const inboxRes = await fetch(apiUrl("/api/summary"), {
             method: "POST",
             headers: {
               "Content-Type": "application/json",

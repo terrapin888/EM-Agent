@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import './Settings.css';
+import { apiUrl } from "../api/client";
 
 const Settings = ({ onClose }) => {
   const [settings, setSettings] = useState({
@@ -61,7 +62,7 @@ const Settings = ({ onClose }) => {
   
   const fetchSettings = async () => {
     try {
-      const response = await fetch('http://localhost:5001/api/settings', {
+      const response = await fetch(apiUrl("/api/settings"), {
         credentials: 'include'
       });
       const data = await response.json();
@@ -98,8 +99,8 @@ const Settings = ({ onClose }) => {
         }
 
         const url = editingSignature 
-          ? `http://localhost:5001/api/signatures/${editingSignature.id}`
-          : 'http://localhost:5001/api/signatures';
+          ? apiUrl(`/api/signatures/${editingSignature.id}`)
+          : apiUrl("/api/signatures");
         
         const method = editingSignature ? 'PUT' : 'POST';
 
@@ -139,7 +140,7 @@ const Settings = ({ onClose }) => {
       }
 
       // 2. Save general settings
-      const response = await fetch('http://localhost:5001/api/settings', {
+      const response = await fetch(apiUrl("/api/settings"), {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json'
@@ -180,7 +181,7 @@ const Settings = ({ onClose }) => {
     }
     
     try {
-      const response = await fetch('http://localhost:5001/api/settings/reset', {
+      const response = await fetch(apiUrl("/api/settings/reset"), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -213,7 +214,7 @@ const Settings = ({ onClose }) => {
       const userEmail = localStorage.getItem('email');
       if (!userEmail) return;
 
-      const response = await fetch('http://localhost:5001/api/signatures', {
+      const response = await fetch(apiUrl("/api/signatures"), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -236,7 +237,7 @@ const Settings = ({ onClose }) => {
       const userEmail = localStorage.getItem('email');
       if (!userEmail) return;
 
-      const response = await fetch(`http://localhost:5001/api/settings/MY_EMAIL/SIGNATURE_MANAGEMENT?email=${encodeURIComponent(userEmail)}`, {
+      const response = await fetch(apiUrl(`/api/settings/MY_EMAIL/SIGNATURE_MANAGEMENT?email=${encodeURIComponent(userEmail)}`), {
         credentials: 'include'
       });
 
@@ -267,7 +268,7 @@ const Settings = ({ onClose }) => {
     }
 
     try {
-      const response = await fetch(`http://localhost:5001/api/signatures/${signatureId}`, {
+      const response = await fetch(apiUrl(`/api/signatures/${signatureId}`), {
         method: 'DELETE',
         credentials: 'include'
       });
@@ -290,7 +291,7 @@ const Settings = ({ onClose }) => {
       const userEmail = localStorage.getItem('email');
       if (!userEmail) return;
 
-      const response = await fetch(`http://localhost:5001/api/settings/MY_EMAIL/SIGNATURE_MANAGEMENT?email=${encodeURIComponent(userEmail)}`, {
+      const response = await fetch(apiUrl(`/api/settings/MY_EMAIL/SIGNATURE_MANAGEMENT?email=${encodeURIComponent(userEmail)}`), {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',

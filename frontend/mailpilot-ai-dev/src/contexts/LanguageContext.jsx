@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import translations from '../locales/translations';
+import { apiUrl } from "../api/client";
 
 const LanguageContext = createContext();
 
@@ -25,7 +26,7 @@ export const LanguageProvider = ({ children }) => {
       const userEmail = localStorage.getItem('email');
       if (!userEmail) return;
       
-      const response = await fetch(`http://localhost:5001/api/settings?email=${encodeURIComponent(userEmail)}`, {
+      const response = await fetch(apiUrl(`/api/settings?email=${encodeURIComponent(userEmail)}`), {
         credentials: 'include'
       });
       const data = await response.json();

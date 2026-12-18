@@ -12,6 +12,7 @@ import Chatbot from "./components/Chatbot";
 import TodoDashboard from "./components/TodoDashboard";  // ✅ newly added
 import DetailedSettings from "./components/DetailedSettings";  // detailed settings component
 import { useLanguage } from "./contexts/LanguageContext";
+import { apiUrl } from "./api/client";
 
 // ✅ Move date parsing to the App level for consistency
 const parseDate = (dateStr) => {
@@ -89,9 +90,9 @@ const App = ({ email, appPassword, onLogout }) => {
         return;
       }
       
-      console.log('[🎨 Font] API request:', `http://localhost:5001/api/settings/GENERAL/WRITE?email=${encodeURIComponent(userEmail)}`);
+      console.log('[🎨 Font] API request:', apiUrl(`/api/settings/GENERAL/WRITE?email=${encodeURIComponent(userEmail)}`));
       
-      const response = await fetch(`http://localhost:5001/api/settings/GENERAL/WRITE?email=${encodeURIComponent(userEmail)}`, {
+      const response = await fetch(apiUrl(`/api/settings/GENERAL/WRITE?email=${encodeURIComponent(userEmail)}`), {
         credentials: 'include'
       });
       const data = await response.json();
@@ -161,9 +162,9 @@ const App = ({ email, appPassword, onLogout }) => {
         return;
       }
       
-      console.log('[🌙 Theme] API request:', `http://localhost:5001/api/settings/GENERAL/THEME?email=${encodeURIComponent(userEmail)}`);
+      console.log('[🌙 Theme] API request:', apiUrl(`/api/settings/GENERAL/THEME?email=${encodeURIComponent(userEmail)}`));
       
-      const response = await fetch(`http://localhost:5001/api/settings/GENERAL/THEME?email=${encodeURIComponent(userEmail)}`, {
+      const response = await fetch(apiUrl(`/api/settings/GENERAL/THEME?email=${encodeURIComponent(userEmail)}`), {
         credentials: 'include'
       });
       const data = await response.json();
@@ -230,7 +231,7 @@ const App = ({ email, appPassword, onLogout }) => {
       console.log("[🤖 AI reply generation started]", originalEmail.subject, userIntent ? `intent: ${userIntent}` : "");
 
       const response = await fetch(
-        "http://localhost:5001/api/generate-ai-reply",
+        apiUrl("/api/generate-ai-reply"),
         {
           method: "POST",
           headers: {

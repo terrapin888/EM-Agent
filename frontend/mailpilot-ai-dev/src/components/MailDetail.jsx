@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { computeMailUrgency, detectAmountRevision, detectMailSafetySignals } from "../utils/mailSignals";
 import "./MailDetail.css";
+import { apiUrl } from "../api/client";
 
 const MailDetail = ({ email, onDeleteEmail, onNextEmail, emailList }) => {
   // External content display setting - always shown by default
@@ -23,7 +24,7 @@ const MailDetail = ({ email, onDeleteEmail, onNextEmail, emailList }) => {
         return;
       }
       
-      const response = await fetch(`http://localhost:5001/api/settings/GENERAL/READ?email=${encodeURIComponent(userEmail)}`, {
+      const response = await fetch(apiUrl(`/api/settings/GENERAL/READ?email=${encodeURIComponent(userEmail)}`), {
         credentials: 'include'
       });
       const data = await response.json();

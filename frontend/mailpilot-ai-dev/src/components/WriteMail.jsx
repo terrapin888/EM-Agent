@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import "./WriteMail.css";
+import { apiUrl } from "../api/client";
 
 const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
   const [to, setTo] = useState("");
@@ -116,7 +117,7 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
         return;
       }
       
-      const response = await fetch(`http://localhost:5001/api/settings/GENERAL/WRITE?email=${encodeURIComponent(userEmail)}`, {
+      const response = await fetch(apiUrl(`/api/settings/GENERAL/WRITE?email=${encodeURIComponent(userEmail)}`), {
         credentials: 'include'
       });
       const data = await response.json();
@@ -209,7 +210,7 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
       }
       
       // Load signature usage setting
-      const signatureResponse = await fetch(`http://localhost:5001/api/settings/MY_EMAIL/SIGNATURE_MANAGEMENT?email=${encodeURIComponent(userEmail)}`, {
+      const signatureResponse = await fetch(apiUrl(`/api/settings/MY_EMAIL/SIGNATURE_MANAGEMENT?email=${encodeURIComponent(userEmail)}`), {
         credentials: 'include'
       });
       const signatureData = await signatureResponse.json();
@@ -224,7 +225,7 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
 
       // Load signature content (uses the existing signature API)
       // userEmail is already declared above
-      const signaturesResponse = await fetch('http://localhost:5001/api/signatures', {
+      const signaturesResponse = await fetch(apiUrl("/api/signatures"), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -320,7 +321,7 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
         subject: subject.substring(0, 30) + "...",
       });
 
-      const response = await fetch("http://localhost:5001/api/send", {
+      const response = await fetch(apiUrl("/api/send"), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -394,7 +395,7 @@ const WriteMail = ({ onBack, email, appPassword, selectedEmail }) => {
 
       // Request a new AI reply
       const response = await fetch(
-        "http://localhost:5001/api/generate-ai-reply",
+        apiUrl("/api/generate-ai-reply"),
         {
           method: "POST",
           headers: {

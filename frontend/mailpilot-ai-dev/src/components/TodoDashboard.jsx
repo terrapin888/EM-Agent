@@ -1,6 +1,7 @@
 // components/TodoDashboard.jsx (improved version)
 import React, { useState, useEffect } from 'react';
 import './TodoDashboard.css';
+import { apiUrl } from "../api/client";
 
 const TodoDashboard = ({ email, appPassword }) => {
   const [todos, setTodos] = useState([]);
@@ -25,7 +26,7 @@ const TodoDashboard = ({ email, appPassword }) => {
     try {
       console.log('[📋 Loading todo list]');
       
-      const response = await fetch(`http://localhost:5001/api/todos?email=${encodeURIComponent(email)}`, {
+      const response = await fetch(apiUrl(`/api/todos?email=${encodeURIComponent(email)}`), {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -57,7 +58,7 @@ const TodoDashboard = ({ email, appPassword }) => {
     try {
       console.log('[📋 Todo extraction started] re-analyzing all emails');
       
-      const response = await fetch('http://localhost:5001/api/extract-todos', {
+      const response = await fetch(apiUrl("/api/extract-todos"), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -91,7 +92,7 @@ const TodoDashboard = ({ email, appPassword }) => {
     if (!newTodo.trim()) return;
 
     try {
-      const response = await fetch('http://localhost:5001/api/todos', {
+      const response = await fetch(apiUrl("/api/todos"), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -126,7 +127,7 @@ const TodoDashboard = ({ email, appPassword }) => {
   // Update todo status
   const updateTodoStatus = async (todoId, newStatus) => {
     try {
-      const response = await fetch('http://localhost:5001/api/todos', {
+      const response = await fetch(apiUrl("/api/todos"), {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -174,7 +175,7 @@ const TodoDashboard = ({ email, appPassword }) => {
   // ✅ Delete todo
   const deleteTodo = async (todoId) => {
     try {
-      const response = await fetch('http://localhost:5001/api/todos', {
+      const response = await fetch(apiUrl("/api/todos"), {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
@@ -197,7 +198,7 @@ const TodoDashboard = ({ email, appPassword }) => {
   // ✅ Clean up duplicate todos
   const cleanupDuplicates = async () => {
     try {
-      const response = await fetch('http://localhost:5001/api/todos/cleanup-duplicates', {
+      const response = await fetch(apiUrl("/api/todos/cleanup-duplicates"), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

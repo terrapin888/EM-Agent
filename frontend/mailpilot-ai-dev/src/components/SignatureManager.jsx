@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import './SignatureManager.css';
+import { apiUrl } from "../api/client";
 
 const SignatureManager = ({ userEmail, onUpdate }) => {
   const [signatures, setSignatures] = useState([]);
@@ -20,7 +21,7 @@ const SignatureManager = ({ userEmail, onUpdate }) => {
   const fetchSignatures = async () => {
     try {
       console.log('[📝 SignatureUI] signature list request started');
-      const response = await fetch('http://localhost:5001/api/signatures', {
+      const response = await fetch(apiUrl("/api/signatures"), {
         credentials: 'include'
       });
       const data = await response.json();
@@ -45,7 +46,7 @@ const SignatureManager = ({ userEmail, onUpdate }) => {
     }
 
     try {
-      const response = await fetch('http://localhost:5001/api/signatures', {
+      const response = await fetch(apiUrl("/api/signatures"), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -77,7 +78,7 @@ const SignatureManager = ({ userEmail, onUpdate }) => {
 
   const updateSignature = async (id, updatedData) => {
     try {
-      const response = await fetch(`http://localhost:5001/api/signatures/${id}`, {
+      const response = await fetch(apiUrl(`/api/signatures/${id}`), {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json'
@@ -109,7 +110,7 @@ const SignatureManager = ({ userEmail, onUpdate }) => {
     }
 
     try {
-      const response = await fetch(`http://localhost:5001/api/signatures/${id}`, {
+      const response = await fetch(apiUrl(`/api/signatures/${id}`), {
         method: 'DELETE',
         credentials: 'include'
       });
