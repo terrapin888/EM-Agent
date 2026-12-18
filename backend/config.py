@@ -9,6 +9,7 @@ class Config:
     
     # Directory settings
     BASE_DIR = Path(__file__).parent
+    INSTANCE_DIR = BASE_DIR / "instance"
     USER_DATA_DIR = BASE_DIR / "user_sessions"
     ATTACHMENT_FOLDER = "static/attachments"
     
@@ -34,7 +35,10 @@ class Config:
     GMAIL_SMTP_SERVER = "smtp.gmail.com"
     SMTP_PORT = 465
 
-    SQLALCHEMY_DATABASE_URI = 'mysql+pymysql://root:password@localhost/mailpilot'
+    SQLALCHEMY_DATABASE_URI = os.getenv(
+        'DATABASE_URL',
+        f"sqlite:///{(INSTANCE_DIR / 'mailpilot.db').as_posix()}",
+    )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     
     # Cache settings
@@ -52,6 +56,7 @@ class Config:
     @classmethod
     def init_directories(cls):
         """Create required directories"""
+        cls.INSTANCE_DIR.mkdir(parents=True, exist_ok=True)
         cls.USER_DATA_DIR.mkdir(exist_ok=True)
         os.makedirs(cls.ATTACHMENT_FOLDER, exist_ok=True)
         

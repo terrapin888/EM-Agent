@@ -1,7 +1,8 @@
+from pathlib import Path
 from flask import Flask, jsonify
 from flask_cors import CORS
 
-from models.db import db  
+from models.db import db, configure_sqlite_pragmas  
 from models.tables import User, Mail, Todo  # to be used inside the app context
 
 # Module imports
@@ -35,6 +36,13 @@ def create_app():
     
     # Set SECRET_KEY for Flask sessions (important!)
     app.secret_key = config.SECRET_KEY or 'dev-secret-key-for-sessions-2024'
+
+    # Ensure parent folder exists for file-backed SQLite databases and enable WAL/busy_timeout
+    db_uri = app.config.get("SQLALCHEMY_DATABASE_URI", "")
+    if db_uri.startswith("sqlite:///") and db_uri != "sqlite:///:memory:":
+        db_path = db_uri[len("sqlite:///"):]
+        Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+    configure_sqlite_pragmas()
 
      # Initialize SQLAlchemy
     db.init_app(app)
