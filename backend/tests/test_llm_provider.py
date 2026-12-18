@@ -310,7 +310,7 @@ def test_chatbot_service_classifies_intent_via_llm_router_without_hf():
         provider="ollama",
         model="qwen2.5:7b",
     )
-    with patch("services.chatbot.chatbot_service.get_llm_router", return_value=fake_router):
+    with patch("services.chatbot.intent_router.get_llm_router", return_value=fake_router):
         result = service._classify_intent_with_qwen("Find mails about budget")
 
     assert result["action"] == "email_search"
