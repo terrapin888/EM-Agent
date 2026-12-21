@@ -43,9 +43,12 @@ def main():
     try:
         import torch
         if torch.cuda.is_available():
-            t0 = time.perf_counter()
             a = torch.randn(2048, 2048, device="cuda")
             b = torch.randn(2048, 2048, device="cuda")
+            # Warm up cuBLAS once before timing steady-state matmul latency.
+            _ = a @ b
+            torch.cuda.synchronize()
+            t0 = time.perf_counter()
             _ = a @ b
             torch.cuda.synchronize()
             elapsed_ms = (time.perf_counter() - t0) * 1000

@@ -13,7 +13,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(BACKEND_DIR))
 
 from ai.onnx_providers import describe_onnx_runtime, select_onnx_providers  # noqa: E402
-from ai.llm_provider import get_llm_router  # noqa: E402
+from ai.llm_provider import detect_runtime_capabilities  # noqa: E402
 
 
 def main():
@@ -27,9 +27,8 @@ def main():
     print(json.dumps({"runtime": onnx_info, "selected": preferred}, indent=2, default=str))
 
     print("\n--- Local LLM Runtimes Probe ---")
-    router = get_llm_router()
-    status = router.status() if hasattr(router, "status") else {"router": str(router)}
-    print(json.dumps(status, indent=2, default=str))
+    capabilities = detect_runtime_capabilities(probe_local_servers=True)
+    print(json.dumps(capabilities, indent=2, default=str))
 
 
 if __name__ == "__main__":
