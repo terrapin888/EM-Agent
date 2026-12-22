@@ -105,3 +105,16 @@ Measured via `python benchmarks/run_benchmark.py --provider ollama --models qwen
 | `qwen3:8b` | `structured_guarded` | `reply_draft` | 4/4 | 3524.4 ms |
 | `qwen3:8b` | `structured_guarded` | `summarize` | 4/4 | 2348.6 ms |
 | `qwen3:8b` | `structured_guarded` | `triage_json` | 5/5 | 4220.4 ms |
+
+---
+
+## Google Colab Tesla T4 CUDA Verification Run (2026-12-22)
+
+Measured via `python scripts/hardware_verify/verify_colab_cuda.py` on Google Colab (`Tesla T4`, PyTorch `2.14.1+cu130`, ONNX Runtime `1.32.0`).
+
+- **CUDA Available**: `True` (`Tesla T4`)
+- **ONNX Runtime Providers**: `['TensorrtExecutionProvider', 'CUDAExecutionProvider', 'CPUExecutionProvider']`
+- **EM-Agent Selected Priority**: `['CUDAExecutionProvider', 'CPUExecutionProvider']`
+- **EM-Agent Selected Providers**: `[('CUDAExecutionProvider', {'device_id': 0}), ('CPUExecutionProvider', {})]`
+- **`cuda_matmul_2048_ms`**: **`5.06 ms`**
+- **Result**: **`[PASS] NVIDIA CUDA verification succeeded.`**
