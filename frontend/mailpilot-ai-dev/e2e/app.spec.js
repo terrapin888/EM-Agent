@@ -152,3 +152,29 @@ test("J6: mail detail shows 0ms signals and AI Runtime persists config and handl
 
   expect(pageErrors).toEqual([]);
 });
+
+test("J7: proactive agent drawer shows briefing, creates watch rule, checks alerts, and deletes rule", async ({ page }) => {
+  const pageErrors = [];
+  page.on("pageerror", (err) => pageErrors.push(err.message));
+
+  await login(page);
+
+  await page.getByRole("button", { name: /toggle ai agent drawer/i }).click();
+  const drawer = page.getByRole("complementary", { name: /proactive ai agent/i });
+  await expect(drawer).toBeVisible();
+  await expect(drawer).toContainText("Project meeting tomorrow");
+
+  await drawer.getByLabel("New agent rule").fill("Alert when email from alice arrives about meeting");
+  await drawer.getByRole("button", { name: /add rule/i }).click();
+  await expect(drawer).toContainText("Alert when email from alice arrives about meeting");
+
+  await drawer.getByRole("button", { name: /check rules/i }).click();
+  await expect(drawer.getByRole("list", { name: /watch rule alerts/i })).toContainText("Project meeting tomorrow");
+
+  await drawer.getByRole("button", { name: /delete/i }).click();
+  await expect(drawer).toContainText("No active watch or schedule rules yet.");
+
+  await drawer.getByRole("button", { name: /close ai agent drawer/i }).click();
+  await expect(drawer).toBeHidden();
+  expect(pageErrors).toEqual([]);
+});

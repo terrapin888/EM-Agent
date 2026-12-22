@@ -1,0 +1,121 @@
+import { describe, expect, it, vi } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import AgentDrawer from "../AgentDrawer";
+import { API, server } from "../../test/server";
+import { renderWithProviders } from "../../test/render";
+import { APP_PASSWORD, USER_EMAIL } from "../../test/fixtures";
+
+describe("AgentDrawer", () => {
+  it("loads briefing, categories, and issues when opened", async () => {
+    server.use(
+      http.get(`${API}/agent/briefing`, () =>
+        HttpResponse.json({
+          success: true,
+          briefing: {
+            headline: "2 issue(s) need your attention today.",
+            categories: { important: 1, spam: 1 },
+            issues: [
+              { type: "urgent_mail", title: "Revised Quote #409", detail: "Amount changed: €2,400 -> €2,100" },
+            ],
+          },
+        })
+      )
+    );
+
+    renderWithProviders(
+      <AgentDrawer
+        email={USER_EMAIL}
+        appPassword={APP_PASSWORD}
+        activeMail={{ subject: "Revised Quote #409", from: "vendor@example.com" }}
+        isOpen={true}
+        onClose={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText("2 issue(s) need your attention today.")).toBeInTheDocument();
+    expect(screen.getByText("important: 1")).toBeInTheDocument();
+    expect(screen.getByText("Revised Quote #409")).toBeInTheDocument();
+    expect(screen.getByText(/Context: Revised Quote #409/)).toBeInTheDocument();
+  });
+
+  it("adds, pauses, checks, and deletes watch/schedule rules", async () => {
+    let rules = [];
+    server.use(
+      http.get(`${API}/agent/rules`, () => HttpResponse.json({ success: true, rules })),
+      http.post(`${API}/agent/rules`, async ({ request }) => {
+        const body = await request.json();
+        const created = { id: 1, rule_type: "watch", name: body.command, enabled: true };
+        rules = [created];
+        return HttpResponse.json({ success: true, rule: created }, { status: 201 });
+      }),
+      http.put(`${API}/agent/rules/1`, async ({ request }) => {
+        const body = await request.json();
+        const updated = { ...rules[0], enabled: body.enabled };
+        rules = [updated];
+        return HttpResponse.json({ success: true, rule: updated });
+      }),
+      http.delete(`${API}/agent/rules/1`, () => {
+        rules = [];
+        return HttpResponse.json({ success: true });
+      }),
+      http.post(`${API}/agent/watch/check`, () =>
+        HttpResponse.json({
+          success: true,
+          count: 1,
+          alerts: [{ rule_id: 1, mail_id: "m1", subject: "Quote Update", reason: "keywords matched: quote" }],
+        })
+      )
+    );
+
+    const { user } = renderWithProviders(
+      <AgentDrawer email={USER_EMAIL} appPassword={APP_PASSWORD} activeMail={null} isOpen={true} onClose={vi.fn()} />
+    );
+
+    await user.type(screen.getByLabelText("New agent rule"), "Alert about quote");
+    await user.click(screen.getByRole("button", { name: /add rule/i }));
+    expect(await screen.findByText("Alert about quote")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /check rules/i }));
+    expect(await screen.findByText("Quote Update")).toBeInTheDocument();
+    expect(screen.getByText("keywords matched: quote")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /pause/i }));
+    expect(await screen.findByRole("button", { name: /resume/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /delete/i }));
+    await waitFor(() => expect(screen.queryByText("Alert about quote")).not.toBeInTheDocument());
+  });
+
+  it("sends contextual quick chat and displays errors when briefing fails", async () => {
+    const sentInputs = [];
+    server.use(
+      http.get(`${API}/agent/briefing`, () =>
+        HttpResponse.json({ success: false, error: "Service unavailable" }, { status: 503 })
+      ),
+      http.post(`${API}/chatbot`, async ({ request }) => {
+        const body = await request.json();
+        sentInputs.push(body.user_input);
+        return HttpResponse.json({ response: "Agent summary ready." });
+      })
+    );
+
+    const { user } = renderWithProviders(
+      <AgentDrawer
+        email={USER_EMAIL}
+        appPassword={APP_PASSWORD}
+        activeMail={{ subject: "Budget Approval", from: "cfo@example.com" }}
+        isOpen={true}
+        onClose={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Service unavailable");
+
+    await user.type(screen.getByLabelText("Quick agent message"), "Summarize this");
+    await user.click(screen.getByRole("button", { name: /^send$/i }));
+
+    expect(await screen.findByText("Agent summary ready.")).toBeInTheDocument();
+    expect(sentInputs[0]).toContain('Context mail: "Budget Approval" from cfo@example.com');
+  });
+});

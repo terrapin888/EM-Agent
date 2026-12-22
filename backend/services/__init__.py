@@ -8,6 +8,8 @@ from services.settings.settings_service import SettingsService
 from services.settings.signature_service import SignatureService
 from services.mail_management.usage_service import UsageService
 from services.mail_management.mail_cleanup_service import MailCleanupService
+from services.agent.agent_service import AgentService
+from services.agent.agent_scheduler import AgentScheduler
 
 __all__ = [
     "UserSessionManager",
@@ -20,4 +22,6 @@ __all__ = [
     "SignatureService",
     "UsageService",
     "MailCleanupService",
+    "AgentService",
+    "AgentScheduler",
 ]
