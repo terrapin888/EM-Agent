@@ -161,3 +161,45 @@ def test_agent_rest_api_endpoints_and_errors(auth_client, client):
     watch = authed.post("/api/agent/watch/check", json={"email": email, "save_alerts": False})
     assert watch.status_code == 200
     assert watch.get_json()["count"] == 0
+
+
+def test_agent_briefing_use_llm_and_offline_fallback(app, monkeypatch):
+    from unittest.mock import MagicMock
+    from ai.llm_provider import LLMResponse, LLMUnavailableError
+
+    email = "llm-brief@example.com"
+    with app.app_context():
+        db.session.add(User(email=email))
+        db.session.add(
+            Mail(
+                user_email=email,
+                mail_id="mb1",
+                subject="URGENT: Sign contract today",
+                from_="legal@example.com",
+                body="Please sign today.",
+                date=datetime.now(timezone.utc),
+                tag="important",
+                mail_type="inbox",
+            )
+        )
+        db.session.commit()
+
+        fake_router = MagicMock()
+        fake_router.chat.return_value = LLMResponse(
+            text="One urgent contract email requires signature today.",
+            provider="ollama",
+            model="qwen3:8b",
+            latency_ms=120.0,
+        )
+        monkeypatch.setattr("services.agent.agent_service.get_llm_router", lambda: fake_router)
+
+        svc = AgentService()
+        ok = svc.generate_briefing(email, save_message=True, use_llm=True)
+        assert ok["llm_used"] is True
+        assert "signature today" in ok["summary_text"]
+
+        # Graceful fallback when LLM is unavailable
+        fake_router.chat.side_effect = LLMUnavailableError("offline")
+        fb = svc.generate_briefing(email, save_message=False, use_llm=True)
+        assert fb["llm_used"] is False
+        assert "issue(s) need your attention" in fb["headline"]

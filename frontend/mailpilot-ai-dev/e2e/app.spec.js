@@ -170,6 +170,8 @@ test("J7: proactive agent drawer shows briefing, creates watch rule, checks aler
 
   await drawer.getByRole("button", { name: /check rules/i }).click();
   await expect(drawer.getByRole("list", { name: /watch rule alerts/i })).toContainText("Project meeting tomorrow");
+  await expect(drawer.getByRole("list", { name: /agent activity timeline/i })).toContainText("Watch alert");
+  await expect(page.getByRole("button", { name: /toggle ai agent drawer/i }).locator(".agent-badge-count")).toHaveText("2");
 
   await drawer.getByRole("button", { name: /delete/i }).click();
   await expect(drawer).toContainText("No active watch or schedule rules yet.");

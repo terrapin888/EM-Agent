@@ -40,13 +40,13 @@ EM-Agent/
 │   ├── utils/                   # Shared helpers (mail_signals, text_utils, date_utils, file_utils, auth_utils)
 │   ├── scripts/                 # Manual/dev scripts & hardware_verify/ (Windows, Colab CUDA, Qualcomm AI Hub)
 │   ├── benchmarks/              # 20-case local LLM benchmark suite & RESULTS.md
-│   └── tests/                   # pytest unit & integration tests (102 tests)
+│   └── tests/                   # pytest unit & integration tests (106 tests)
 └── frontend/mailpilot-ai-dev/
     ├── src/api/client.js        # Centralized API_BASE_URL (VITE_API_BASE_URL), apiUrl(), apiFetch()
     ├── src/hooks/useRuntimeConfig.js  # AI Runtime inspection, model discovery, test & apply hook
-    ├── src/components/          # React UI components & Vitest suites (41 tests)
+    ├── src/components/          # React UI components & Vitest suites (45 tests)
     ├── src/utils/mailSignals.js # 0ms deterministic urgency, revision & safety badges
-    └── e2e/                     # Playwright full-stack E2E journeys J1–J6 (6 tests)
+    └── e2e/                     # Playwright full-stack E2E journeys J1–J7 (7 tests)
 .github/workflows/               # Backend CI, Frontend CI, E2E, hardware-apple-silicon (workflow_dispatch)
 ```
 
@@ -153,11 +153,11 @@ backend/models/onnx_model/
 ## Running Tests
 
 ```bash
-# Backend unit & integration tests (102 tests)
+# Backend unit & integration tests (106 tests)
 cd backend
 pytest -v
 
-# Frontend unit & component tests (41 tests)
+# Frontend unit & component tests (45 tests)
 cd frontend/mailpilot-ai-dev
 npm test
 

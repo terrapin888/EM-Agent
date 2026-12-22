@@ -4,7 +4,7 @@ Hierarchical settings management service
 from db.tables import UserSettings
 from db.database import db
 from flask import jsonify
-from datetime import datetime
+from utils.auth_utils import utc_now
 
 class SettingsService:
     """Hierarchical settings management service"""
@@ -119,7 +119,7 @@ class SettingsService:
                 
                 if setting:
                     setting.settings_data = UserSettings.get_default_settings(category, subcategory)
-                    setting.updated_at = datetime.utcnow()
+                    setting.updated_at = utc_now()
                     db.session.commit()
                     
             elif category:
@@ -134,7 +134,7 @@ class SettingsService:
                     
                     if setting:
                         setting.settings_data = UserSettings.get_default_settings(category, subcat)
-                        setting.updated_at = datetime.utcnow()
+                        setting.updated_at = utc_now()
                 
                 db.session.commit()
                 
@@ -192,7 +192,7 @@ class SettingsService:
             new_settings_data = setting.settings_data.copy()
             new_settings_data[key] = value
             setting.settings_data = new_settings_data
-            setting.updated_at = datetime.utcnow()
+            setting.updated_at = utc_now()
             
             print(f"[📝 Settings] settings data to update: {setting.settings_data}")
             

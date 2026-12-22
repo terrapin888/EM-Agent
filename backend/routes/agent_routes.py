@@ -23,7 +23,8 @@ def create_agent_routes(session_manager, agent_service=None):
             return err
 
         save_msg = request.args.get("save", "false").lower() in ("1", "true", "yes")
-        briefing = service.generate_briefing(user_email, save_message=save_msg)
+        use_llm = request.args.get("use_llm", "false").lower() in ("1", "true", "yes")
+        briefing = service.generate_briefing(user_email, save_message=save_msg, use_llm=use_llm)
         return jsonify({"success": True, "briefing": briefing}), 200
 
     @agent_bp.route("/api/agent/messages", methods=["GET", "POST"])

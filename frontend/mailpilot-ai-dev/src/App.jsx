@@ -49,6 +49,7 @@ const App = ({ email, appPassword, onLogout }) => {
   const [userIntent, setUserIntent] = useState(""); // user intent
   const [showSettings, setShowSettings] = useState(false); // settings screen visibility
   const [showAgentDrawer, setShowAgentDrawer] = useState(false); // right-side proactive agent drawer
+  const [agentIssueCount, setAgentIssueCount] = useState(0);
   const [theme, setTheme] = useState('light'); // theme setting (light/dark)
   const [uiFontSettings, setUiFontSettings] = useState({
     uiFontFamily: 'system',
@@ -401,6 +402,11 @@ const App = ({ email, appPassword, onLogout }) => {
                 style={{ marginLeft: "auto" }}
               >
                 🤖 Agent
+                {agentIssueCount > 0 && (
+                  <span className="agent-badge-count" aria-label={`${agentIssueCount} agent alerts`}>
+                    {agentIssueCount}
+                  </span>
+                )}
               </button>
 
               <button
@@ -751,6 +757,7 @@ const App = ({ email, appPassword, onLogout }) => {
           activeMail={Array.isArray(selectedEmail) ? null : selectedEmail}
           isOpen={showAgentDrawer}
           onClose={() => setShowAgentDrawer(false)}
+          onIssueCountChange={setAgentIssueCount}
         />
     </div>
   );

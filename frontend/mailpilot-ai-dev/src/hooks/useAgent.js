@@ -5,7 +5,7 @@ import { apiUrl } from "../api/client";
  * Manages proactive briefing, watch/schedule rules, watch checks,
  * and quick contextual chat state for AgentDrawer.
  */
-export function useAgent({ email, appPassword, activeMail, isOpen }) {
+export function useAgent({ email, appPassword, activeMail, isOpen, onIssueCountChange }) {
   const [briefing, setBriefing] = useState(null);
   const [briefingLoading, setBriefingLoading] = useState(false);
   const [rules, setRules] = useState([]);
@@ -13,23 +13,49 @@ export function useAgent({ email, appPassword, activeMail, isOpen }) {
   const [ruleSaving, setRuleSaving] = useState(false);
   const [watchAlerts, setWatchAlerts] = useState([]);
   const [checkingWatch, setCheckingWatch] = useState(false);
+  const [timeline, setTimeline] = useState([]);
   const [chatInput, setChatInput] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
   const [chatHistory, setChatHistory] = useState([]);
   const [statusError, setStatusError] = useState("");
 
-  const fetchBriefing = useCallback(async () => {
+  const fetchTimeline = useCallback(async () => {
+    if (!email) return;
+    try {
+      const resp = await fetch(
+        apiUrl(`/api/agent/messages?email=${encodeURIComponent(email)}&limit=30`),
+        { credentials: "include" }
+      );
+      const data = await resp.json();
+      if (resp.ok && data.success) {
+        setTimeline(Array.isArray(data.messages) ? data.messages : []);
+      }
+    } catch {
+      // Keep silent on background timeline load
+    }
+  }, [email]);
+
+  const fetchBriefing = useCallback(async ({ useLlm = false, save = false } = {}) => {
     if (!email) return;
     setBriefingLoading(true);
     setStatusError("");
     try {
+      const params = new URLSearchParams({ email });
+      if (useLlm) params.set("use_llm", "true");
+      if (save) params.set("save", "true");
       const resp = await fetch(
-        apiUrl(`/api/agent/briefing?email=${encodeURIComponent(email)}`),
+        apiUrl(`/api/agent/briefing?${params.toString()}`),
         { credentials: "include" }
       );
       const data = await resp.json();
       if (resp.ok && data.success) {
         setBriefing(data.briefing);
+        if (typeof onIssueCountChange === "function") {
+          onIssueCountChange((data.briefing?.issues || []).length);
+        }
+        if (save) {
+          fetchTimeline();
+        }
       } else {
         setStatusError(data.error || "Failed to load briefing.");
       }
@@ -38,7 +64,7 @@ export function useAgent({ email, appPassword, activeMail, isOpen }) {
     } finally {
       setBriefingLoading(false);
     }
-  }, [email]);
+  }, [email, fetchTimeline, onIssueCountChange]);
 
   const fetchRules = useCallback(async () => {
     if (!email) return;
@@ -60,8 +86,9 @@ export function useAgent({ email, appPassword, activeMail, isOpen }) {
     if (isOpen && email) {
       fetchBriefing();
       fetchRules();
+      fetchTimeline();
     }
-  }, [isOpen, email, fetchBriefing, fetchRules]);
+  }, [isOpen, email, fetchBriefing, fetchRules, fetchTimeline]);
 
   const handleAddRule = async (e) => {
     e.preventDefault();
@@ -134,6 +161,7 @@ export function useAgent({ email, appPassword, activeMail, isOpen }) {
       const data = await resp.json();
       if (resp.ok && data.success) {
         setWatchAlerts(data.alerts || []);
+        fetchTimeline();
       } else {
         setStatusError(data.error || "Failed to check watch rules.");
       }
@@ -197,6 +225,7 @@ export function useAgent({ email, appPassword, activeMail, isOpen }) {
     ruleSaving,
     watchAlerts,
     checkingWatch,
+    timeline,
     chatInput,
     setChatInput,
     chatLoading,

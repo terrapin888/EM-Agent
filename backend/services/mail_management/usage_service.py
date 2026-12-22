@@ -1,10 +1,11 @@
 """
 Usage monitoring service
 """
-from datetime import datetime, timedelta
+from datetime import timedelta
 from sqlalchemy import and_, func
 from db.tables import Mail, UserSettings
 from db.database import db
+from utils.auth_utils import utc_now
 
 class UsageService:
     """Usage monitoring service"""
@@ -59,7 +60,7 @@ class UsageService:
                 return storage_result
             
             # Mail stats for the last 30 days
-            thirty_days_ago = datetime.utcnow() - timedelta(days=30)
+            thirty_days_ago = utc_now() - timedelta(days=30)
             recent_mails = Mail.query.filter(
                 and_(
                     Mail.user_email == user_email,
@@ -110,7 +111,7 @@ class UsageService:
         try:
             print(f"[📊 Usage] daily stats for the last {days} days for {user_email}")
             
-            start_date = datetime.utcnow() - timedelta(days=days)
+            start_date = utc_now() - timedelta(days=days)
             
             # Aggregate mail counts by date
             daily_stats = {}

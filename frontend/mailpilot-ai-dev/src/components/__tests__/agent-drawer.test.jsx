@@ -118,4 +118,48 @@ describe("AgentDrawer", () => {
     expect(await screen.findByText("Agent summary ready.")).toBeInTheDocument();
     expect(sentInputs[0]).toContain('Context mail: "Budget Approval" from cfo@example.com');
   });
+
+  it("requests AI Summary, renders Activity Timeline, and reports issue count", async () => {
+    const onIssueCountChange = vi.fn();
+    let messages = [
+      { id: 1, kind: "watch_alert", content: "Watch alert: Quote updated" },
+    ];
+    server.use(
+      http.get(`${API}/agent/briefing`, ({ request }) => {
+        const url = new URL(request.url);
+        const useLlm = url.searchParams.get("use_llm") === "true";
+        if (useLlm) {
+          messages = [...messages, { id: 2, kind: "briefing", content: "AI briefing executive summary." }];
+        }
+        return HttpResponse.json({
+          success: true,
+          briefing: {
+            headline: "1 issue(s) need your attention today.",
+            summary_text: useLlm ? "AI briefing executive summary." : "Deterministic headline",
+            llm_used: useLlm,
+            categories: { important: 1 },
+            issues: [{ type: "urgent_mail", title: "Sign today", detail: "Urgent keyword" }],
+          },
+        });
+      }),
+      http.get(`${API}/agent/messages`, () => HttpResponse.json({ success: true, messages }))
+    );
+
+    const { user } = renderWithProviders(
+      <AgentDrawer
+        email={USER_EMAIL}
+        appPassword={APP_PASSWORD}
+        activeMail={null}
+        isOpen={true}
+        onClose={vi.fn()}
+        onIssueCountChange={onIssueCountChange}
+      />
+    );
+
+    expect(await screen.findByText("Watch alert: Quote updated")).toBeInTheDocument();
+    expect(onIssueCountChange).toHaveBeenCalledWith(1);
+
+    await user.click(screen.getByRole("button", { name: /ai summary/i }));
+    expect(await screen.findAllByText("AI briefing executive summary.")).not.toHaveLength(0);
+  });
 });
