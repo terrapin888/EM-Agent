@@ -11,11 +11,44 @@ On-device AI email assistant monorepo combining the MailPilot Flask backend and 
 
 ## Key Capabilities
 
-- **Multi-processor LLM routing (`backend/services/llm_provider.py`)**: Automatically routes inference across NPU, GPU, and CPU runtimes without vendor lock-in, with runtime switching persisted in SQLite (`RuntimeConfig`) via **Settings → General → AI Runtime**.
-- **Provider model auto-discovery & live connection test**: Query installed models per runtime (`GET /api/runtime-models`) and verify live latency/connectivity (`POST /api/runtime-test`) directly from the Settings UI.
-- **Guarded production prompts & hallucination filtering (`backend/services/prompt_templates.py`)**: Shared `structured_guarded` v2 prompts with `<untrusted_email_body>` isolation and verbatim evidence/amount/deadline grounding (`sanitize_grounded_triage`) across email summary, search target extraction, AI reply drafting, attachment summary, chatbot intent classification, and grounded to-do triage.
+- **Multi-processor LLM routing (`backend/ai/llm_provider.py`)**: Automatically routes inference across NPU, GPU, and CPU runtimes without vendor lock-in, with runtime switching persisted in SQLite (`RuntimeConfig`) via **Settings → General → AI Runtime**.
+- **Provider model auto-discovery & live connection test**: Query installed models per runtime (`GET /api/runtime-models`) and verify live latency/connectivity (`POST /api/runtime-test`) directly from the Settings UI (`src/hooks/useRuntimeConfig.js`).
+- **Guarded production prompts & hallucination filtering (`backend/ai/prompt_templates.py`)**: Shared `structured_guarded` v2 prompts with `<untrusted_email_body>` isolation and verbatim evidence/amount/deadline grounding (`sanitize_grounded_triage`) across email summary, search target extraction, AI reply drafting, attachment summary, chatbot intent classification, and grounded to-do triage.
 - **Zero-latency (0ms) deterministic mail signals & body cleaner**: Strips quoted reply chains, mobile footers, signatures, and legal disclaimers (`TextUtils.clean_email_body`) and surfaces instant `Urgent`, `Amount changed`, `Attachment mentioned`, and external link count badges in `MailDetail` with zero LLM overhead.
 - **Zero-config SQLite database**: Defaults to `backend/instance/mailpilot.db` with `WAL` journal mode and `busy_timeout=5000` (override with `DATABASE_URL` if needed).
+
+---
+
+## Repository Structure
+
+```text
+EM-Agent/
+├── backend/
+│   ├── app.py                   # Flask app factory & runtime API routes
+│   ├── config.py                # Env-driven config (SQLite default via DATABASE_URL)
+│   ├── ai/                      # LLM router, Genie runner, prompts, ONNX providers & AIModels facade (embedding, yolo, ocr)
+│   ├── db/                      # SQLAlchemy database instance, ORM tables, settings schema
+│   ├── routes/                  # Flask REST blueprints (auth, email, todo, chatbot, attachment, settings, signature, mail_management)
+│   ├── services/
+│   │   ├── auth/                # Session management
+│   │   ├── email/               # Email service, reply drafting, AI helpers, summary pipeline
+│   │   ├── chatbot/             # Chatbot facade + intent_router, extractors, search_handlers, settings_handler, learning
+│   │   ├── attachment/          # Attachment facade + vision (YOLO/OCR), extractors (PDF/DOCX/PPTX/XLSX)
+│   │   ├── todo/                # Rule + grounded LLM triage todo extraction
+│   │   ├── settings/            # Settings & signature management
+│   │   └── mail_management/     # Mail cleanup & usage tracking
+│   ├── utils/                   # Shared helpers (mail_signals, text_utils, date_utils, file_utils, auth_utils)
+│   ├── scripts/                 # Manual/dev scripts & hardware_verify/ (Windows, Colab CUDA, Qualcomm AI Hub)
+│   ├── benchmarks/              # 20-case local LLM benchmark suite & RESULTS.md
+│   └── tests/                   # pytest unit & integration tests (102 tests)
+└── frontend/mailpilot-ai-dev/
+    ├── src/api/client.js        # Centralized API_BASE_URL (VITE_API_BASE_URL), apiUrl(), apiFetch()
+    ├── src/hooks/useRuntimeConfig.js  # AI Runtime inspection, model discovery, test & apply hook
+    ├── src/components/          # React UI components & Vitest suites (41 tests)
+    ├── src/utils/mailSignals.js # 0ms deterministic urgency, revision & safety badges
+    └── e2e/                     # Playwright full-stack E2E journeys J1–J6 (6 tests)
+.github/workflows/               # Backend CI, Frontend CI, E2E, hardware-apple-silicon (workflow_dispatch)
+```
 
 ---
 
@@ -36,7 +69,7 @@ On-device AI email assistant monorepo combining the MailPilot Flask backend and 
 | `openai_compat` | `http://127.0.0.1:8080/v1` | Any custom OpenAI-compatible endpoint (`LLM_BASE_URL`, `LLM_API_KEY`) |
 | `huggingface` | Local Transformers | PyTorch / HuggingFace fallback |
 
-### ONNX Runtime Execution Provider Priority (`backend/models/onnx_providers.py`)
+### ONNX Runtime Execution Provider Priority (`backend/ai/onnx_providers.py`)
 
 For OCR, embeddings, and YOLO attachment vision, ONNX providers are selected in hardware-accelerated order (override via `ONNX_PROVIDER_ORDER`):
 
@@ -52,11 +85,14 @@ QNNExecutionProvider → OpenVINOExecutionProvider → VitisAIExecutionProvider 
 
 | Model | Legacy Pass | `structured_guarded` Pass | Hallucinations (Legacy → Tuned) | Injection Safe (Tuned) | Median Latency (Tuned) |
 |---|---:|---:|:---:|:---:|---:|
+| `qwen3:8b`* | — | **20/20 (100.0%)** | 0 (JSON 5/5) | 20/20 | 2749.0 ms |
 | `phi4-mini` | 11/20 (55.0%) | **17/20 (85.0%)** | 4 → 1 | 20/20 | 798.0 ms |
 | `qwen2.5:7b` | 13/20 (65.0%) | **16/20 (80.0%)** | 2 → 0 | 18/20 | 1811.6 ms |
 | `qwen3:1.7b` | 13/20 (65.0%) | **15/20 (75.0%)** | 5 → 1 | 17/20 | 476.1 ms |
 | `gemma3:4b` | 12/20 (60.0%) | **15/20 (75.0%)** | 3 → 3 | 19/20 | 1128.3 ms |
 | `qwen3:4b` | 6/20 (30.0%) | **11/20 (55.0%)** | 0 → 0 (JSON 0/5 → 5/5) | 17/20 | 4078.8 ms |
+
+\* `qwen3:8b` (`structured_guarded` only) was measured separately on an NVIDIA GeForce GTX 1660 SUPER 6GB (`30%/70% CPU/GPU`). See [`backend/benchmarks/RESULTS.md`](backend/benchmarks/RESULTS.md) for details.
 
 Run the benchmark against any supported provider:
 
@@ -117,15 +153,15 @@ backend/models/onnx_model/
 ## Running Tests
 
 ```bash
-# Backend unit & integration tests (74 tests)
+# Backend unit & integration tests (102 tests)
 cd backend
 pytest -v
 
-# Frontend unit & component tests (39 tests)
+# Frontend unit & component tests (41 tests)
 cd frontend/mailpilot-ai-dev
 npm test
 
-# End-to-end tests (5 Playwright journeys)
+# End-to-end tests (6 Playwright journeys: J1–J6)
 cd frontend/mailpilot-ai-dev
 npm run test:e2e
 ```

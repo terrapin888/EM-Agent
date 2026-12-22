@@ -26,11 +26,29 @@ This desktop app was developed using React and Flask frameworks with Tauri, runn
 
 ---
 
+## Directory Layout
+
+```text
+backend/
+├── app.py                   # Flask app factory & /api/runtime-* endpoints
+├── config.py                # Configuration (SQLite default, DATABASE_URL override)
+├── ai/                      # models.py (facade), embedding.py, yolo.py, ocr.py, onnx_providers.py, llm.py, llm_provider.py, prompt_templates.py
+├── db/                      # database.py, tables.py, settings_schema.py
+├── routes/                  # REST blueprints (auth, email, todo, chatbot, attachment, settings, signature, mail_management)
+├── services/                # Domain packages: auth/, email/, chatbot/, attachment/, todo/, settings/, mail_management/
+├── utils/                   # mail_signals.py, text_utils.py, date_utils.py, file_utils.py, auth_utils.py
+├── scripts/                 # Manual/dev scripts (run_with_encoding.py, test_onnx.py, test_settings_only.py)
+├── benchmarks/              # 20-case local LLM benchmark runner & RESULTS.md
+└── tests/                   # pytest unit & integration tests (102 tests)
+```
+
+---
+
 ## Tech Stack
 
 ### Backend
-- **Flask**: Backend server
-- **AI Models**: Nomic, QWEN LLM, EASY_OCR, Yolo models
+- **Flask**: REST API server (SQLAlchemy + SQLite default)
+- **AI Models & Runtimes**: Multi-processor LLM routing (`ai/llm_provider.py`) + ONNX Runtime (`ai/onnx_providers.py`) for Nomic embeddings, EasyOCR, and YOLO
 
 ---
 
@@ -44,21 +62,23 @@ This project uses a zero-config local **SQLite** database by default (`backend/i
 
 ## Application Installation and Execution Guide
 
-### 1. Clone Project
+### 1. Enter Backend Directory (inside the EM-Agent monorepo)
 ```bash
-git clone https://github.com/rkddlsxo/MailPilot_back.git
-cd MailPilot_back
+cd backend
 ```
 
 ### 2. Set Up and Activate Virtual Environment
 ```bash
 python -m venv venv
-venv\Scripts\activate
+# Windows PowerShell: .\venv\Scripts\Activate.ps1
+# macOS / Linux:      source venv/bin/activate
 ```
 
 ### 3. Download Dependencies
 ```bash
 pip install -r requirements.txt
+# For running unit & integration tests only:
+pip install -r requirements-test.txt
 ```
 
 ### 4. Execution
@@ -66,12 +86,15 @@ pip install -r requirements.txt
 python app.py
 ```
 
-The server runs at http://localhost:5001 by default.
+The server runs at `http://localhost:5001` by default.
 
-### 5. Frontend Installation and Execution
-For frontend installation and execution instructions, please check the following repository:
+### 5. Running Backend Tests
+```bash
+pytest -v   # 102 passed
+```
 
-**[MailPilot Frontend Repository](https://github.com/jinsunghub/copilot_project)**
+### 6. Frontend
+See the root [`README.md`](../README.md) for running `frontend/mailpilot-ai-dev/`.
 
 ---
 
