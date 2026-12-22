@@ -1,6 +1,6 @@
 # models/tables.py
 from db.database import db
-from datetime import datetime
+from utils.auth_utils import utc_now
 import json
 
 class User(db.Model):
@@ -45,7 +45,7 @@ class Chatbot(db.Model):
     command = db.Column(db.Text, nullable=False)          # raw user input
     intent = db.Column(db.String(50), nullable=False)     # handling method
     keywords = db.Column(db.Text)                         # JSON: supports 6 keywords
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utc_now)
     use_count = db.Column(db.Integer, default=1)          # usage count
     
     def get_keywords_dict(self):
@@ -84,8 +84,8 @@ class UserSettings(db.Model):
     category = db.Column(db.String(50), nullable=False)  # GENERAL, MY_EMAIL
     subcategory = db.Column(db.String(50), nullable=False)  # READ, WRITE, AUTO_CLASSIFICATION, etc.
     settings_data = db.Column(db.JSON, default=dict)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utc_now)
+    updated_at = db.Column(db.DateTime, default=utc_now, onupdate=utc_now)
     
     # Composite unique key (each user's category-subcategory pair is unique)
     __table_args__ = (
@@ -222,7 +222,7 @@ class UserSettings(db.Model):
         merged = dict(self.settings_data) if isinstance(self.settings_data, dict) else {}
         merged.update(data)
         self.settings_data = merged
-        self.updated_at = datetime.utcnow()
+        self.updated_at = utc_now()
         db.session.commit()
         return True
 
@@ -236,7 +236,7 @@ class RuntimeConfig(db.Model):
     model = db.Column(db.String(255), nullable=False, default='')
     base_url = db.Column(db.String(500), nullable=False, default='')
     non_thinking = db.Column(db.Boolean, nullable=False, default=True)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=utc_now, onupdate=utc_now)
 
     def to_dict(self):
         return {
@@ -258,7 +258,7 @@ class ChatMessage(db.Model):
     kind = db.Column(db.String(30), nullable=False, default='chat')     # 'chat', 'briefing', 'watch_alert'
     content = db.Column(db.Text, nullable=False)
     metadata_json = db.Column(db.Text)
-    created_at = db.Column(db.DateTime, default=lambda: __import__('utils.auth_utils', fromlist=['utc_now']).utc_now())
+    created_at = db.Column(db.DateTime, default=utc_now)
 
     def to_dict(self):
         metadata = {}
@@ -288,7 +288,7 @@ class AgentRule(db.Model):
     name = db.Column(db.String(255), nullable=False)
     condition_json = db.Column(db.Text, nullable=False, default='{}')
     enabled = db.Column(db.Boolean, nullable=False, default=True)
-    created_at = db.Column(db.DateTime, default=lambda: __import__('utils.auth_utils', fromlist=['utc_now']).utc_now())
+    created_at = db.Column(db.DateTime, default=utc_now)
     last_triggered_at = db.Column(db.DateTime, nullable=True)
 
     def get_condition(self):

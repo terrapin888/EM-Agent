@@ -257,3 +257,67 @@
   border: 1px solid #e2e8f0;
   color: #0f172a;
 }
+
+.agent-llm-summary {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #334155;
+  background: #eff6ff;
+  border-left: 3px solid #2563eb;
+  padding: 6px 8px;
+  border-radius: 4px;
+}
+
+.agent-timeline-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.agent-timeline-item {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 7px 8px;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  white-space: pre-wrap;
+}
+
+.agent-rule-badge.briefing {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.agent-rule-badge.watch_alert {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.agent-badge-count {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.dark-theme .agent-timeline-item {
+  background: #0f172a;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+.dark-theme .agent-llm-summary {
+  background: #172554;
+  color: #dbeafe;
+}

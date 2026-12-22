@@ -1,9 +1,9 @@
 """
 Signature management service
 """
-from datetime import datetime
 from db.tables import UserSettings
 from db.database import db
+from utils.auth_utils import utc_now
 
 class SignatureService:
     """Signature management service"""
@@ -42,15 +42,15 @@ class SignatureService:
                 'content': content,
                 'html_content': html_content,
                 'is_html': is_html,
-                'created_at': datetime.utcnow().isoformat(),
-                'updated_at': datetime.utcnow().isoformat()
+                'created_at': utc_now().isoformat(),
+                'updated_at': utc_now().isoformat()
             }
             
             signatures.append(new_signature)
             
             settings.settings_data['signatures'] = signatures
             settings.settings_data['next_id'] = next_id + 1
-            settings.updated_at = datetime.utcnow()
+            settings.updated_at = utc_now()
             
             db.session.commit()
             print(f"[✅ Signature] signature added: ID {next_id}, name '{name}'")
@@ -82,13 +82,13 @@ class SignatureService:
                         signature['html_content'] = html_content
                     if is_html is not None:
                         signature['is_html'] = is_html
-                    signature['updated_at'] = datetime.utcnow().isoformat()
+                    signature['updated_at'] = utc_now().isoformat()
                     break
             else:
                 return {'success': False, 'error': 'Signature not found.'}
             
             settings.settings_data['signatures'] = signatures
-            settings.updated_at = datetime.utcnow()
+            settings.updated_at = utc_now()
             
             db.session.commit()
             
@@ -118,7 +118,7 @@ class SignatureService:
                 return {'success': False, 'error': 'Signature not found.'}
             
             settings.settings_data['signatures'] = signatures
-            settings.updated_at = datetime.utcnow()
+            settings.updated_at = utc_now()
             
             db.session.commit()
             
@@ -152,7 +152,7 @@ class SignatureService:
             settings.settings_data['enabled'] = enabled
             if default_signature is not None:
                 settings.settings_data['defaultSignature'] = default_signature
-            settings.updated_at = datetime.utcnow()
+            settings.updated_at = utc_now()
             
             db.session.commit()
             

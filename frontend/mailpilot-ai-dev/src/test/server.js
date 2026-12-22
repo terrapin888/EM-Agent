@@ -37,6 +37,7 @@ export const defaultHandlers = [
     })
   ),
   http.get(`${API}/agent/rules`, () => HttpResponse.json({ success: true, rules: [] })),
+  http.get(`${API}/agent/messages`, () => HttpResponse.json({ success: true, messages: [] })),
   http.post(`${API}/agent/watch/check`, () =>
     HttpResponse.json({ success: true, alerts: [], count: 0 })
   ),

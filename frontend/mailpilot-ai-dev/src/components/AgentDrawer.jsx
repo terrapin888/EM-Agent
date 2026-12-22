@@ -2,7 +2,7 @@ import React from "react";
 import { useAgent } from "../hooks/useAgent";
 import "./AgentDrawer.css";
 
-const AgentDrawer = ({ email, appPassword, activeMail, isOpen, onClose }) => {
+const AgentDrawer = ({ email, appPassword, activeMail, isOpen, onClose, onIssueCountChange }) => {
   const {
     briefing,
     briefingLoading,
@@ -12,6 +12,7 @@ const AgentDrawer = ({ email, appPassword, activeMail, isOpen, onClose }) => {
     ruleSaving,
     watchAlerts,
     checkingWatch,
+    timeline,
     chatInput,
     setChatInput,
     chatLoading,
@@ -23,7 +24,7 @@ const AgentDrawer = ({ email, appPassword, activeMail, isOpen, onClose }) => {
     handleDeleteRule,
     handleCheckWatchRules,
     handleSendChat,
-  } = useAgent({ email, appPassword, activeMail, isOpen });
+  } = useAgent({ email, appPassword, activeMail, isOpen, onIssueCountChange });
 
   if (!isOpen) return null;
 
@@ -54,19 +55,32 @@ const AgentDrawer = ({ email, appPassword, activeMail, isOpen, onClose }) => {
       <section className="agent-section">
         <div className="agent-section-head">
           <h4>Today's Briefing</h4>
-          <button
-            type="button"
-            className="agent-mini-btn"
-            onClick={fetchBriefing}
-            disabled={briefingLoading}
-          >
-            {briefingLoading ? "Scanning..." : "Refresh"}
-          </button>
+          <div className="agent-rule-actions">
+            <button
+              type="button"
+              className="agent-mini-btn"
+              onClick={() => fetchBriefing({ useLlm: true, save: true })}
+              disabled={briefingLoading}
+            >
+              AI Summary
+            </button>
+            <button
+              type="button"
+              className="agent-mini-btn"
+              onClick={() => fetchBriefing()}
+              disabled={briefingLoading}
+            >
+              {briefingLoading ? "Scanning..." : "Refresh"}
+            </button>
+          </div>
         </div>
 
         <p className="agent-headline">
           {briefing?.headline || "Click Refresh to inspect inbox issues."}
         </p>
+        {briefing?.llm_used && briefing?.summary_text && (
+          <p className="agent-llm-summary">{briefing.summary_text}</p>
+        )}
 
         {Object.keys(categories).length > 0 && (
           <div className="agent-category-row">
@@ -155,6 +169,22 @@ const AgentDrawer = ({ email, appPassword, activeMail, isOpen, onClose }) => {
                     Delete
                   </button>
                 </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="agent-section">
+        <h4>Activity Timeline</h4>
+        {timeline.length === 0 ? (
+          <p className="agent-empty-note">No saved briefings or watch alerts yet.</p>
+        ) : (
+          <ul className="agent-timeline-list" aria-label="Agent activity timeline">
+            {timeline.slice(-5).reverse().map((item) => (
+              <li key={item.id} className="agent-timeline-item">
+                <span className={`agent-rule-badge ${item.kind}`}>{item.kind}</span>
+                <span>{item.content}</span>
               </li>
             ))}
           </ul>

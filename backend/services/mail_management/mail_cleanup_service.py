@@ -1,10 +1,11 @@
 """
 Automatic mail deletion service
 """
-from datetime import datetime, timedelta
+from datetime import timedelta
 from db.tables import UserSettings, Mail
 from db.database import db
 from sqlalchemy import and_
+from utils.auth_utils import utc_now
 
 class MailCleanupService:
     """Automatic mail deletion service"""
@@ -31,7 +32,7 @@ class MailCleanupService:
             print(f"[🗑️ Cleanup] updating mail deletion settings for {user_email}")
             settings = UserSettings.get_or_create(user_email, 'MY_EMAIL', 'MAIL_DELETE')
             settings.settings_data.update(settings_data)
-            settings.updated_at = datetime.utcnow()
+            settings.updated_at = utc_now()
             
             db.session.commit()
             print(f"[✅ Cleanup] mail deletion settings updated")
@@ -69,7 +70,7 @@ class MailCleanupService:
             
             settings = settings_result['settings']
             period_days = MailCleanupService.get_period_days(settings.get('periodSetting', '1 week'))
-            cutoff_date = datetime.utcnow() - timedelta(days=period_days)
+            cutoff_date = utc_now() - timedelta(days=period_days)
             
             print(f"[🗑️ Cleanup] cutoff date: {cutoff_date} ({period_days} days ago)")
             
@@ -149,7 +150,7 @@ class MailCleanupService:
             
             settings = settings_result['settings']
             period_days = MailCleanupService.get_period_days(settings.get('periodSetting', '1 week'))
-            cutoff_date = datetime.utcnow() - timedelta(days=period_days)
+            cutoff_date = utc_now() - timedelta(days=period_days)
             
             preview_counts = {
                 'sent': 0,
