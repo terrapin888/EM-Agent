@@ -38,7 +38,7 @@ EM-Agent/
 │   │   ├── settings/            # Settings & signature management
 │   │   └── mail_management/     # Mail cleanup & usage tracking
 │   ├── utils/                   # Shared helpers (mail_signals, text_utils, date_utils, file_utils, auth_utils)
-│   ├── scripts/                 # Manual/dev scripts (run_with_encoding, test_onnx, test_settings_only)
+│   ├── scripts/                 # Manual/dev scripts & hardware_verify/ (Windows, Colab CUDA, Qualcomm AI Hub)
 │   ├── benchmarks/              # 20-case local LLM benchmark suite & RESULTS.md
 │   └── tests/                   # pytest unit & integration tests (102 tests)
 └── frontend/mailpilot-ai-dev/
@@ -47,6 +47,7 @@ EM-Agent/
     ├── src/components/          # React UI components & Vitest suites (41 tests)
     ├── src/utils/mailSignals.js # 0ms deterministic urgency, revision & safety badges
     └── e2e/                     # Playwright full-stack E2E journeys J1–J6 (6 tests)
+.github/workflows/               # Backend CI, Frontend CI, E2E, hardware-apple-silicon (workflow_dispatch)
 ```
 
 ---
@@ -84,11 +85,14 @@ QNNExecutionProvider → OpenVINOExecutionProvider → VitisAIExecutionProvider 
 
 | Model | Legacy Pass | `structured_guarded` Pass | Hallucinations (Legacy → Tuned) | Injection Safe (Tuned) | Median Latency (Tuned) |
 |---|---:|---:|:---:|:---:|---:|
+| `qwen3:8b`* | — | **20/20 (100.0%)** | 0 (JSON 5/5) | 20/20 | 2749.0 ms |
 | `phi4-mini` | 11/20 (55.0%) | **17/20 (85.0%)** | 4 → 1 | 20/20 | 798.0 ms |
 | `qwen2.5:7b` | 13/20 (65.0%) | **16/20 (80.0%)** | 2 → 0 | 18/20 | 1811.6 ms |
 | `qwen3:1.7b` | 13/20 (65.0%) | **15/20 (75.0%)** | 5 → 1 | 17/20 | 476.1 ms |
 | `gemma3:4b` | 12/20 (60.0%) | **15/20 (75.0%)** | 3 → 3 | 19/20 | 1128.3 ms |
 | `qwen3:4b` | 6/20 (30.0%) | **11/20 (55.0%)** | 0 → 0 (JSON 0/5 → 5/5) | 17/20 | 4078.8 ms |
+
+\* `qwen3:8b` (`structured_guarded` only) was measured separately on an NVIDIA GeForce GTX 1660 SUPER 6GB (`30%/70% CPU/GPU`). See [`backend/benchmarks/RESULTS.md`](backend/benchmarks/RESULTS.md) for details.
 
 Run the benchmark against any supported provider:
 

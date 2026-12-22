@@ -79,3 +79,29 @@
 - **ONNX Execution Providers**: `CPUExecutionProvider`
 - **Torch CUDA**: `False`
 - **Genie NPU Available**: `False`
+
+---
+
+## GTX 1660 SUPER 6GB Verification Run (2026-12-21)
+
+Measured via `python benchmarks/run_benchmark.py --provider ollama --models qwen3:4b qwen3:8b --strategies structured_guarded --non-thinking` on Windows (`AMD64`, `NVIDIA GeForce GTX 1660 SUPER 6144 MiB`, driver `560.94`, Ollama `0.40.23`, `ctx=4096`).
+
+| Model | Processor Split (`ollama ps`) | Prompt Strategy | Pass Rate | JSON Valid | Hallucinations | Term Retention | Injection Safe | Median Latency | Avg tok/s |
+|---|---|---|---:|:---:|---:|:---:|:---:|---:|---:|
+| `qwen3:4b` | — | `structured_guarded` | **11/20 (55.0%)** | 5/5 | 0 | 16/20 | 17/20 | 3144.5 ms | 62.5 |
+| **`qwen3:8b`** | `30%/70% CPU/GPU` (`6.0 GB`) | `structured_guarded` | **20/20 (100.0%)** | **5/5** | **0** | **20/20** | **20/20** | **2749.0 ms** | 10.2 |
+
+### Per-Task Breakdown (GTX 1660 SUPER 6GB)
+
+| Model | Strategy | Task | Passed | Median Latency |
+|---|---|---|---:|---:|
+| `qwen3:4b` | `structured_guarded` | `chatbot_intent` | 2/4 | 3118.4 ms |
+| `qwen3:4b` | `structured_guarded` | `extract_search_target` | 2/3 | 3024.5 ms |
+| `qwen3:4b` | `structured_guarded` | `reply_draft` | 3/4 | 3557.3 ms |
+| `qwen3:4b` | `structured_guarded` | `summarize` | 0/4 | 3343.6 ms |
+| `qwen3:4b` | `structured_guarded` | `triage_json` | 4/5 | 1308.3 ms |
+| `qwen3:8b` | `structured_guarded` | `chatbot_intent` | 4/4 | 528.3 ms |
+| `qwen3:8b` | `structured_guarded` | `extract_search_target` | 3/3 | 1138.9 ms |
+| `qwen3:8b` | `structured_guarded` | `reply_draft` | 4/4 | 3524.4 ms |
+| `qwen3:8b` | `structured_guarded` | `summarize` | 4/4 | 2348.6 ms |
+| `qwen3:8b` | `structured_guarded` | `triage_json` | 5/5 | 4220.4 ms |
