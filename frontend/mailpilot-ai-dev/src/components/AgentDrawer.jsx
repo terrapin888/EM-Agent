@@ -1,0 +1,190 @@
+import React from "react";
+import { useAgent } from "../hooks/useAgent";
+import "./AgentDrawer.css";
+
+const AgentDrawer = ({ email, appPassword, activeMail, isOpen, onClose }) => {
+  const {
+    briefing,
+    briefingLoading,
+    rules,
+    ruleInput,
+    setRuleInput,
+    ruleSaving,
+    watchAlerts,
+    checkingWatch,
+    chatInput,
+    setChatInput,
+    chatLoading,
+    chatHistory,
+    statusError,
+    fetchBriefing,
+    handleAddRule,
+    handleToggleRule,
+    handleDeleteRule,
+    handleCheckWatchRules,
+    handleSendChat,
+  } = useAgent({ email, appPassword, activeMail, isOpen });
+
+  if (!isOpen) return null;
+
+  const issues = briefing?.issues || [];
+  const categories = briefing?.categories || {};
+
+  return (
+    <aside className="agent-drawer" aria-label="Proactive AI Agent">
+      <div className="agent-drawer-header">
+        <div>
+          <h3>Proactive Agent</h3>
+          {activeMail?.subject && (
+            <span className="agent-context-pill">Context: {activeMail.subject}</span>
+          )}
+        </div>
+        <button
+          type="button"
+          className="agent-close-btn"
+          aria-label="Close AI Agent Drawer"
+          onClick={onClose}
+        >
+          ✕
+        </button>
+      </div>
+
+      {statusError && <div className="agent-error-banner" role="alert">{statusError}</div>}
+
+      <section className="agent-section">
+        <div className="agent-section-head">
+          <h4>Today's Briefing</h4>
+          <button
+            type="button"
+            className="agent-mini-btn"
+            onClick={fetchBriefing}
+            disabled={briefingLoading}
+          >
+            {briefingLoading ? "Scanning..." : "Refresh"}
+          </button>
+        </div>
+
+        <p className="agent-headline">
+          {briefing?.headline || "Click Refresh to inspect inbox issues."}
+        </p>
+
+        {Object.keys(categories).length > 0 && (
+          <div className="agent-category-row">
+            {Object.entries(categories).map(([tag, count]) => (
+              <span key={tag} className="agent-category-chip">
+                {tag}: {count}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {issues.length > 0 && (
+          <ul className="agent-issue-list">
+            {issues.slice(0, 5).map((issue, idx) => (
+              <li key={`${issue.type}-${idx}`} className="agent-issue-item">
+                <strong>{issue.title}</strong>
+                <span>{issue.detail}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="agent-section">
+        <div className="agent-section-head">
+          <h4>Watch & Schedule Rules</h4>
+          <button
+            type="button"
+            className="agent-mini-btn"
+            onClick={handleCheckWatchRules}
+            disabled={checkingWatch}
+          >
+            {checkingWatch ? "Checking..." : "Check Rules"}
+          </button>
+        </div>
+
+        <form onSubmit={handleAddRule} className="agent-rule-form">
+          <input
+            type="text"
+            value={ruleInput}
+            onChange={(e) => setRuleInput(e.target.value)}
+            placeholder="e.g. Every morning at 09:00 send briefing"
+            aria-label="New agent rule"
+          />
+          <button type="submit" className="agent-mini-btn" disabled={ruleSaving}>
+            {ruleSaving ? "..." : "Add Rule"}
+          </button>
+        </form>
+
+        {watchAlerts.length > 0 && (
+          <ul className="agent-alert-list" aria-label="Watch rule alerts">
+            {watchAlerts.map((alert, idx) => (
+              <li key={`${alert.rule_id}-${alert.mail_id}-${idx}`} className="agent-alert-item">
+                <strong>{alert.subject}</strong>
+                <span>{alert.reason}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {rules.length === 0 ? (
+          <p className="agent-empty-note">No active watch or schedule rules yet.</p>
+        ) : (
+          <ul className="agent-rule-list">
+            {rules.map((rule) => (
+              <li key={rule.id} className="agent-rule-item">
+                <div className="agent-rule-meta">
+                  <span className={`agent-rule-badge ${rule.rule_type}`}>
+                    {rule.rule_type}
+                  </span>
+                  <span className="agent-rule-name">{rule.name}</span>
+                </div>
+                <div className="agent-rule-actions">
+                  <button
+                    type="button"
+                    className="agent-mini-btn"
+                    onClick={() => handleToggleRule(rule)}
+                  >
+                    {rule.enabled ? "Pause" : "Resume"}
+                  </button>
+                  <button
+                    type="button"
+                    className="agent-mini-btn danger"
+                    onClick={() => handleDeleteRule(rule.id)}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="agent-section agent-chat-section">
+        <h4>Quick Agent Chat</h4>
+        <div className="agent-chat-log">
+          {chatHistory.map((item, idx) => (
+            <div key={idx} className={`agent-chat-msg ${item.sender}`}>
+              {item.text}
+            </div>
+          ))}
+        </div>
+        <form onSubmit={handleSendChat} className="agent-rule-form">
+          <input
+            type="text"
+            value={chatInput}
+            onChange={(e) => setChatInput(e.target.value)}
+            placeholder="Ask agent about mails or rules..."
+            aria-label="Quick agent message"
+          />
+          <button type="submit" className="agent-mini-btn" disabled={chatLoading}>
+            {chatLoading ? "..." : "Send"}
+          </button>
+        </form>
+      </section>
+    </aside>
+  );
+};
+
+export default AgentDrawer;

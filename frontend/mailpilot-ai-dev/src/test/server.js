@@ -30,6 +30,16 @@ export const defaultHandlers = [
   http.post(`${API}/runtime-test`, () =>
     HttpResponse.json({ success: true, provider: "ollama", model: "phi4-mini", latency_ms: 120, reply: "OK" })
   ),
+  http.get(`${API}/agent/briefing`, () =>
+    HttpResponse.json({
+      success: true,
+      briefing: { headline: "Inbox is clear — no urgent issues detected.", categories: {}, issues: [] },
+    })
+  ),
+  http.get(`${API}/agent/rules`, () => HttpResponse.json({ success: true, rules: [] })),
+  http.post(`${API}/agent/watch/check`, () =>
+    HttpResponse.json({ success: true, alerts: [], count: 0 })
+  ),
 ];
 
 export const server = setupServer(...defaultHandlers);

@@ -246,3 +246,65 @@ class RuntimeConfig(db.Model):
             'non_thinking': bool(self.non_thinking),
             'updated_at': self.updated_at.isoformat() if self.updated_at else None,
         }
+
+
+class ChatMessage(db.Model):
+    """Persistent agent/user timeline messages (supports proactive briefings & watch alerts)."""
+    __tablename__ = 'chat_messages'
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    user_email = db.Column(db.String(255), nullable=False, index=True)
+    sender = db.Column(db.String(20), nullable=False, default='agent')  # 'user' or 'agent'
+    kind = db.Column(db.String(30), nullable=False, default='chat')     # 'chat', 'briefing', 'watch_alert'
+    content = db.Column(db.Text, nullable=False)
+    metadata_json = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=lambda: __import__('utils.auth_utils', fromlist=['utc_now']).utc_now())
+
+    def to_dict(self):
+        metadata = {}
+        if self.metadata_json:
+            try:
+                metadata = json.loads(self.metadata_json)
+            except Exception:
+                metadata = {}
+        return {
+            'id': self.id,
+            'user_email': self.user_email,
+            'sender': self.sender,
+            'kind': self.kind,
+            'content': self.content,
+            'metadata': metadata,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class AgentRule(db.Model):
+    """User-defined proactive watch & scheduled briefing rules."""
+    __tablename__ = 'agent_rules'
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    user_email = db.Column(db.String(255), nullable=False, index=True)
+    rule_type = db.Column(db.String(30), nullable=False)  # 'watch' or 'schedule'
+    name = db.Column(db.String(255), nullable=False)
+    condition_json = db.Column(db.Text, nullable=False, default='{}')
+    enabled = db.Column(db.Boolean, nullable=False, default=True)
+    created_at = db.Column(db.DateTime, default=lambda: __import__('utils.auth_utils', fromlist=['utc_now']).utc_now())
+    last_triggered_at = db.Column(db.DateTime, nullable=True)
+
+    def get_condition(self):
+        try:
+            return json.loads(self.condition_json) if self.condition_json else {}
+        except Exception:
+            return {}
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'user_email': self.user_email,
+            'rule_type': self.rule_type,
+            'name': self.name,
+            'condition': self.get_condition(),
+            'enabled': bool(self.enabled),
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+            'last_triggered_at': self.last_triggered_at.isoformat() if self.last_triggered_at else None,
+        }

@@ -3,7 +3,7 @@ from flask import Flask, jsonify
 from flask_cors import CORS
 
 from db.database import db, configure_sqlite_pragmas  
-from db.tables import User, Mail, Todo  # to be used inside the app context
+from db.tables import User, Mail, Todo, RuntimeConfig, ChatMessage, AgentRule  # to be used inside the app context
 
 # Module imports
 from config import Config
@@ -22,6 +22,8 @@ from ai.llm_provider import (
     set_runtime_override,
     test_runtime_connection,
 )
+from services.agent.agent_service import AgentService
+from services.agent.agent_scheduler import AgentScheduler
 from services.email.reply_service import ReplyService
 
 # Route imports
@@ -33,6 +35,7 @@ from routes.attachment_routes import create_attachment_routes
 from routes.settings_routes import create_settings_routes
 from routes.signature_routes import create_signature_routes
 from routes.mail_management_routes import create_mail_management_routes
+from routes.agent_routes import create_agent_routes
 
 def create_app():
     """Flask application factory"""
@@ -96,6 +99,9 @@ def create_app():
     
     mail_mgmt_routes = create_mail_management_routes()
     app.register_blueprint(mail_mgmt_routes)
+
+    agent_routes = create_agent_routes(session_manager, AgentService())
+    app.register_blueprint(agent_routes)
     
     # Default route
     @app.route('/', methods=['GET'])
@@ -222,6 +228,10 @@ if __name__ == '__main__':
     
     with app.app_context():
         db.create_all()
+
+    import os
+    if os.getenv("AGENT_DISABLE_SCHEDULER", "0") != "1":
+        AgentScheduler(app).start()
 
     # Preload YOLO model (optional)
     print("[🔄 Attempting to preload YOLO model...]")
