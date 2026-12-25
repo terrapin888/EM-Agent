@@ -134,3 +134,92 @@ def test_delete_email_not_found_returns_404(auth_client):
     client, email = auth_client
     resp = client.post("/api/delete-email", json={"email": email, "email_id": "99999"})
     assert resp.status_code == 404
+
+
+@pytest.mark.integration
+def test_sent_emails_serializes_raw_message_object(app, auth_client):
+    from email.message import EmailMessage
+    from db.tables import Mail
+
+    client, email = auth_client
+    raw_msg = EmailMessage()
+    raw_msg["Subject"] = "Raw Sent"
+    raw_msg["From"] = email
+    raw_msg.set_content("Hello sent world")
+
+    mocked = [
+        {
+            "id": "sent-msg-1",
+            "subject": "Raw Sent",
+            "from": email,
+            "date": "2026-12-25 12:00:00",
+            "date_obj": datetime(2026, 12, 25, 12, 0, 0),
+            "body": "Hello sent world",
+            "raw_message": raw_msg,
+        }
+    ]
+    with patch("services.email.email_service.EmailService.fetch_sent_emails", return_value=mocked):
+        resp = client.post(
+            "/api/emails/sent",
+            json={"email": email, "app_password": "pw", "count": 5},
+        )
+
+    assert resp.status_code == 200
+    with app.app_context():
+        saved = Mail.query.filter_by(user_email=email, mail_id="sent-msg-1").first()
+        assert saved is not None
+        assert isinstance(saved.raw_message, str)
+        assert "Raw Sent" in saved.raw_message
+
+
+@pytest.mark.integration
+def test_summary_pipeline_serializes_raw_message_object(app, auth_client, mock_ai_models):
+    from email.message import EmailMessage
+    from db.tables import Mail
+
+    client, email = auth_client
+    raw_msg = EmailMessage()
+    raw_msg["Subject"] = "Raw Inbox"
+    raw_msg["From"] = "bob@example.com"
+    raw_msg.set_content("Hello inbox world")
+
+    mocked = [
+        {
+            "id": "inbox-msg-1",
+            "subject": "Raw Inbox",
+            "from": "bob@example.com",
+            "date": "2026-12-25 12:00:00",
+            "date_obj": datetime(2026, 12, 25, 12, 0, 0),
+            "body": "Hello inbox world",
+            "raw_message": raw_msg,
+        }
+    ]
+    prev_return = mock_ai_models.classify_email.return_value
+    mock_ai_models.classify_email.return_value = {"classification": "company.", "confidence": 1.0}
+    try:
+        with patch("services.email.email_service.EmailService.fetch_emails", return_value=mocked), \
+             patch("routes.email_routes._summarize_with_qwen", return_value="Short summary"):
+            resp = client.post(
+                "/api/summary",
+                json={"email": email, "app_password": "pw", "count": 5},
+            )
+    finally:
+        mock_ai_models.classify_email.return_value = prev_return
+
+    assert resp.status_code == 200
+    with app.app_context():
+        saved = Mail.query.filter_by(user_email=email, mail_id="inbox-msg-1").first()
+        assert saved is not None
+        assert isinstance(saved.raw_message, str)
+        assert "Raw Inbox" in saved.raw_message
+
+
+def test_npu_embed_skips_subprocess_when_qnn_dir_missing(tmp_path):
+    from ai import embedding as emb_mod
+
+    mixin = emb_mod.EmbeddingMixin()
+    missing = str(tmp_path / "does_not_exist")
+    with patch.object(emb_mod, "QNN_DIR_PATH", missing), \
+         patch.object(emb_mod.subprocess, "run") as mock_run:
+        assert mixin._run_npu_embed_via_subprocess(["hello"]) is None
+        mock_run.assert_not_called()

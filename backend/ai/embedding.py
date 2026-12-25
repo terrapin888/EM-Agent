@@ -70,6 +70,12 @@ class EmbeddingMixin:
         runs a separate temporary Python script to generate embeddings on the NPU (HTP).
         Returns a list of float32 ndarrays on success, None on failure.
         """
+        if not (
+            os.path.isdir(QNN_DIR_PATH)
+            and os.path.isfile(QNN_SETUP_PS1)
+            and os.path.isfile(QNN_ONNX_MODEL_PATH)
+        ):
+            return None
         try:
             # Prepare temp files
             with tempfile.TemporaryDirectory() as td:

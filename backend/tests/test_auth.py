@@ -52,3 +52,16 @@ def test_login_unexpected_exception_returns_500(client):
         )
     assert resp.status_code == 500
     assert "DB connection lost" in resp.get_json()["error"]
+
+
+@pytest.mark.integration
+def test_login_does_not_log_plaintext_app_password(client, capsys):
+    secret = "super-secret-app-pw-1234"
+    resp = client.post(
+        "/api/login",
+        json={"email": "alice@example.com", "app_password": secret},
+    )
+    assert resp.status_code == 200
+    captured = capsys.readouterr()
+    assert secret not in captured.out
+    assert secret not in captured.err

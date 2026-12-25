@@ -16,9 +16,7 @@ def create_auth_routes(session_manager, ai_models=None):
     def login_user():
         """User login"""
         try:
-            data = request.get_json()
-            print(f"[🔍 Received data] {data}")
-            
+            data = request.get_json() or {}
             email = data.get('email', '')
             app_password = data.get('app_password', '')
             
