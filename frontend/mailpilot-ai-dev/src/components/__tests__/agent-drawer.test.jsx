@@ -51,7 +51,11 @@ describe("AgentDrawer", () => {
       }),
       http.put(`${API}/agent/rules/1`, async ({ request }) => {
         const body = await request.json();
-        const updated = { ...rules[0], enabled: body.enabled };
+        const updated = {
+          ...rules[0],
+          ...(typeof body.enabled === "boolean" ? { enabled: body.enabled } : {}),
+          ...(body.command ? { name: body.command } : {}),
+        };
         rules = [updated];
         return HttpResponse.json({ success: true, rule: updated });
       }),
@@ -80,11 +84,18 @@ describe("AgentDrawer", () => {
     expect(await screen.findByText("Quote Update")).toBeInTheDocument();
     expect(screen.getByText("keywords matched: quote")).toBeInTheDocument();
 
+    await user.click(screen.getByRole("button", { name: /edit/i }));
+    const editInput = screen.getByLabelText("Edit agent rule");
+    await user.clear(editInput);
+    await user.type(editInput, "Alert about budget");
+    await user.click(screen.getByRole("button", { name: /^save$/i }));
+    expect(await screen.findByText("Alert about budget")).toBeInTheDocument();
+
     await user.click(screen.getByRole("button", { name: /pause/i }));
     expect(await screen.findByRole("button", { name: /resume/i })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /delete/i }));
-    await waitFor(() => expect(screen.queryByText("Alert about quote")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Alert about budget")).not.toBeInTheDocument());
   });
 
   it("sends contextual quick chat and displays errors when briefing fails", async () => {

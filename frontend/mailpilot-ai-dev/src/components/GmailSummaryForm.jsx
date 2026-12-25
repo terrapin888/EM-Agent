@@ -90,7 +90,7 @@ const GmailSummaryForm = forwardRef(
             sentShownEarly = true;
           }
 
-          // 2. Fetch & summarize inbox mail
+          // 2. Fetch & summarize inbox mail (streams 1 mail at a time when backend supports NDJSON)
           setLoadingMessage(
             `🤖 Syncing & summarizing inbox (up to ${gmailFetchCount})...`
           );
@@ -99,6 +99,7 @@ const GmailSummaryForm = forwardRef(
             method: "POST",
             headers: {
               "Content-Type": "application/json",
+              Accept: "application/x-ndjson, application/json",
             },
             credentials: "include",
             body: JSON.stringify({
@@ -109,10 +110,61 @@ const GmailSummaryForm = forwardRef(
             }),
           });
 
-          const inboxData = await inboxRes.json();
+          const contentType = (inboxRes.headers.get("content-type") || "").toLowerCase();
+          let inboxData = null;
+
+          if (inboxRes.ok && contentType.includes("application/x-ndjson") && inboxRes.body) {
+            const reader = inboxRes.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = "";
+            const streamedEmails = [];
+            const sentBase = sentRes.ok && Array.isArray(sentData.emails) ? sentData.emails : [];
+            let streamError = null;
+            let sessionInfo = null;
+
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              buffer += decoder.decode(value, { stream: true });
+              const lines = buffer.split("\n");
+              buffer = lines.pop() || "";
+
+              for (const line of lines) {
+                const trimmed = line.trim();
+                if (!trimmed) continue;
+                let evt;
+                try {
+                  evt = JSON.parse(trimmed);
+                } catch {
+                  continue;
+                }
+                if (evt.event === "start") {
+                  setLoadingMessage(`🤖 Summarizing inbox (0/${evt.total})...`);
+                } else if (evt.event === "email" && evt.email) {
+                  streamedEmails.push(evt.email);
+                  setLoadingMessage(`🤖 Summarizing inbox (${evt.index}/${evt.total})...`);
+                  setEmails([...streamedEmails, ...sentBase], {
+                    partial: true,
+                  });
+                } else if (evt.event === "done") {
+                  sessionInfo = evt.user_session || null;
+                } else if (evt.event === "error") {
+                  streamError = evt;
+                }
+              }
+            }
+
+            if (streamError) {
+              inboxData = { error: streamError.error || "Unexpected stream error" };
+            } else {
+              inboxData = { emails: streamedEmails, user_session: sessionInfo };
+            }
+          } else {
+            inboxData = await inboxRes.json();
+          }
 
           // Handle inbox result
-          if (inboxRes.ok && inboxData.emails) {
+          if (inboxRes.ok && inboxData?.emails) {
             console.log("[✅ Inbox response succeeded]", inboxData.emails.length);
 
             // Merge if sent mail also succeeded
@@ -122,10 +174,10 @@ const GmailSummaryForm = forwardRef(
               // Merge inbox and sent mail (inbox shown first)
               const allEmails = [...inboxData.emails, ...sentData.emails];
               console.log("[📧 All mail]", allEmails.length, "(inbox + sent)");
-              setEmails(allEmails, { replacePartial: sentShownEarly });
+              setEmails(allEmails, { replacePartial: sentShownEarly || contentType.includes("application/x-ndjson") });
             } else {
               console.log("[⚠️ Sent mail failed, showing inbox only]");
-              setEmails(inboxData.emails, { replacePartial: sentShownEarly });
+              setEmails(inboxData.emails, { replacePartial: sentShownEarly || contentType.includes("application/x-ndjson") });
             }
 
             setError("");
@@ -135,7 +187,7 @@ const GmailSummaryForm = forwardRef(
               console.log("[🔑 Session info]", inboxData.user_session);
             }
           } else {
-            console.error("[❗Inbox response error]", inboxData.error);
+            console.error("[❗Inbox response error]", inboxData?.error);
 
             // Handle 401 (authentication failure)
             if (inboxRes.status === 401) {
@@ -146,7 +198,7 @@ const GmailSummaryForm = forwardRef(
                 window.location.reload();
               }, 3000);
             } else {
-              setError(inboxData.error || "❗Unexpected response");
+              setError(inboxData?.error || "❗Unexpected response");
             }
           }
       } catch (err) {

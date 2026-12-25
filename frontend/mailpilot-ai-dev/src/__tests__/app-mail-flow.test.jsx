@@ -130,4 +130,32 @@ describe("App mail flow", () => {
     await waitFor(() => expect(listedSubjects()).toEqual(["Project meeting tomorrow", "Limited time offer"]));
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
+
+  it("streams inbox emails progressively when backend responds with NDJSON", async () => {
+    const encoder = new TextEncoder();
+    const lines = [
+      JSON.stringify({ event: "start", total: 2 }) + "\n",
+      JSON.stringify({ event: "email", index: 1, total: 2, email: inboxEmails[0] }) + "\n",
+      JSON.stringify({ event: "email", index: 2, total: 2, email: inboxEmails[1] }) + "\n",
+      JSON.stringify({ event: "done", total: 2 }) + "\n",
+    ];
+    server.use(
+      http.post(`${API}/emails/sent`, () => HttpResponse.json({ emails: sentEmails })),
+      http.post(`${API}/summary`, () => {
+        const stream = new ReadableStream({
+          start(controller) {
+            for (const line of lines) controller.enqueue(encoder.encode(line));
+            controller.close();
+          },
+        });
+        return new HttpResponse(stream, {
+          status: 200,
+          headers: { "Content-Type": "application/x-ndjson" },
+        });
+      })
+    );
+
+    const { listedSubjects } = renderApp();
+    await waitFor(() => expect(listedSubjects()).toEqual(["Project meeting tomorrow", "Limited time offer"]));
+  });
 });

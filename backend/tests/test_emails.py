@@ -286,3 +286,53 @@ def test_summary_pipeline_uses_llm_classification_when_primary_unknown(app, auth
         saved = Mail.query.filter_by(user_email=email, mail_id="cls-fallback-1").first()
         assert saved is not None
         assert saved.classification == "company."
+
+
+@pytest.mark.integration
+def test_summary_endpoint_streams_ndjson_events_per_email(app, auth_client, mock_ai_models):
+    import json as json_mod
+
+    client, email = auth_client
+    mocked = [
+        {
+            "id": "stream-1",
+            "subject": "First Streamed Mail",
+            "from": "a@example.com",
+            "date": "2026-12-25 12:00:00",
+            "date_obj": datetime(2026, 12, 25, 12, 0, 0),
+            "body": "Body one",
+            "raw_message": "",
+        },
+        {
+            "id": "stream-2",
+            "subject": "Second Streamed Mail",
+            "from": "b@example.com",
+            "date": "2026-12-25 12:01:00",
+            "date_obj": datetime(2026, 12, 25, 12, 1, 0),
+            "body": "Body two",
+            "raw_message": "",
+        },
+    ]
+    prev_return = mock_ai_models.classify_email.return_value
+    mock_ai_models.classify_email.return_value = {"classification": "company.", "confidence": 1.0}
+    try:
+        with patch("services.email.email_service.EmailService.fetch_emails", return_value=mocked), \
+             patch("routes.email_routes._summarize_with_qwen", return_value="Stream summary"):
+            resp = client.post(
+                "/api/summary",
+                headers={"Accept": "application/x-ndjson"},
+                json={"email": email, "app_password": "pw", "count": 5},
+            )
+            raw_body = resp.get_data(as_text=True)
+    finally:
+        mock_ai_models.classify_email.return_value = prev_return
+
+    assert resp.status_code == 200
+    assert "application/x-ndjson" in resp.content_type
+    events = [json_mod.loads(line) for line in raw_body.splitlines() if line.strip()]
+    assert [e["event"] for e in events] == ["start", "email", "email", "done"]
+    assert events[0]["total"] == 2
+    assert events[1]["index"] == 1
+    assert events[1]["email"]["id"] == "stream-1"
+    assert events[2]["index"] == 2
+    assert events[2]["email"]["id"] == "stream-2"

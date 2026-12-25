@@ -153,6 +153,17 @@ def test_agent_rest_api_endpoints_and_errors(auth_client, client):
     assert paused.status_code == 200
     assert paused.get_json()["rule"]["enabled"] is False
 
+    edited = authed.put(
+        f"/api/agent/rules/{rule_id}",
+        json={"email": email, "command": "Alert from cfo@example.com about budget"},
+    )
+    assert edited.status_code == 200
+    edited_rule = edited.get_json()["rule"]
+    assert edited_rule["rule_type"] == "watch"
+    assert edited_rule["name"] == "Alert from cfo@example.com about budget"
+    assert edited_rule["condition"]["sender"] == "cfo@example.com"
+
+    assert authed.put(f"/api/agent/rules/{rule_id}", json={"email": email, "rule_type": "bad"}).status_code == 400
     assert authed.put("/api/agent/rules/999999", json={"email": email, "enabled": False}).status_code == 404
     assert authed.delete(f"/api/agent/rules/999999?email={email}").status_code == 404
     assert authed.delete(f"/api/agent/rules/{rule_id}?email={email}").status_code == 200
