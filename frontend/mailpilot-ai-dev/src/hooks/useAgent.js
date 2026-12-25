@@ -116,6 +116,29 @@ export function useAgent({ email, appPassword, activeMail, isOpen, onIssueCountC
     }
   };
 
+  const handleUpdateRule = async (ruleId, command) => {
+    const trimmed = (command || "").trim();
+    if (!trimmed || !email) return false;
+    setStatusError("");
+    try {
+      const resp = await fetch(apiUrl(`/api/agent/rules/${ruleId}`), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email, command: trimmed }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.success) {
+        throw new Error(data.error || "Failed to update rule");
+      }
+      setRules((prev) => prev.map((r) => (r.id === ruleId ? data.rule : r)));
+      return true;
+    } catch (err) {
+      setStatusError(err.message || "Failed to update rule");
+      return false;
+    }
+  };
+
   const handleToggleRule = async (rule) => {
     try {
       const resp = await fetch(apiUrl(`/api/agent/rules/${rule.id}`), {
@@ -233,6 +256,7 @@ export function useAgent({ email, appPassword, activeMail, isOpen, onIssueCountC
     statusError,
     fetchBriefing,
     handleAddRule,
+    handleUpdateRule,
     handleToggleRule,
     handleDeleteRule,
     handleCheckWatchRules,

@@ -294,10 +294,24 @@ class AgentService:
         *,
         enabled: bool | None = None,
         name: str | None = None,
+        command: str | None = None,
+        rule_type: str | None = None,
+        condition: dict[str, Any] | None = None,
     ) -> dict[str, Any] | None:
         rule = AgentRule.query.filter_by(user_email=user_email, id=rule_id).first()
         if not rule:
             return None
+        if command is not None and command.strip():
+            parsed = self.parse_rule_command(command)
+            rule.rule_type = parsed["rule_type"]
+            rule.name = parsed["name"]
+            rule.condition_json = json.dumps(parsed["condition"], ensure_ascii=False)
+        if rule_type is not None:
+            if rule_type not in ("watch", "schedule"):
+                raise ValueError("rule_type must be 'watch' or 'schedule'.")
+            rule.rule_type = rule_type
+        if condition is not None:
+            rule.condition_json = json.dumps(condition, ensure_ascii=False)
         if enabled is not None:
             rule.enabled = bool(enabled)
         if name is not None and name.strip():

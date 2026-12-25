@@ -93,12 +93,18 @@ def create_agent_routes(session_manager, agent_service=None):
             return err
 
         if request.method == "PUT":
-            updated = service.update_rule(
-                user_email,
-                rule_id,
-                enabled=data.get("enabled"),
-                name=data.get("name"),
-            )
+            try:
+                updated = service.update_rule(
+                    user_email,
+                    rule_id,
+                    enabled=data.get("enabled"),
+                    name=data.get("name"),
+                    command=data.get("command"),
+                    rule_type=data.get("rule_type"),
+                    condition=data.get("condition") if isinstance(data.get("condition"), dict) else None,
+                )
+            except ValueError as ve:
+                return jsonify({"success": False, "error": str(ve)}), 400
             if updated is None:
                 return jsonify({"success": False, "error": "Rule not found."}), 404
             return jsonify({"success": True, "rule": updated}), 200

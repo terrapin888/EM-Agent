@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { useAgent } from "../hooks/useAgent";
 import "./AgentDrawer.css";
 
@@ -20,11 +20,38 @@ const AgentDrawer = ({ email, appPassword, activeMail, isOpen, onClose, onIssueC
     statusError,
     fetchBriefing,
     handleAddRule,
+    handleUpdateRule,
     handleToggleRule,
     handleDeleteRule,
     handleCheckWatchRules,
     handleSendChat,
   } = useAgent({ email, appPassword, activeMail, isOpen, onIssueCountChange });
+
+  const [editingRuleId, setEditingRuleId] = useState(null);
+  const [editingRuleText, setEditingRuleText] = useState("");
+  const [editingSaving, setEditingSaving] = useState(false);
+
+  const startEditRule = (rule) => {
+    setEditingRuleId(rule.id);
+    setEditingRuleText(rule.name || "");
+  };
+
+  const cancelEditRule = () => {
+    setEditingRuleId(null);
+    setEditingRuleText("");
+  };
+
+  const submitEditRule = async (e) => {
+    e.preventDefault();
+    if (!editingRuleId || editingSaving) return;
+    setEditingSaving(true);
+    const ok = await handleUpdateRule(editingRuleId, editingRuleText);
+    setEditingSaving(false);
+    if (ok) {
+      setEditingRuleId(null);
+      setEditingRuleText("");
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -147,28 +174,56 @@ const AgentDrawer = ({ email, appPassword, activeMail, isOpen, onClose, onIssueC
           <ul className="agent-rule-list">
             {rules.map((rule) => (
               <li key={rule.id} className="agent-rule-item">
-                <div className="agent-rule-meta">
-                  <span className={`agent-rule-badge ${rule.rule_type}`}>
-                    {rule.rule_type}
-                  </span>
-                  <span className="agent-rule-name">{rule.name}</span>
-                </div>
-                <div className="agent-rule-actions">
-                  <button
-                    type="button"
-                    className="agent-mini-btn"
-                    onClick={() => handleToggleRule(rule)}
-                  >
-                    {rule.enabled ? "Pause" : "Resume"}
-                  </button>
-                  <button
-                    type="button"
-                    className="agent-mini-btn danger"
-                    onClick={() => handleDeleteRule(rule.id)}
-                  >
-                    Delete
-                  </button>
-                </div>
+                {editingRuleId === rule.id ? (
+                  <form onSubmit={submitEditRule} className="agent-rule-form">
+                    <input
+                      type="text"
+                      value={editingRuleText}
+                      onChange={(e) => setEditingRuleText(e.target.value)}
+                      aria-label="Edit agent rule"
+                    />
+                    <div className="agent-rule-actions">
+                      <button type="submit" className="agent-mini-btn" disabled={editingSaving}>
+                        {editingSaving ? "..." : "Save"}
+                      </button>
+                      <button type="button" className="agent-mini-btn" onClick={cancelEditRule}>
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <>
+                    <div className="agent-rule-meta">
+                      <span className={`agent-rule-badge ${rule.rule_type}`}>
+                        {rule.rule_type}
+                      </span>
+                      <span className="agent-rule-name">{rule.name}</span>
+                    </div>
+                    <div className="agent-rule-actions">
+                      <button
+                        type="button"
+                        className="agent-mini-btn"
+                        onClick={() => startEditRule(rule)}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="agent-mini-btn"
+                        onClick={() => handleToggleRule(rule)}
+                      >
+                        {rule.enabled ? "Pause" : "Resume"}
+                      </button>
+                      <button
+                        type="button"
+                        className="agent-mini-btn danger"
+                        onClick={() => handleDeleteRule(rule.id)}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </>
+                )}
               </li>
             ))}
           </ul>

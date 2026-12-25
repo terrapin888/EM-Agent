@@ -211,16 +211,22 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
     
     @email_bp.route('/api/summary', methods=['POST'])
     def get_email_summary():
-        """Fetch, classify, summarize, and store emails"""
+        """Fetch, classify, summarize, and store emails (supports NDJSON streaming)."""
         from services.email.summary_pipeline import run_email_summary_pipeline
+        data = request.get_json() or {}
+        wants_stream = (
+            "application/x-ndjson" in (request.headers.get("Accept") or "").lower()
+            or bool(data.get("stream"))
+        )
         return run_email_summary_pipeline(
-            request.get_json(),
+            data,
             email_service,
             ai_models,
             session_manager,
             attachment_service,
             todo_service,
             summarize_fn=_summarize_with_qwen,
+            stream=wants_stream,
         )
 
     @email_bp.route('/api/send', methods=['POST'])

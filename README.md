@@ -40,11 +40,11 @@ EM-Agent/
 │   ├── utils/                   # Shared helpers (mail_signals, text_utils, date_utils, file_utils, auth_utils)
 │   ├── scripts/                 # Manual/dev scripts & hardware_verify/ (Windows, Colab CUDA, Qualcomm AI Hub)
 │   ├── benchmarks/              # 20-case local LLM benchmark suite & RESULTS.md
-│   └── tests/                   # pytest unit & integration tests (112 tests)
+│   └── tests/                   # pytest unit & integration tests (113 tests)
 └── frontend/mailpilot-ai-dev/
     ├── src/api/client.js        # Centralized API_BASE_URL (VITE_API_BASE_URL), apiUrl(), apiFetch()
     ├── src/hooks/useRuntimeConfig.js  # AI Runtime inspection, model discovery, test & apply hook
-    ├── src/components/          # React UI components & Vitest suites (46 tests)
+    ├── src/components/          # React UI components & Vitest suites (47 tests)
     ├── src/utils/mailSignals.js # 0ms deterministic urgency, revision & safety badges
     └── e2e/                     # Playwright full-stack E2E journeys J1–J7 (7 tests)
 .github/workflows/               # Backend CI, Frontend CI, E2E, hardware-apple-silicon (workflow_dispatch)
@@ -101,6 +101,15 @@ cd backend
 python benchmarks/run_benchmark.py --provider ollama --models phi4-mini qwen2.5:7b qwen3:1.7b --output benchmarks/RESULTS.md
 ```
 
+### Cross-Platform Hardware Verification
+
+| Environment | Status | Verified Highlights |
+|---|---|---|
+| Windows Local GPU (`GTX 1660 SUPER 6GB`, Ollama `qwen3:8b`, PyTorch `2.14.1+cu126`) | **PASS** | `20/20 (100.0%)`, 0 hallucinations, `2749.0 ms` median; live Gmail IMAP/SMTP E2E verified |
+| Google Colab CUDA (`Tesla T4`, PyTorch `2.14.1+cu130`, ORT `1.32.0`) | **PASS** | `CUDAExecutionProvider` selected, `cuda_matmul_2048_ms: 5.06 ms` |
+| Apple Silicon (`macos-15` arm64, GitHub Actions) | **PASS** | `hardware-apple-silicon.yml`: ONNX Runtime check + full `pytest` suite passed |
+| Qualcomm AI Hub (Snapdragon NPU) | Pending token | Ready at `backend/scripts/hardware_verify/verify_qualcomm_ai_hub.py` (requires AI Hub API token) |
+
 ---
 
 ## Quick Start
@@ -153,15 +162,15 @@ backend/models/onnx_model/
 ## Running Tests
 
 ```bash
-# Backend unit & integration tests (112 tests)
+# Backend unit & integration tests (113 tests)
 cd backend
 pytest -v
 
-# Frontend unit & component tests (46 tests)
+# Frontend unit & component tests (47 tests)
 cd frontend/mailpilot-ai-dev
 npm test
 
-# End-to-end tests (6 Playwright journeys: J1–J6)
+# End-to-end tests (7 Playwright journeys: J1–J7)
 cd frontend/mailpilot-ai-dev
 npm run test:e2e
 ```
