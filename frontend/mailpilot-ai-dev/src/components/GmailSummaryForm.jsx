@@ -5,6 +5,7 @@ const GmailSummaryForm = forwardRef(
   ({ email, appPassword, after, setEmails, selectedTag }, ref) => {
     const [error, setError] = useState("");
     const [isLoading, setIsLoading] = useState(false);
+    const [loadingMessage, setLoadingMessage] = useState("");
     const [gmailFetchCountCache, setGmailFetchCountCache] = useState(5); // cached setting value
 
     // Detect settings updates
@@ -52,6 +53,7 @@ const GmailSummaryForm = forwardRef(
       }
 
       setIsLoading(true);
+      setLoadingMessage("📤 Loading sent emails...");
       setError("");
 
       try {
@@ -68,8 +70,8 @@ const GmailSummaryForm = forwardRef(
         // Always fetch inbox + sent regardless of tag
         // Only called on login/refresh, so always fetch both
         console.log("[📧 Requesting sent mail first]");
-          
-          // 1. Fetch sent mail first
+
+          // 1. Fetch sent mail first and show immediately on first load
           const sentRes = await fetch(apiUrl("/api/emails/sent"), {
             method: "POST",
             headers: {
@@ -78,11 +80,20 @@ const GmailSummaryForm = forwardRef(
             credentials: "include",
             body: JSON.stringify({ email, count: gmailFetchCount, app_password: appPassword }),
           });
-          
+
           const sentData = await sentRes.json();
           console.log("[📤 Sent mail response received]", sentData.emails?.length || 0);
-          
-          // 2. Fetch inbox mail
+
+          let sentShownEarly = false;
+          if (!after && sentRes.ok && Array.isArray(sentData.emails) && sentData.emails.length > 0) {
+            setEmails(sentData.emails, { partial: true });
+            sentShownEarly = true;
+          }
+
+          // 2. Fetch & summarize inbox mail
+          setLoadingMessage(
+            `🤖 Syncing & summarizing inbox (up to ${gmailFetchCount})...`
+          );
           console.log("[📧 Requesting inbox mail]");
           const inboxRes = await fetch(apiUrl("/api/summary"), {
             method: "POST",
@@ -97,26 +108,26 @@ const GmailSummaryForm = forwardRef(
               count: gmailFetchCount,
             }),
           });
-          
+
           const inboxData = await inboxRes.json();
 
           // Handle inbox result
           if (inboxRes.ok && inboxData.emails) {
             console.log("[✅ Inbox response succeeded]", inboxData.emails.length);
-            
+
             // Merge if sent mail also succeeded
             if (sentRes.ok && sentData.emails) {
               console.log("[✅ Sent response succeeded]", sentData.emails.length);
-              
+
               // Merge inbox and sent mail (inbox shown first)
               const allEmails = [...inboxData.emails, ...sentData.emails];
               console.log("[📧 All mail]", allEmails.length, "(inbox + sent)");
-              setEmails(allEmails);
+              setEmails(allEmails, { replacePartial: sentShownEarly });
             } else {
               console.log("[⚠️ Sent mail failed, showing inbox only]");
-              setEmails(inboxData.emails);
+              setEmails(inboxData.emails, { replacePartial: sentShownEarly });
             }
-            
+
             setError("");
 
             // Print debug info (development mode only)
@@ -143,6 +154,7 @@ const GmailSummaryForm = forwardRef(
         setError("❗Request failed: " + err.message);
       } finally {
         setIsLoading(false);
+        setLoadingMessage("");
       }
     };
 
@@ -170,6 +182,26 @@ const GmailSummaryForm = forwardRef(
           }}
         >
           {error}
+        </div>
+      );
+    }
+
+    if (isLoading && loadingMessage) {
+      return (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            color: "#1e40af",
+            padding: "8px 12px",
+            backgroundColor: "#eff6ff",
+            border: "1px solid #bfdbfe",
+            borderRadius: "6px",
+            margin: "8px 10px",
+            fontSize: "13px",
+          }}
+        >
+          {loadingMessage}
         </div>
       );
     }

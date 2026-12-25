@@ -419,6 +419,116 @@ const App = ({ email, appPassword, onLogout }) => {
           </>
         )}
 
+        {/* ✅ Always render GmailSummaryForm inside visible main panel so loading/error banners show */}
+        <GmailSummaryForm
+          ref={gmailRef}
+          email={email}
+          appPassword={appPassword}
+          after={lastFetchTime}
+          selectedTag={selectedTag}
+          setEmails={(newMails, opts = {}) => {
+              const isPartial = opts?.partial === true;
+              const isReplacePartial = opts?.replacePartial === true;
+
+              setEmails((prev) => {
+                console.log("New mails:", newMails.length);
+                console.log("Existing mails:", prev.length);
+
+                // Check whether this is the first load (or replacing an early partial sent load)
+                const isFirstLoad = prev.length === 0 || isPartial || isReplacePartial;
+
+                if (isFirstLoad) {
+                  // ✅ First load / progressive merge: deduplicate, sort newest-first
+                  console.log("First load - sorting new mails by date");
+                  const seen = new Set();
+                  const deduped = [];
+                  for (const mail of newMails) {
+                    const key = mail.id || `${mail.subject}-${mail.from}-${mail.date}`;
+                    if (seen.has(key)) continue;
+                    seen.add(key);
+                    deduped.push(mail);
+                  }
+                  const sorted = deduped.sort((a, b) => {
+                    const dateA = parseDate(a.date);
+                    const dateB = parseDate(b.date);
+                    return dateB - dateA; // descending: newest on top
+                  });
+                  console.log("First load sort complete:", sorted.length);
+                  // On first load, show all mails in MailDetail
+                  setSelectedEmail(sorted);
+                  return sorted;
+                } else {
+                  // ✅ Refresh: filter only mails newer than existing ones
+                  console.log("Refresh - filtering only mails newer than existing ones");
+
+                  // Find the newest date among existing mails
+                  const latestExistingDate =
+                    prev.length > 0
+                      ? Math.max(
+                          ...prev.map((mail) => parseDate(mail.date).getTime())
+                        )
+                      : 0;
+
+                  console.log(
+                    "Newest date among existing mails:",
+                    new Date(latestExistingDate)
+                  );
+
+                  // Filter only mails newer than existing ones
+                  const reallyNewMails = newMails.filter((mail) => {
+                    const mailDate = parseDate(mail.date).getTime();
+                    return mailDate > latestExistingDate;
+                  });
+
+                  console.log("Really new mails:", reallyNewMails.length);
+
+                  if (reallyNewMails.length > 0) {
+                    // 1. Sort really new mails by date (newest first)
+                    const sortedNewMails = reallyNewMails.sort((a, b) => {
+                      const dateA = parseDate(a.date);
+                      const dateB = parseDate(b.date);
+                      return dateB - dateA;
+                    });
+
+                    // 2. Prepend new mails to existing mails
+                    const combined = [...sortedNewMails, ...prev];
+
+                    // 3. Remove duplicates (by subject + from + date)
+                    const seen = new Set();
+                    const unique = combined.filter((mail) => {
+                      const key = `${mail.subject}-${mail.from}-${mail.date}`;
+                      if (seen.has(key)) return false;
+                      seen.add(key);
+                      return true;
+                    });
+
+                    console.log("Refresh complete:", unique.length);
+                    console.log("Top mail date:", unique[0]?.date);
+
+                    // ✅ Show only really new mails in MailDetail
+                    setSelectedEmail(sortedNewMails);
+
+                    return unique;
+                  } else {
+                    console.log("No new mails.");
+                    // Keep existing state if there are no new mails
+                    return prev;
+                  }
+                }
+              });
+
+              // ✅ 4. Mail selection state was already updated above
+              if (newMails.length > 0) {
+                // setSelectedEmail already handled in the logic above
+              }
+
+              // ✅ 5. Save refresh timestamp (skip for early partial sent loads)
+              if (!isPartial) {
+                setLastFetchTime(new Date().toISOString());
+              }
+            }}
+        />
+
         {/* ✅ Main content rendering */}
         {isComposing ? (
           <WriteMail
@@ -548,105 +658,6 @@ const App = ({ email, appPassword, onLogout }) => {
         />
       )}
 
-      {/* ✅ Always render GmailSummaryForm (avoid remounting on tag switch) */}
-      <div className="right-panel" style={{ display: 'none' }}>
-        <GmailSummaryForm
-          ref={gmailRef}
-          email={email}
-          appPassword={appPassword}
-          after={lastFetchTime}
-          selectedTag={selectedTag}
-          setEmails={(newMails) => {
-              setEmails((prev) => {
-                console.log("New mails:", newMails.length);
-                console.log("Existing mails:", prev.length);
-
-                // Check whether this is the first load
-                const isFirstLoad = prev.length === 0;
-
-                if (isFirstLoad) {
-                  // ✅ First load: return only new mails sorted by date and show all in MailDetail
-                  console.log("First load - sorting new mails by date");
-                  const sorted = newMails.sort((a, b) => {
-                    const dateA = parseDate(a.date);
-                    const dateB = parseDate(b.date);
-                    return dateB - dateA; // descending: newest on top
-                  });
-                  console.log("First load sort complete:", sorted.length);
-                  // On first load, show all mails in MailDetail
-                  setSelectedEmail(sorted);
-                  return sorted;
-                } else {
-                  // ✅ Refresh: filter only mails newer than existing ones
-                  console.log("Refresh - filtering only mails newer than existing ones");
-
-                  // Find the newest date among existing mails
-                  const latestExistingDate =
-                    prev.length > 0
-                      ? Math.max(
-                          ...prev.map((mail) => parseDate(mail.date).getTime())
-                        )
-                      : 0;
-
-                  console.log(
-                    "Newest date among existing mails:",
-                    new Date(latestExistingDate)
-                  );
-
-                  // Filter only mails newer than existing ones
-                  const reallyNewMails = newMails.filter((mail) => {
-                    const mailDate = parseDate(mail.date).getTime();
-                    return mailDate > latestExistingDate;
-                  });
-
-                  console.log("Really new mails:", reallyNewMails.length);
-
-                  if (reallyNewMails.length > 0) {
-                    // 1. Sort really new mails by date (newest first)
-                    const sortedNewMails = reallyNewMails.sort((a, b) => {
-                      const dateA = parseDate(a.date);
-                      const dateB = parseDate(b.date);
-                      return dateB - dateA;
-                    });
-
-                    // 2. Prepend new mails to existing mails
-                    const combined = [...sortedNewMails, ...prev];
-
-                    // 3. Remove duplicates (by subject + from + date)
-                    const seen = new Set();
-                    const unique = combined.filter((mail) => {
-                      const key = `${mail.subject}-${mail.from}-${mail.date}`;
-                      if (seen.has(key)) return false;
-                      seen.add(key);
-                      return true;
-                    });
-
-                    console.log("Refresh complete:", unique.length);
-                    console.log("Top mail date:", unique[0]?.date);
-
-                    // ✅ Show only really new mails in MailDetail
-                    setSelectedEmail(sortedNewMails);
-
-                    return unique;
-                  } else {
-                    console.log("No new mails.");
-                    // Keep existing state if there are no new mails
-                    return prev;
-                  }
-                }
-              });
-
-              // ✅ 4. Mail selection state was already updated above
-              if (newMails.length > 0) {
-                // setSelectedEmail already handled in the logic above
-              }
-
-              // ✅ 5. Save refresh timestamp
-              setLastFetchTime(new Date().toISOString());
-            }}
-          />
-        </div>
-        
         {/* ✅ AI reply intent input modal */}
         {showAIModal && (
           <div 

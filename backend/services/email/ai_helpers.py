@@ -7,6 +7,8 @@ from ai.llm import (
 )
 from ai.llm_provider import LLMUnavailableError, get_llm_router
 from ai.prompt_templates import (
+    VALID_EMAIL_CATEGORIES,
+    build_email_classification_messages,
     build_search_target_messages,
     build_summary_messages,
 )
@@ -77,6 +79,66 @@ def extract_search_target_with_qwen(text, ai_models):
         print(f"[⚠️ Qwen extraction error] {str(e)}")
         words = text.split()
         return " ".join(words[-2:]) if len(words) >= 2 else text
+
+
+def _match_email_category(raw_text, candidate_labels):
+    """Normalize LLM classification text to an exact allowed candidate label."""
+    if not raw_text:
+        return None
+    cleaned = raw_text.strip().splitlines()[0].strip().strip('"\'`').lower()
+    cleaned_no_dot = cleaned.rstrip(".").strip()
+    for label in candidate_labels:
+        low = label.strip().lower()
+        low_no_dot = low.rstrip(".").strip()
+        if cleaned == low or cleaned_no_dot == low_no_dot:
+            return label
+    # Handle common short forms / extra prefix text safely
+    for label in candidate_labels:
+        low_no_dot = label.strip().lower().rstrip(".").strip()
+        if low_no_dot and low_no_dot in cleaned_no_dot:
+            return label
+    if "spam" in cleaned_no_dot or "newsletter" in cleaned_no_dot or "promo" in cleaned_no_dot:
+        for label in candidate_labels:
+            if "spam" in label.lower():
+                return label
+    if "security" in cleaned_no_dot or "alert" in cleaned_no_dot or "verify" in cleaned_no_dot:
+        for label in candidate_labels:
+            if "security" in label.lower():
+                return label
+    if "univ" in cleaned_no_dot or "school" in cleaned_no_dot or "campus" in cleaned_no_dot:
+        for label in candidate_labels:
+            if "university" in label.lower():
+                return label
+    if "company" in cleaned_no_dot or "work" in cleaned_no_dot or "business" in cleaned_no_dot:
+        for label in candidate_labels:
+            if "company" in label.lower():
+                return label
+    return None
+
+
+def classify_email_with_llm(text, subject="", candidate_labels=None):
+    """Classify an email via LLMRouter when ONNX/Nomic classification is unavailable."""
+    labels = list(candidate_labels) if candidate_labels else list(VALID_EMAIL_CATEGORIES)
+    try:
+        cleaned = TextUtils.clean_email_body(text or "", max_chars=900)
+        snippet = _sanitize_for_prompt(cleaned)
+        if not snippet and not subject:
+            return {"classification": "unknown", "confidence": 0.0}
+        router = get_llm_router()
+        resp = router.chat(
+            build_email_classification_messages(snippet, subject=subject, labels=labels),
+            temperature=0.0,
+            max_tokens=16,
+        )
+        matched = _match_email_category(resp.text, labels)
+        if matched:
+            print(f"[✅ {resp.provider}] email classified as '{matched}' ({resp.model})")
+            return {"classification": matched, "confidence": 0.75, "source": resp.provider}
+    except LLMUnavailableError:
+        pass
+    except Exception as exc:
+        print(f"[⚠️ LLMRouter classification failed] {exc}")
+    return {"classification": "unknown", "confidence": 0.0}
 
 
 def _summarize_with_qwen(text, ai_models, subject=""):

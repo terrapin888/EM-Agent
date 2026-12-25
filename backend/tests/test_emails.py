@@ -223,3 +223,66 @@ def test_npu_embed_skips_subprocess_when_qnn_dir_missing(tmp_path):
          patch.object(emb_mod.subprocess, "run") as mock_run:
         assert mixin._run_npu_embed_via_subprocess(["hello"]) is None
         mock_run.assert_not_called()
+
+
+def test_classify_email_with_llm_normalizes_and_falls_back_offline():
+    from types import SimpleNamespace
+    from ai.llm_provider import LLMUnavailableError
+    from services.email import ai_helpers
+
+    fake_router = SimpleNamespace(
+        chat=lambda *args, **kwargs: SimpleNamespace(
+            text="security alert", provider="ollama", model="qwen3:8b"
+        )
+    )
+    with patch.object(ai_helpers, "get_llm_router", return_value=fake_router):
+        res = ai_helpers.classify_email_with_llm("Suspicious login detected", subject="Alert")
+    assert res["classification"] == "security alert."
+    assert res["source"] == "ollama"
+
+    offline_router = SimpleNamespace(
+        chat=lambda *args, **kwargs: (_ for _ in ()).throw(LLMUnavailableError("offline"))
+    )
+    with patch.object(ai_helpers, "get_llm_router", return_value=offline_router):
+        res_offline = ai_helpers.classify_email_with_llm("Hello", subject="Hi")
+    assert res_offline["classification"] == "unknown"
+
+
+@pytest.mark.integration
+def test_summary_pipeline_uses_llm_classification_when_primary_unknown(app, auth_client, mock_ai_models):
+    from db.tables import Mail
+
+    client, email = auth_client
+    mocked = [
+        {
+            "id": "cls-fallback-1",
+            "subject": "Quarterly tax notice",
+            "from": "finance@company.com",
+            "date": "2026-12-25 12:00:00",
+            "date_obj": datetime(2026, 12, 25, 12, 0, 0),
+            "body": "Please review the attached quarterly tax summary.",
+            "raw_message": "",
+        }
+    ]
+    prev_return = mock_ai_models.classify_email.return_value
+    mock_ai_models.classify_email.return_value = {"classification": "unknown", "confidence": 0.0}
+    try:
+        with patch("services.email.email_service.EmailService.fetch_emails", return_value=mocked), \
+             patch("routes.email_routes._summarize_with_qwen", return_value="Tax summary"), \
+             patch(
+                 "services.email.ai_helpers.classify_email_with_llm",
+                 return_value={"classification": "company.", "confidence": 0.75, "source": "ollama"},
+             ) as mock_llm_cls:
+            resp = client.post(
+                "/api/summary",
+                json={"email": email, "app_password": "pw", "count": 5},
+            )
+    finally:
+        mock_ai_models.classify_email.return_value = prev_return
+
+    assert resp.status_code == 200
+    mock_llm_cls.assert_called_once()
+    with app.app_context():
+        saved = Mail.query.filter_by(user_email=email, mail_id="cls-fallback-1").first()
+        assert saved is not None
+        assert saved.classification == "company."

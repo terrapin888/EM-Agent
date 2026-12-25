@@ -101,4 +101,33 @@ describe("App mail flow", () => {
 
     expect(await screen.findByText(/Your login session has expired/)).toBeInTheDocument();
   });
+
+  it("displays sent mail immediately and shows loading status while inbox syncs", async () => {
+    let resolveInbox;
+    const inboxPromise = new Promise((resolve) => {
+      resolveInbox = resolve;
+    });
+    server.use(
+      http.post(`${API}/emails/sent`, () => HttpResponse.json({ emails: sentEmails })),
+      http.post(`${API}/summary`, async () => {
+        await inboxPromise;
+        return HttpResponse.json({ emails: inboxEmails });
+      })
+    );
+
+    const { clickTag, listedSubjects } = renderApp();
+
+    // While inbox is still summarizing, status banner is visible
+    expect(await screen.findByRole("status")).toHaveTextContent(/Syncing & summarizing inbox/i);
+
+    // Sent mail is already available before inbox finishes
+    await clickTag("Sent");
+    await waitFor(() => expect(listedSubjects()).toEqual(["Quarterly report draft"]));
+
+    // Once inbox resolves, all inbox mails are merged cleanly (not dropped!)
+    resolveInbox();
+    await clickTag("Inbox");
+    await waitFor(() => expect(listedSubjects()).toEqual(["Project meeting tomorrow", "Limited time offer"]));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
 });
