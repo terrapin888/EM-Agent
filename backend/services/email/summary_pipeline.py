@@ -330,7 +330,11 @@ def run_email_summary_pipeline(
                         tag=tag,
                         summary=summary,
                         classification=classification_result['classification'],
-                        raw_message=email_data.get('raw_message', ''),
+                        raw_message=(
+                            email_data.get('raw_message').as_string()
+                            if hasattr(email_data.get('raw_message'), 'as_string')
+                            else (email_data.get('raw_message') or '')
+                        ),
                         attachments_data=json.dumps(attachments_json, ensure_ascii=False),
                         mail_type=mail_type  # 'inbox' or 'sent'
                     )

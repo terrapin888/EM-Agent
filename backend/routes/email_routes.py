@@ -152,7 +152,11 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                                     tag="sent",
                                     summary="(Sent mail)",
                                     classification="sent",
-                                    raw_message=email_data.get('raw_message', ''),
+                                    raw_message=(
+                                        email_data.get('raw_message').as_string()
+                                        if hasattr(email_data.get('raw_message'), 'as_string')
+                                        else (email_data.get('raw_message') or '')
+                                    ),
                                     attachments_data='{"summary":"","count":0,"has_attachments":false,"files":[]}',
                                     mail_type='sent'
                                 )
