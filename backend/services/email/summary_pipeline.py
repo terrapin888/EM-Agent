@@ -14,6 +14,7 @@ def run_email_summary_pipeline(
     attachment_service,
     todo_service,
     summarize_fn,
+    classify_fn=None,
 ):
     """Fetch email list (including attachment processing)"""
     try:
@@ -133,14 +134,28 @@ def run_email_summary_pipeline(
                     print(f"[🤖 AI processing started] {email_data['subject'][:30]}...")
                     new_emails_processed += 1
                     
-                    # ✅ AI classification
+                    # ✅ AI classification (ONNX/Nomic primary, LLMRouter fallback when unknown)
                     print(f"[🔍 AI classification] {email_data['subject'][:30]}...")
                     try:
                         classification_result = ai_models.classify_email(email_data['body'])
-                        print(f"[✅ Classification complete] {classification_result['classification']}")
                     except Exception as e:
                         print(f"[❗ AI classification error] {str(e)}")
                         classification_result = {'classification': 'unknown'}
+
+                    raw_cls = str((classification_result or {}).get('classification') or '').strip().lower()
+                    if not raw_cls or raw_cls == 'unknown':
+                        if classify_fn is None:
+                            from services.email.ai_helpers import classify_email_with_llm
+                            active_classify_fn = classify_email_with_llm
+                        else:
+                            active_classify_fn = classify_fn
+                        llm_cls = active_classify_fn(
+                            email_data.get('body', ''),
+                            subject=email_data.get('subject', ''),
+                        )
+                        if llm_cls and str(llm_cls.get('classification') or '').lower() not in ('', 'unknown'):
+                            classification_result = llm_cls
+                    print(f"[✅ Classification complete] {classification_result['classification']}")
                 
                     # ✅ Process attachments (inbox only, before generating AI summary)
                     print(f"[🔍 Attachments] {email_data['subject'][:30]}...")
