@@ -81,3 +81,38 @@ def test_email_service_uses_xoauth2_for_oauth_credentials():
     cmd, arg = fake_smtp.docmd.call_args[0]
     assert cmd == "AUTH"
     assert arg.startswith("XOAUTH2 ")
+
+
+@pytest.mark.integration
+def test_google_oauth_refresh_token_flow(client, monkeypatch):
+    monkeypatch.delenv("GOOGLE_OAUTH_CLIENT_ID", raising=False)
+    monkeypatch.delenv("GOOGLE_OAUTH_CLIENT_SECRET", raising=False)
+    assert client.post("/api/auth/google/refresh", json={"email": "u@gmail.com"}).status_code == 503
+
+    monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_ID", "test-client-id")
+    monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_SECRET", "test-client-secret")
+
+    # Unauthenticated returns 401
+    assert client.post("/api/auth/google/refresh", json={"email": "u@gmail.com"}).status_code == 401
+
+    # Complete OAuth callback with a refresh_token stored in memory
+    state = client.get("/api/auth/google/start").get_json()["state"]
+    with patch(
+        "routes.auth_routes.exchange_code_for_tokens",
+        return_value={"access_token": "tok-old", "refresh_token": "ref-secret-1"},
+    ), patch("routes.auth_routes.fetch_google_userinfo", return_value={"email": "u@gmail.com"}):
+        cb = client.get(f"/api/auth/google/callback?code=c1&state={state}")
+    assert cb.status_code == 302
+
+    # Refresh uses stored refresh_token and returns fresh oauth2: token
+    with patch(
+        "routes.auth_routes.refresh_access_token",
+        return_value={"access_token": "tok-new", "expires_in": 3600},
+    ) as mock_ref:
+        ref_resp = client.post("/api/auth/google/refresh", json={"email": "u@gmail.com"})
+    assert ref_resp.status_code == 200
+    body = ref_resp.get_json()
+    assert body["success"] is True
+    assert body["oauth_token"] == "oauth2:tok-new"
+    assert body["expires_in"] == 3600
+    mock_ref.assert_called_once_with("ref-secret-1")

@@ -11,6 +11,7 @@ from services.auth.oauth_service import (
     fetch_google_userinfo,
     get_oauth_config,
     is_oauth_configured,
+    refresh_access_token,
 )
 from config import Config  # config including Gmail server addresses, etc.
 from transformers import pipeline  # summarization model
@@ -157,6 +158,11 @@ def create_auth_routes(session_manager, ai_models=None):
                 db.session.add(User(email=email))
                 db.session.commit()
             session_manager.create_or_restore_session(email, session_id)
+            refresh_token = (tokens.get('refresh_token') or '').strip()
+            if refresh_token:
+                user_key = session_manager.get_user_key(email)
+                if user_key in session_manager.user_sessions:
+                    session_manager.user_sessions[user_key]['oauth_refresh_token'] = refresh_token
             session['email'] = email
             session['session_id'] = session_id
 
@@ -169,5 +175,38 @@ def create_auth_routes(session_manager, ai_models=None):
         except Exception as exc:
             print(f"[❌ Google OAuth callback] {exc}")
             return jsonify({'success': False, 'error': f'OAuth callback failed: {exc}'}), 502
+
+    @auth_bp.route('/api/auth/google/refresh', methods=['POST'])
+    def google_oauth_refresh():
+        """Refresh an expired Google OAuth2 access token using the session refresh_token."""
+        if not is_oauth_configured():
+            return jsonify({'success': False, 'error': 'Google OAuth2 is not configured.'}), 503
+
+        data = request.get_json(silent=True) or {}
+        email = (data.get('email') or session.get('email') or '').strip()
+        if not email:
+            return jsonify({'success': False, 'error': 'Email is required.'}), 400
+        if not session_manager.session_exists(email):
+            return jsonify({'success': False, 'error': 'Login required.'}), 401
+
+        user_key = session_manager.get_user_key(email)
+        stored_refresh = session_manager.user_sessions.get(user_key, {}).get('oauth_refresh_token', '')
+        refresh_token = (data.get('refresh_token') or stored_refresh or '').strip()
+        if not refresh_token:
+            return jsonify({'success': False, 'error': 'No refresh token available. Please sign in again.'}), 400
+
+        try:
+            refreshed = refresh_access_token(refresh_token)
+            new_access = (refreshed.get('access_token') or '').strip()
+            if not new_access:
+                return jsonify({'success': False, 'error': 'Google did not return a new access token.'}), 502
+            return jsonify({
+                'success': True,
+                'oauth_token': f'{OAUTH_TOKEN_PREFIX}{new_access}',
+                'expires_in': refreshed.get('expires_in'),
+            }), 200
+        except Exception as exc:
+            print(f"[❌ Google OAuth refresh] {exc}")
+            return jsonify({'success': False, 'error': f'Token refresh failed: {exc}'}), 502
 
     return auth_bp
