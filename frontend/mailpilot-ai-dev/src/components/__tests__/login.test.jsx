@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import Login from "../Login";
+import { API, server } from "../../test/server";
 
 describe("Login", () => {
   it("submits the entered credentials to onLogin", async () => {
@@ -40,5 +42,18 @@ describe("Login", () => {
     expect(await screen.findByRole("button", { name: /logging in/i })).toBeDisabled();
     expect(screen.getByPlaceholderText("Email address")).toBeDisabled();
     expect(screen.getByPlaceholderText("App password")).toBeDisabled();
+  });
+
+  it("shows setup guidance when Google OAuth2 is clicked before server credentials are set", async () => {
+    server.use(
+      http.get(`${API}/auth/google/status`, () =>
+        HttpResponse.json({ success: true, configured: false })
+      )
+    );
+    const user = userEvent.setup();
+    render(<Login onLogin={vi.fn()} />);
+
+    await user.click(screen.getByRole("button", { name: /sign in with google/i }));
+    expect(await screen.findByRole("status")).toHaveTextContent(/GOOGLE_OAUTH_CLIENT_ID/i);
   });
 });

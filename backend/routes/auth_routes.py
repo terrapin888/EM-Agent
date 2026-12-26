@@ -1,8 +1,17 @@
-from flask import Blueprint, request, jsonify, session
+from flask import Blueprint, request, jsonify, session, redirect
+from urllib.parse import urlencode
 from db.tables import User
 from db.database import db
 
 from services.email.email_service import EmailService
+from services.auth.oauth_service import (
+    OAUTH_TOKEN_PREFIX,
+    build_google_auth_url,
+    exchange_code_for_tokens,
+    fetch_google_userinfo,
+    get_oauth_config,
+    is_oauth_configured,
+)
 from config import Config  # config including Gmail server addresses, etc.
 from transformers import pipeline  # summarization model
 import torch
@@ -89,5 +98,76 @@ def create_auth_routes(session_manager, ai_models=None):
         except Exception as e:
             print(f"[❌ Logout] {str(e)}")
             return jsonify({'error': str(e)}), 500
-    
+
+    @auth_bp.route('/api/auth/google/status', methods=['GET'])
+    def google_oauth_status():
+        """Report whether Google OAuth2 credentials are configured on this server."""
+        cfg = get_oauth_config()
+        return jsonify({
+            'success': True,
+            'configured': is_oauth_configured(),
+            'redirect_uri': cfg['redirect_uri'],
+        }), 200
+
+    @auth_bp.route('/api/auth/google/start', methods=['GET'])
+    def google_oauth_start():
+        """Start Google OAuth2 login flow (returns auth_url JSON or 302 with ?redirect=1)."""
+        if not is_oauth_configured():
+            return jsonify({
+                'success': False,
+                'error': 'Google OAuth2 is not configured. Set GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET.',
+            }), 503
+        state = str(uuid.uuid4())
+        session['oauth_state'] = state
+        auth_url = build_google_auth_url(state)
+        if request.args.get('redirect') in ('1', 'true', 'yes'):
+            return redirect(auth_url)
+        return jsonify({'success': True, 'auth_url': auth_url, 'state': state}), 200
+
+    @auth_bp.route('/api/auth/google/callback', methods=['GET'])
+    def google_oauth_callback():
+        """Handle Google OAuth2 callback, create app session, and redirect with URL fragment."""
+        if not is_oauth_configured():
+            return jsonify({'success': False, 'error': 'Google OAuth2 is not configured.'}), 503
+
+        error = request.args.get('error')
+        if error:
+            return jsonify({'success': False, 'error': f'OAuth denied: {error}'}), 400
+
+        code = request.args.get('code', '').strip()
+        state = request.args.get('state', '').strip()
+        expected_state = session.pop('oauth_state', None)
+        if not code or not state or not expected_state or state != expected_state:
+            return jsonify({'success': False, 'error': 'Invalid or missing OAuth state/code.'}), 400
+
+        try:
+            tokens = exchange_code_for_tokens(code)
+            access_token = (tokens.get('access_token') or '').strip()
+            if not access_token:
+                return jsonify({'success': False, 'error': 'No access token returned by Google.'}), 502
+
+            userinfo = fetch_google_userinfo(access_token)
+            email = (userinfo.get('email') or '').strip()
+            if not email:
+                return jsonify({'success': False, 'error': 'Unable to determine Google account email.'}), 502
+
+            session_manager.clear_user_session(email)
+            session_id = str(uuid.uuid4())
+            if not User.query.filter_by(email=email).first():
+                db.session.add(User(email=email))
+                db.session.commit()
+            session_manager.create_or_restore_session(email, session_id)
+            session['email'] = email
+            session['session_id'] = session_id
+
+            cfg = get_oauth_config()
+            fragment = urlencode({
+                'oauth_email': email,
+                'oauth_token': f'{OAUTH_TOKEN_PREFIX}{access_token}',
+            })
+            return redirect(f"{cfg['frontend_url']}/#{fragment}")
+        except Exception as exc:
+            print(f"[❌ Google OAuth callback] {exc}")
+            return jsonify({'success': False, 'error': f'OAuth callback failed: {exc}'}), 502
+
     return auth_bp

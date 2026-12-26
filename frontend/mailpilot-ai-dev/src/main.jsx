@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import Login from "./components/Login";
@@ -11,6 +11,21 @@ const Root = () => {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [email, setEmail] = useState("");
   const [appPassword, setAppPassword] = useState("");
+
+  // Consume Google OAuth2 callback fragment (#oauth_email=...&oauth_token=...)
+  useEffect(() => {
+    const hash = window.location.hash || "";
+    if (!hash.includes("oauth_email=") || !hash.includes("oauth_token=")) return;
+    const params = new URLSearchParams(hash.replace(/^#/, ""));
+    const oauthEmail = params.get("oauth_email");
+    const oauthToken = params.get("oauth_token");
+    if (oauthEmail && oauthToken) {
+      setEmail(oauthEmail);
+      setAppPassword(oauthToken);
+      setIsLoggedIn(true);
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+  }, []);
 
   // ✅ Login handler (same logic as App.jsx)
   const handleLogin = async (userEmail, userPassword) => {

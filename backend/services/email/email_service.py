@@ -7,6 +7,12 @@ from email.mime.text import MIMEText
 from datetime import datetime, timezone, timedelta
 from db.database import db
 from db.tables import Mail
+from services.auth.oauth_service import (
+    build_xoauth2_b64,
+    build_xoauth2_bytes,
+    extract_oauth_token,
+    is_oauth_credential,
+)
 
 class EmailService:
     def __init__(self, config, summarizer=None, ai_models=None):
@@ -21,7 +27,11 @@ class EmailService:
             mail = imaplib.IMAP4_SSL(self.config.GMAIL_IMAP_SERVER)
             
             print(f"[🔍 Debug] attempting login: {username}")
-            mail.login(username, password)
+            if is_oauth_credential(password):
+                auth_bytes = build_xoauth2_bytes(username, extract_oauth_token(password))
+                mail.authenticate("XOAUTH2", lambda _challenge: auth_bytes)
+            else:
+                mail.login(username, password)
             
             print(f"[🔍 Debug] selecting inbox...")
             mail.select("inbox")
@@ -33,10 +43,17 @@ class EmailService:
             raise
     
     def connect_smtp(self, username, password):
-        """SMTP connection"""
+        """SMTP connection (supports App Password and OAuth2 XOAUTH2)"""
         try:
             server = smtplib.SMTP_SSL(self.config.GMAIL_SMTP_SERVER, self.config.SMTP_PORT)
-            server.login(username, password)
+            if is_oauth_credential(password):
+                server.ehlo()
+                auth_b64 = build_xoauth2_b64(username, extract_oauth_token(password))
+                code, resp = server.docmd("AUTH", f"XOAUTH2 {auth_b64}")
+                if code != 235:
+                    raise smtplib.SMTPAuthenticationError(code, resp)
+            else:
+                server.login(username, password)
             return server
         except Exception as e:
             print(f"[❗SMTP connection failed] {str(e)}")
@@ -74,7 +91,11 @@ class EmailService:
             mail = imaplib.IMAP4_SSL(self.config.GMAIL_IMAP_SERVER)
             
             print(f"[🔍 Debug] attempting login: {username}")
-            mail.login(username, password)
+            if is_oauth_credential(password):
+                auth_bytes = build_xoauth2_bytes(username, extract_oauth_token(password))
+                mail.authenticate("XOAUTH2", lambda _challenge: auth_bytes)
+            else:
+                mail.login(username, password)
             
             # Select sent folder (in Gmail, the Korean-locale sent folder or '[Gmail]/Sent Mail')
             folder_selected = False
