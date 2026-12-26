@@ -50,6 +50,19 @@ def main():
     print(f"Profile job submitted: {job.url}")
     job.wait()
     print("Job status:", job.get_status())
+    try:
+        prof = job.download_profile()
+        summary = prof.get("execution_summary", {})
+        units = {}
+        for layer in prof.get("execution_detail", []):
+            cu = layer.get("compute_unit", "unknown")
+            units[cu] = units.get(cu, 0) + 1
+        est_us = summary.get("estimated_inference_time")
+        if est_us is not None:
+            print(f"Estimated inference time: {est_us / 1000:.2f} ms ({est_us} us)")
+        print("Compute unit layers:", units)
+    except Exception as exc:
+        print(f"[WARN] Could not download detailed profile summary: {exc}")
     print("[PASS] Qualcomm AI Hub NPU profiling completed.")
 
 

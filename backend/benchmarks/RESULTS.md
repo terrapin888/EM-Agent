@@ -118,3 +118,16 @@ Measured via `python scripts/hardware_verify/verify_colab_cuda.py` on Google Col
 - **EM-Agent Selected Providers**: `[('CUDAExecutionProvider', {'device_id': 0}), ('CPUExecutionProvider', {})]`
 - **`cuda_matmul_2048_ms`**: **`5.06 ms`**
 - **Result**: **`[PASS] NVIDIA CUDA verification succeeded.`**
+
+---
+
+## Qualcomm AI Hub Snapdragon X Elite NPU Verification Run (2026-12-26)
+
+Measured via `python scripts/hardware_verify/verify_qualcomm_ai_hub.py` against Qualcomm AI Hub (`Snapdragon X Elite CRD`) using `yolov8n.onnx` (`1×3×640×640`, opset 17, 12.3 MB).
+
+- **Job ID**: `jprkvork5` ([AI Hub Workbench](https://workbench.aihub.qualcomm.com/jobs/jprkvork5/))
+- **Compute Unit Breakdown**: **`253 / 253` layers on `NPU` (100% NPU, 0 CPU/GPU fallback)**
+- **Estimated Inference Time**: **`5.85 ms`** (`5851 µs`, 100 profiled runs)
+- **Warm Load Time**: `658.9 ms` (`658942 µs`)
+- **Estimated Inference Peak Memory**: `40.8 MB` (`42,762,240 bytes`)
+- **Result**: **`[PASS] Qualcomm AI Hub NPU profiling completed.`**
