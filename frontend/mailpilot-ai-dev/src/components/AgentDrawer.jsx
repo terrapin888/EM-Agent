@@ -10,6 +10,7 @@ const AgentDrawer = ({
   onClose,
   onIssueCountChange,
   onOpenReplyDraft,
+  watchPollIntervalMs,
 }) => {
   const {
     briefing,
@@ -38,7 +39,14 @@ const AgentDrawer = ({
     handleCreateTodoFromText,
     handleCreateRuleFromText,
     handleSendChat,
-  } = useAgent({ email, appPassword, activeMail, isOpen, onIssueCountChange });
+  } = useAgent({
+    email,
+    appPassword,
+    activeMail,
+    isOpen,
+    onIssueCountChange,
+    watchPollIntervalMs,
+  });
 
   const [editingRuleId, setEditingRuleId] = useState(null);
   const [editingRuleText, setEditingRuleText] = useState("");

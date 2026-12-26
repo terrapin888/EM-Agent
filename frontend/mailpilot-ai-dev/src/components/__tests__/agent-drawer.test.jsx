@@ -306,4 +306,53 @@ describe("AgentDrawer", () => {
       isAIGenerated: true,
     });
   });
+
+  it("polls watch rules in the background and fires desktop notification even when drawer is closed", async () => {
+    const originalNotification = window.Notification;
+    window.localStorage.setItem("em_agent_notifications_enabled", "true");
+    const sent = [];
+    class FakeNotification {
+      static permission = "granted";
+      constructor(title, opts) {
+        sent.push({ title, opts });
+      }
+    }
+    window.Notification = FakeNotification;
+
+    server.use(
+      http.post(`${API}/agent/watch/check`, () =>
+        HttpResponse.json({
+          success: true,
+          count: 1,
+          alerts: [
+            { rule_id: 9, mail_id: "bg-1", subject: "Background Urgent Alert", reason: "sender matches" },
+          ],
+        })
+      )
+    );
+
+    try {
+      renderWithProviders(
+        <AgentDrawer
+          email={USER_EMAIL}
+          appPassword={APP_PASSWORD}
+          activeMail={null}
+          isOpen={false}
+          onClose={vi.fn()}
+          watchPollIntervalMs={30}
+        />
+      );
+
+      await waitFor(() => expect(sent.some((n) => n.title.includes("Watch Alert"))).toBe(true), {
+        timeout: 2000,
+      });
+    } finally {
+      window.localStorage.clear();
+      if (originalNotification === undefined) {
+        delete window.Notification;
+      } else {
+        window.Notification = originalNotification;
+      }
+    }
+  });
 });

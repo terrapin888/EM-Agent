@@ -75,6 +75,25 @@ def exchange_code_for_tokens(code: str, timeout: float = 15.0) -> dict:
     return resp.json()
 
 
+def refresh_access_token(refresh_token: str, timeout: float = 15.0) -> dict:
+    """Exchange a Google OAuth2 refresh_token for a fresh access_token."""
+    cfg = get_oauth_config()
+    if not (cfg["client_id"] and cfg["client_secret"]):
+        raise RuntimeError("Google OAuth2 is not configured.")
+    resp = requests.post(
+        GOOGLE_TOKEN_ENDPOINT,
+        data={
+            "refresh_token": refresh_token,
+            "client_id": cfg["client_id"],
+            "client_secret": cfg["client_secret"],
+            "grant_type": "refresh_token",
+        },
+        timeout=timeout,
+    )
+    resp.raise_for_status()
+    return resp.json()
+
+
 def fetch_google_userinfo(access_token: str, timeout: float = 15.0) -> dict:
     resp = requests.get(
         GOOGLE_USERINFO_ENDPOINT,

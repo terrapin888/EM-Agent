@@ -12,7 +12,14 @@ import {
  * Manages proactive briefing, watch/schedule rules, watch checks,
  * and quick contextual chat state for AgentDrawer.
  */
-export function useAgent({ email, appPassword, activeMail, isOpen, onIssueCountChange }) {
+export function useAgent({
+  email,
+  appPassword,
+  activeMail,
+  isOpen,
+  onIssueCountChange,
+  watchPollIntervalMs = 60000,
+}) {
   const [briefing, setBriefing] = useState(null);
   const [briefingLoading, setBriefingLoading] = useState(false);
   const [rules, setRules] = useState([]);
@@ -232,10 +239,12 @@ export function useAgent({ email, appPassword, activeMail, isOpen, onIssueCountC
     }
   };
 
-  const handleCheckWatchRules = async () => {
+  const handleCheckWatchRules = useCallback(async ({ silent = false } = {}) => {
     if (!email || checkingWatch) return;
-    setCheckingWatch(true);
-    setStatusError("");
+    if (!silent) {
+      setCheckingWatch(true);
+      setStatusError("");
+    }
     try {
       const resp = await fetch(apiUrl("/api/agent/watch/check"), {
         method: "POST",
@@ -259,15 +268,30 @@ export function useAgent({ email, appPassword, activeMail, isOpen, onIssueCountC
           }
         }
         fetchTimeline();
-      } else {
+      } else if (!silent) {
         setStatusError(data.error || "Failed to check watch rules.");
       }
     } catch (err) {
-      setStatusError(err.message || "Unable to evaluate watch rules.");
+      if (!silent) {
+        setStatusError(err.message || "Unable to evaluate watch rules.");
+      }
     } finally {
-      setCheckingWatch(false);
+      if (!silent) {
+        setCheckingWatch(false);
+      }
     }
-  };
+  }, [email, checkingWatch, notificationsEnabled, fetchTimeline]);
+
+  // Background auto-watch polling when desktop alerts are enabled (even when drawer is closed)
+  useEffect(() => {
+    if (!email || !notificationsEnabled || !watchPollIntervalMs || watchPollIntervalMs <= 0) {
+      return undefined;
+    }
+    const timer = window.setInterval(() => {
+      handleCheckWatchRules({ silent: true });
+    }, watchPollIntervalMs);
+    return () => window.clearInterval(timer);
+  }, [email, notificationsEnabled, watchPollIntervalMs, handleCheckWatchRules]);
 
   const handleCreateTodoFromText = async (text) => {
     const clean = (text || "").trim();
