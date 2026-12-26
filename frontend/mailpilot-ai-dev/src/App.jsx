@@ -769,6 +769,11 @@ const App = ({ email, appPassword, onLogout }) => {
           isOpen={showAgentDrawer}
           onClose={() => setShowAgentDrawer(false)}
           onIssueCountChange={setAgentIssueCount}
+          onOpenReplyDraft={(draft) => {
+            setSelectedEmail(draft);
+            setIsComposing(true);
+            setShowAgentDrawer(false);
+          }}
         />
     </div>
   );
