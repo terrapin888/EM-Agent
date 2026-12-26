@@ -38,6 +38,21 @@ export const defaultHandlers = [
   ),
   http.get(`${API}/agent/rules`, () => HttpResponse.json({ success: true, rules: [] })),
   http.get(`${API}/agent/messages`, () => HttpResponse.json({ success: true, messages: [] })),
+  http.post(`${API}/agent/messages`, async ({ request }) => {
+    const body = await request.json();
+    return HttpResponse.json(
+      {
+        success: true,
+        message: {
+          id: Date.now(),
+          sender: body.sender || "user",
+          kind: body.kind || "chat",
+          content: body.content || "",
+        },
+      },
+      { status: 201 }
+    );
+  }),
   http.post(`${API}/agent/watch/check`, () =>
     HttpResponse.json({ success: true, alerts: [], count: 0 })
   ),

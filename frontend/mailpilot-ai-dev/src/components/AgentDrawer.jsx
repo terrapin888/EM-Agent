@@ -2,7 +2,15 @@ import React, { useState } from "react";
 import { useAgent } from "../hooks/useAgent";
 import "./AgentDrawer.css";
 
-const AgentDrawer = ({ email, appPassword, activeMail, isOpen, onClose, onIssueCountChange }) => {
+const AgentDrawer = ({
+  email,
+  appPassword,
+  activeMail,
+  isOpen,
+  onClose,
+  onIssueCountChange,
+  onOpenReplyDraft,
+}) => {
   const {
     briefing,
     briefingLoading,
@@ -18,6 +26,7 @@ const AgentDrawer = ({ email, appPassword, activeMail, isOpen, onClose, onIssueC
     chatLoading,
     chatHistory,
     statusError,
+    actionFeedback,
     notificationsEnabled,
     fetchBriefing,
     handleAddRule,
@@ -26,6 +35,8 @@ const AgentDrawer = ({ email, appPassword, activeMail, isOpen, onClose, onIssueC
     handleDeleteRule,
     handleCheckWatchRules,
     handleToggleNotifications,
+    handleCreateTodoFromText,
+    handleCreateRuleFromText,
     handleSendChat,
   } = useAgent({ email, appPassword, activeMail, isOpen, onIssueCountChange });
 
@@ -80,6 +91,11 @@ const AgentDrawer = ({ email, appPassword, activeMail, isOpen, onClose, onIssueC
       </div>
 
       {statusError && <div className="agent-error-banner" role="alert">{statusError}</div>}
+      {actionFeedback && (
+        <div className="agent-action-feedback" role="status">
+          ✅ {actionFeedback}
+        </div>
+      )}
 
       <section className="agent-section">
         <div className="agent-section-head">
@@ -262,8 +278,46 @@ const AgentDrawer = ({ email, appPassword, activeMail, isOpen, onClose, onIssueC
         <h4>Quick Agent Chat</h4>
         <div className="agent-chat-log">
           {chatHistory.map((item, idx) => (
-            <div key={idx} className={`agent-chat-msg ${item.sender}`}>
-              {item.text}
+            <div key={item.id ?? idx} className={`agent-chat-msg ${item.sender}`}>
+              <div>{item.text}</div>
+              {item.sender === "agent" && item.text && (
+                <div className="agent-msg-actions">
+                  <button
+                    type="button"
+                    className="agent-action-chip"
+                    onClick={() => handleCreateTodoFromText(item.text)}
+                  >
+                    + Todo
+                  </button>
+                  <button
+                    type="button"
+                    className="agent-action-chip"
+                    onClick={() => handleCreateRuleFromText(item.text)}
+                  >
+                    Save Rule
+                  </button>
+                  {typeof onOpenReplyDraft === "function" && (
+                    <button
+                      type="button"
+                      className="agent-action-chip"
+                      onClick={() =>
+                        onOpenReplyDraft({
+                          to: activeMail?.from || "",
+                          subject: activeMail?.subject
+                            ? activeMail.subject.startsWith("Re:")
+                              ? activeMail.subject
+                              : `Re: ${activeMail.subject}`
+                            : "",
+                          body: item.text,
+                          isAIGenerated: true,
+                        })
+                      }
+                    >
+                      Reply Draft
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           ))}
         </div>

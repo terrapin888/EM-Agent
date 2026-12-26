@@ -25,6 +25,7 @@ export function useAgent({ email, appPassword, activeMail, isOpen, onIssueCountC
   const [chatLoading, setChatLoading] = useState(false);
   const [chatHistory, setChatHistory] = useState([]);
   const [statusError, setStatusError] = useState("");
+  const [actionFeedback, setActionFeedback] = useState("");
   const [notificationsEnabled, setNotificationsEnabledState] = useState(() =>
     getNotificationsEnabled()
   );
@@ -59,15 +60,40 @@ export function useAgent({ email, appPassword, activeMail, isOpen, onIssueCountC
     if (!email) return;
     try {
       const resp = await fetch(
-        apiUrl(`/api/agent/messages?email=${encodeURIComponent(email)}&limit=30`),
+        apiUrl(`/api/agent/messages?email=${encodeURIComponent(email)}&limit=50`),
         { credentials: "include" }
       );
       const data = await resp.json();
       if (resp.ok && data.success) {
-        setTimeline(Array.isArray(data.messages) ? data.messages : []);
+        const all = Array.isArray(data.messages) ? data.messages : [];
+        setTimeline(all.filter((m) => m.kind !== "chat"));
+        const persistedChat = all
+          .filter((m) => m.kind === "chat")
+          .map((m) => ({
+            id: m.id,
+            sender: m.sender === "agent" ? "agent" : "user",
+            text: m.content,
+          }));
+        if (persistedChat.length > 0) {
+          setChatHistory(persistedChat);
+        }
       }
     } catch {
       // Keep silent on background timeline load
+    }
+  }, [email]);
+
+  const persistChatMessage = useCallback(async (sender, content) => {
+    if (!email || !content) return;
+    try {
+      await fetch(apiUrl("/api/agent/messages"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email, sender, kind: "chat", content }),
+      });
+    } catch {
+      // Best-effort persistence
     }
   }, [email]);
 
@@ -243,19 +269,86 @@ export function useAgent({ email, appPassword, activeMail, isOpen, onIssueCountC
     }
   };
 
+  const handleCreateTodoFromText = async (text) => {
+    const clean = (text || "").trim();
+    if (!clean || !email) return false;
+    setStatusError("");
+    setActionFeedback("");
+    const title = clean.split(/[.!?\n]/)[0].trim().slice(0, 80) || clean.slice(0, 80);
+    try {
+      const resp = await fetch(apiUrl("/api/todos"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          email,
+          title,
+          type: "task",
+          description: clean.slice(0, 500),
+          priority: "medium",
+          mail_id: activeMail?.id ? String(activeMail.id) : null,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || data.success === false) {
+        throw new Error(data.error || "Failed to save todo.");
+      }
+      setActionFeedback(`Saved Todo: "${title}"`);
+      return true;
+    } catch (err) {
+      setStatusError(err.message || "Failed to save todo.");
+      return false;
+    }
+  };
+
+  const handleCreateRuleFromText = async (text) => {
+    const clean = (text || "").trim().slice(0, 120);
+    if (!clean || !email) return false;
+    setStatusError("");
+    setActionFeedback("");
+    try {
+      const resp = await fetch(apiUrl("/api/agent/rules"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email, command: clean }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.success) {
+        throw new Error(data.error || "Failed to save rule.");
+      }
+      setRules((prev) => [data.rule, ...prev]);
+      setActionFeedback(`Saved Rule: "${data.rule.name}"`);
+      return true;
+    } catch (err) {
+      setStatusError(err.message || "Failed to save rule.");
+      return false;
+    }
+  };
+
   const handleSendChat = async (e) => {
     e.preventDefault();
     const prompt = chatInput.trim();
     if (!prompt || !email || chatLoading) return;
 
-    const contextualPrompt =
-      activeMail && activeMail.subject
-        ? `[Context mail: "${activeMail.subject}" from ${activeMail.from || "unknown"}] ${prompt}`
-        : prompt;
+    const recentTurns = chatHistory
+      .slice(-4)
+      .map((m) => `${m.sender === "user" ? "User" : "Agent"}: ${m.text}`)
+      .join(" | ");
+    const prefixParts = [];
+    if (activeMail && activeMail.subject) {
+      prefixParts.push(`[Context mail: "${activeMail.subject}" from ${activeMail.from || "unknown"}]`);
+    }
+    if (recentTurns) {
+      prefixParts.push(`[Recent chat: ${recentTurns}]`);
+    }
+    const contextualPrompt = prefixParts.length > 0 ? `${prefixParts.join(" ")} ${prompt}` : prompt;
 
     setChatHistory((prev) => [...prev, { sender: "user", text: prompt }]);
     setChatInput("");
     setChatLoading(true);
+    setActionFeedback("");
+    persistChatMessage("user", prompt);
     try {
       const resp = await fetch(apiUrl("/api/chatbot"), {
         method: "POST",
@@ -268,15 +361,19 @@ export function useAgent({ email, appPassword, activeMail, isOpen, onIssueCountC
         }),
       });
       const data = await resp.json();
+      const replyText = resp.ok
+        ? data.response || "Done."
+        : data.error || "Unable to process request.";
       setChatHistory((prev) => [
         ...prev,
         {
           sender: "agent",
-          text: resp.ok
-            ? data.response || "Done."
-            : data.error || "Unable to process request.",
+          text: replyText,
         },
       ]);
+      if (resp.ok) {
+        persistChatMessage("agent", replyText);
+      }
     } catch {
       setChatHistory((prev) => [
         ...prev,
@@ -302,6 +399,7 @@ export function useAgent({ email, appPassword, activeMail, isOpen, onIssueCountC
     chatLoading,
     chatHistory,
     statusError,
+    actionFeedback,
     notificationsEnabled,
     notificationPermission,
     fetchBriefing,
@@ -311,6 +409,8 @@ export function useAgent({ email, appPassword, activeMail, isOpen, onIssueCountC
     handleDeleteRule,
     handleCheckWatchRules,
     handleToggleNotifications,
+    handleCreateTodoFromText,
+    handleCreateRuleFromText,
     handleSendChat,
   };
 }

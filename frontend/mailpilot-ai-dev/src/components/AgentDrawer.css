@@ -258,6 +258,36 @@
   color: #0f172a;
 }
 
+.agent-action-feedback {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+.agent-msg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.agent-action-chip {
+  background: #e2e8f0;
+  color: #1e293b;
+  border: none;
+  border-radius: 4px;
+  padding: 2px 7px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.agent-action-chip:hover {
+  background: #cbd5e1;
+}
+
 .agent-llm-summary {
   margin: 0;
   font-size: 12px;

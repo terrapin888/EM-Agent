@@ -228,4 +228,82 @@ describe("AgentDrawer", () => {
       }
     }
   });
+
+  it("hydrates persisted multi-turn chat and triggers 1-click Todo, Rule, and Reply Draft actions", async () => {
+    const persisted = [];
+    const createdTodos = [];
+    const createdRules = [];
+    const onOpenReplyDraft = vi.fn();
+
+    server.use(
+      http.get(`${API}/agent/messages`, () =>
+        HttpResponse.json({
+          success: true,
+          messages: [
+            { id: 10, sender: "user", kind: "chat", content: "Check Q4 invoice" },
+            { id: 11, sender: "agent", kind: "chat", content: "Please approve the Q4 invoice by Friday." },
+          ],
+        })
+      ),
+      http.post(`${API}/agent/messages`, async ({ request }) => {
+        const body = await request.json();
+        persisted.push(body);
+        return HttpResponse.json({ success: true, message: { id: 12, ...body } }, { status: 201 });
+      }),
+      http.post(`${API}/chatbot`, () =>
+        HttpResponse.json({ response: "Thanks, I approve the Q4 invoice." })
+      ),
+      http.post(`${API}/todos`, async ({ request }) => {
+        const body = await request.json();
+        createdTodos.push(body);
+        return HttpResponse.json({ success: true, todo: { id: 99, ...body } }, { status: 201 });
+      }),
+      http.post(`${API}/agent/rules`, async ({ request }) => {
+        const body = await request.json();
+        createdRules.push(body);
+        return HttpResponse.json(
+          { success: true, rule: { id: 55, rule_type: "watch", name: body.command, enabled: true } },
+          { status: 201 }
+        );
+      })
+    );
+
+    const { user } = renderWithProviders(
+      <AgentDrawer
+        email={USER_EMAIL}
+        appPassword={APP_PASSWORD}
+        activeMail={{ id: "m-42", subject: "Q4 Invoice", from: "billing@example.com" }}
+        isOpen={true}
+        onClose={vi.fn()}
+        onOpenReplyDraft={onOpenReplyDraft}
+      />
+    );
+
+    expect(await screen.findByText("Please approve the Q4 invoice by Friday.")).toBeInTheDocument();
+
+    // Send a follow-up turn and confirm persistence
+    await user.type(screen.getByLabelText("Quick agent message"), "Draft approval");
+    await user.click(screen.getByRole("button", { name: /^send$/i }));
+    expect(await screen.findByText("Thanks, I approve the Q4 invoice.")).toBeInTheDocument();
+    await waitFor(() => expect(persisted.length).toBeGreaterThanOrEqual(2));
+
+    // Trigger 1-click actions on the latest agent reply
+    const todoButtons = screen.getAllByRole("button", { name: /\+ todo/i });
+    await user.click(todoButtons[todoButtons.length - 1]);
+    expect(await screen.findByRole("status")).toHaveTextContent(/Saved Todo/i);
+    expect(createdTodos[0]).toMatchObject({ email: USER_EMAIL, mail_id: "m-42" });
+
+    const ruleButtons = screen.getAllByRole("button", { name: /save rule/i });
+    await user.click(ruleButtons[ruleButtons.length - 1]);
+    await waitFor(() => expect(createdRules).toHaveLength(1));
+
+    const replyButtons = screen.getAllByRole("button", { name: /reply draft/i });
+    await user.click(replyButtons[replyButtons.length - 1]);
+    expect(onOpenReplyDraft).toHaveBeenCalledWith({
+      to: "billing@example.com",
+      subject: "Re: Q4 Invoice",
+      body: "Thanks, I approve the Q4 invoice.",
+      isAIGenerated: true,
+    });
+  });
 });
