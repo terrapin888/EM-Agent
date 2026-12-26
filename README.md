@@ -44,7 +44,7 @@ EM-Agent/
 └── frontend/mailpilot-ai-dev/
     ├── src/api/client.js        # Centralized API_BASE_URL (VITE_API_BASE_URL), apiUrl(), apiFetch()
     ├── src/hooks/useRuntimeConfig.js  # AI Runtime inspection, model discovery, test & apply hook
-    ├── src/components/          # React UI components & Vitest suites (47 tests)
+    ├── src/components/          # React UI components & Vitest suites (50 tests)
     ├── src/utils/mailSignals.js # 0ms deterministic urgency, revision & safety badges
     └── e2e/                     # Playwright full-stack E2E journeys J1–J7 (7 tests)
 .github/workflows/               # Backend CI, Frontend CI, E2E, hardware-apple-silicon (workflow_dispatch)
@@ -114,6 +114,18 @@ python benchmarks/run_benchmark.py --provider ollama --models phi4-mini qwen2.5:
 
 ## Quick Start
 
+### One-Click Launcher
+
+```powershell
+# Windows (auto-detects venv, launches backend :5001 + frontend :5173, opens browser)
+.\start.bat
+```
+
+```bash
+# macOS / Linux
+chmod +x start.sh && ./start.sh
+```
+
 ### 1. Backend (Flask + SQLite)
 
 ```bash
@@ -166,7 +178,7 @@ backend/models/onnx_model/
 cd backend
 pytest -v
 
-# Frontend unit & component tests (47 tests)
+# Frontend unit & component tests (50 tests)
 cd frontend/mailpilot-ai-dev
 npm test
 

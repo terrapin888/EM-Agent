@@ -18,12 +18,14 @@ const AgentDrawer = ({ email, appPassword, activeMail, isOpen, onClose, onIssueC
     chatLoading,
     chatHistory,
     statusError,
+    notificationsEnabled,
     fetchBriefing,
     handleAddRule,
     handleUpdateRule,
     handleToggleRule,
     handleDeleteRule,
     handleCheckWatchRules,
+    handleToggleNotifications,
     handleSendChat,
   } = useAgent({ email, appPassword, activeMail, isOpen, onIssueCountChange });
 
@@ -134,14 +136,24 @@ const AgentDrawer = ({ email, appPassword, activeMail, isOpen, onClose, onIssueC
       <section className="agent-section">
         <div className="agent-section-head">
           <h4>Watch & Schedule Rules</h4>
-          <button
-            type="button"
-            className="agent-mini-btn"
-            onClick={handleCheckWatchRules}
-            disabled={checkingWatch}
-          >
-            {checkingWatch ? "Checking..." : "Check Rules"}
-          </button>
+          <div className="agent-rule-actions">
+            <button
+              type="button"
+              className="agent-mini-btn"
+              onClick={handleToggleNotifications}
+              aria-pressed={notificationsEnabled}
+            >
+              {notificationsEnabled ? "🔔 Alerts On" : "🔕 Alerts Off"}
+            </button>
+            <button
+              type="button"
+              className="agent-mini-btn"
+              onClick={handleCheckWatchRules}
+              disabled={checkingWatch}
+            >
+              {checkingWatch ? "Checking..." : "Check Rules"}
+            </button>
+          </div>
         </div>
 
         <form onSubmit={handleAddRule} className="agent-rule-form">

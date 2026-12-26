@@ -173,4 +173,59 @@ describe("AgentDrawer", () => {
     await user.click(screen.getByRole("button", { name: /ai summary/i }));
     expect(await screen.findAllByText("AI briefing executive summary.")).not.toHaveLength(0);
   });
+
+  it("enables desktop alerts and dispatches a Notification when watch rules match", async () => {
+    const originalNotification = window.Notification;
+    window.localStorage.clear();
+    const sent = [];
+    class FakeNotification {
+      static permission = "default";
+      static requestPermission = vi.fn(async () => {
+        FakeNotification.permission = "granted";
+        return "granted";
+      });
+      constructor(title, opts) {
+        sent.push({ title, opts });
+      }
+    }
+    window.Notification = FakeNotification;
+
+    server.use(
+      http.post(`${API}/agent/watch/check`, () =>
+        HttpResponse.json({
+          success: true,
+          count: 1,
+          alerts: [
+            { rule_id: 7, mail_id: "m-7", subject: "Urgent Invoice", reason: "amount changed" },
+          ],
+        })
+      )
+    );
+
+    try {
+      const { user } = renderWithProviders(
+        <AgentDrawer
+          email={USER_EMAIL}
+          appPassword={APP_PASSWORD}
+          activeMail={null}
+          isOpen={true}
+          onClose={vi.fn()}
+        />
+      );
+
+      await user.click(screen.getByRole("button", { name: /alerts off/i }));
+      expect(await screen.findByRole("button", { name: /alerts on/i })).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: /check rules/i }));
+      expect(await screen.findByText("Urgent Invoice")).toBeInTheDocument();
+      expect(sent.some((n) => n.title.includes("Watch Alert"))).toBe(true);
+    } finally {
+      window.localStorage.clear();
+      if (originalNotification === undefined) {
+        delete window.Notification;
+      } else {
+        window.Notification = originalNotification;
+      }
+    }
+  });
 });

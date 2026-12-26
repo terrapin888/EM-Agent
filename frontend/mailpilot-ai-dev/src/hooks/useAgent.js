@@ -1,5 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { apiUrl } from "../api/client";
+import {
+  getNotificationPermission,
+  getNotificationsEnabled,
+  requestNotificationPermission,
+  sendDesktopNotification,
+  setNotificationsEnabled,
+} from "../utils/notifications";
 
 /**
  * Manages proactive briefing, watch/schedule rules, watch checks,
@@ -18,6 +25,35 @@ export function useAgent({ email, appPassword, activeMail, isOpen, onIssueCountC
   const [chatLoading, setChatLoading] = useState(false);
   const [chatHistory, setChatHistory] = useState([]);
   const [statusError, setStatusError] = useState("");
+  const [notificationsEnabled, setNotificationsEnabledState] = useState(() =>
+    getNotificationsEnabled()
+  );
+  const [notificationPermission, setNotificationPermission] = useState(() =>
+    getNotificationPermission()
+  );
+  const lastNotifiedRef = useRef("");
+
+  const handleToggleNotifications = async () => {
+    if (notificationsEnabled) {
+      setNotificationsEnabled(false);
+      setNotificationsEnabledState(false);
+      return;
+    }
+    const perm = await requestNotificationPermission();
+    setNotificationPermission(perm);
+    if (perm === "granted") {
+      setNotificationsEnabled(true);
+      setNotificationsEnabledState(true);
+      sendDesktopNotification("EM-Agent Alerts Enabled", {
+        body: "You will be notified when Watch Rules or urgent briefings trigger.",
+        tag: "em-agent-alerts-enabled",
+      });
+    } else if (perm === "unsupported") {
+      setStatusError("Browser desktop notifications are not supported here.");
+    } else {
+      setStatusError("Notification permission was denied by the browser.");
+    }
+  };
 
   const fetchTimeline = useCallback(async () => {
     if (!email) return;
@@ -183,7 +219,19 @@ export function useAgent({ email, appPassword, activeMail, isOpen, onIssueCountC
       });
       const data = await resp.json();
       if (resp.ok && data.success) {
-        setWatchAlerts(data.alerts || []);
+        const alerts = data.alerts || [];
+        setWatchAlerts(alerts);
+        if (alerts.length > 0 && notificationsEnabled) {
+          const top = alerts[0];
+          const dedupeKey = `watch-${top.rule_id}-${top.mail_id}-${alerts.length}`;
+          if (lastNotifiedRef.current !== dedupeKey) {
+            lastNotifiedRef.current = dedupeKey;
+            sendDesktopNotification(`EM-Agent Watch Alert (${alerts.length})`, {
+              body: `${top.subject || "Matching mail"} — ${top.reason || "Rule matched"}`,
+              tag: dedupeKey,
+            });
+          }
+        }
         fetchTimeline();
       } else {
         setStatusError(data.error || "Failed to check watch rules.");
@@ -254,12 +302,15 @@ export function useAgent({ email, appPassword, activeMail, isOpen, onIssueCountC
     chatLoading,
     chatHistory,
     statusError,
+    notificationsEnabled,
+    notificationPermission,
     fetchBriefing,
     handleAddRule,
     handleUpdateRule,
     handleToggleRule,
     handleDeleteRule,
     handleCheckWatchRules,
+    handleToggleNotifications,
     handleSendChat,
   };
 }
