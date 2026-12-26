@@ -1,10 +1,40 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import "./Login.css";
+import { apiUrl } from "../api/client";
 
 const Login = ({ onLogin, setEmail, setAppPassword, setIsLoggedIn }) => {
   const [inputEmail, setInputEmail] = useState("");
   const [inputPassword, setInputPassword] = useState("");
   const [isLogging, setIsLogging] = useState(false);
+  const [oauthConfigured, setOauthConfigured] = useState(false);
+  const [oauthNotice, setOauthNotice] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetch(apiUrl("/api/auth/google/status"), { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data && typeof data.configured === "boolean") {
+          setOauthConfigured(data.configured);
+        }
+      })
+      .catch(() => {
+        // Ignore when backend is offline or unmocked
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleGoogleOAuth = () => {
+    if (!oauthConfigured) {
+      setOauthNotice(
+        "Google OAuth2 is not configured yet. Set GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET on the backend, or sign in with a Gmail App Password above."
+      );
+      return;
+    }
+    window.location.href = apiUrl("/api/auth/google/start?redirect=1");
+  };
 
   // ✅ Props debugging
   console.log("[🔍 Login props check]", {
@@ -95,6 +125,42 @@ const Login = ({ onLogin, setEmail, setAppPassword, setIsLoggedIn }) => {
           {isLogging ? "🔄 Logging in..." : "🔑 Log in"}
         </button>
       </form>
+
+      <div style={{ marginTop: "12px", textAlign: "center" }}>
+        <button
+          type="button"
+          onClick={handleGoogleOAuth}
+          disabled={isLogging}
+          style={{
+            width: "100%",
+            padding: "10px 14px",
+            borderRadius: "8px",
+            border: "1px solid #cbd5e1",
+            backgroundColor: "#ffffff",
+            color: "#1e293b",
+            fontWeight: 600,
+            cursor: isLogging ? "not-allowed" : "pointer",
+          }}
+        >
+          🔐 Sign in with Google (OAuth2)
+        </button>
+        {oauthNotice && (
+          <div
+            role="status"
+            style={{
+              marginTop: "8px",
+              fontSize: "12px",
+              color: "#92400e",
+              backgroundColor: "#fef3c7",
+              borderRadius: "6px",
+              padding: "8px 10px",
+              textAlign: "left",
+            }}
+          >
+            {oauthNotice}
+          </div>
+        )}
+      </div>
 
       {isLogging && (
         <div
