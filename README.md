@@ -40,11 +40,11 @@ EM-Agent/
 │   ├── utils/                   # Shared helpers (mail_signals, text_utils, date_utils, file_utils, auth_utils)
 │   ├── scripts/                 # Manual/dev scripts & hardware_verify/ (Windows, Colab CUDA, Qualcomm AI Hub)
 │   ├── benchmarks/              # 20-case local LLM benchmark suite & RESULTS.md
-│   └── tests/                   # pytest unit & integration tests (113 tests)
+│   └── tests/                   # pytest unit & integration tests (118 tests)
 └── frontend/mailpilot-ai-dev/
     ├── src/api/client.js        # Centralized API_BASE_URL (VITE_API_BASE_URL), apiUrl(), apiFetch()
     ├── src/hooks/useRuntimeConfig.js  # AI Runtime inspection, model discovery, test & apply hook
-    ├── src/components/          # React UI components & Vitest suites (51 tests)
+    ├── src/components/          # React UI components & Vitest suites (53 tests)
     ├── src/utils/mailSignals.js # 0ms deterministic urgency, revision & safety badges
     └── e2e/                     # Playwright full-stack E2E journeys J1–J7 (7 tests)
 .github/workflows/               # Backend CI, Frontend CI, E2E, hardware-apple-silicon (workflow_dispatch)
@@ -114,6 +114,24 @@ python benchmarks/run_benchmark.py --provider ollama --models phi4-mini qwen2.5:
 
 ## Quick Start
 
+### Architecture Overview
+
+```mermaid
+flowchart LR
+    UI["React + Vite UI (5173) - NDJSON, AgentDrawer, Alerts"]
+    API["Flask Backend (5001) - REST API, OAuth2, AgentScheduler"]
+    DB[("SQLite mailpilot.db")]
+    LLM["LLMRouter - Ollama, Genie NPU, Foundry, OpenVINO"]
+    ONNX["ONNX Runtime - OCR, Nomic Embeddings, YOLO"]
+    GMAIL["Gmail IMAP / SMTP - App Password or XOAUTH2"]
+
+    UI <--> API
+    API <--> DB
+    API <--> LLM
+    API <--> ONNX
+    API <--> GMAIL
+```
+
 ### One-Click Launcher
 
 ```powershell
@@ -125,6 +143,15 @@ python benchmarks/run_benchmark.py --provider ollama --models phi4-mini qwen2.5:
 # macOS / Linux
 chmod +x start.sh && ./start.sh
 ```
+
+### Docker Compose (Production / Portable)
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+> Copy `.env.example` to `.env` to configure `SECRET_KEY`, `CORS_ORIGINS`, `ONNX_MODEL_DIR`, or optional Google OAuth2 credentials (`GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`).
 
 ### 1. Backend (Flask + SQLite)
 
@@ -174,11 +201,11 @@ backend/models/onnx_model/
 ## Running Tests
 
 ```bash
-# Backend unit & integration tests (113 tests)
+# Backend unit & integration tests (118 tests)
 cd backend
 pytest -v
 
-# Frontend unit & component tests (51 tests)
+# Frontend unit & component tests (53 tests)
 cd frontend/mailpilot-ai-dev
 npm test
 

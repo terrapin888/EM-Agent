@@ -1,11 +1,26 @@
 # config.py - configuration management (fixes Nomic token error)
 
 import os
+import secrets
 from pathlib import Path
 
+_DEFAULT_EPHEMERAL_SECRET = secrets.token_hex(32)
+
+
+def _parse_cors_origins(raw: str | None) -> list[str]:
+    text = (raw or "http://localhost:5173,http://127.0.0.1:5173").strip()
+    if text == "*":
+        return ["*"]
+    origins = [item.strip() for item in text.split(",") if item.strip()]
+    return origins or ["http://localhost:5173", "http://127.0.0.1:5173"]
+
+
 class Config:
-    # Flask settings
-    SECRET_KEY = 'your-secret-key-here'
+    # Flask settings (env-overridable; generates a cryptographically strong key if unset)
+    SECRET_KEY = os.getenv('SECRET_KEY') or _DEFAULT_EPHEMERAL_SECRET
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = os.getenv('SESSION_COOKIE_SAMESITE', 'Lax')
+    CORS_ORIGINS = _parse_cors_origins(os.getenv('CORS_ORIGINS'))
     
     # Directory settings
     BASE_DIR = Path(__file__).parent
@@ -28,7 +43,8 @@ class Config:
     ONNX_PROVIDER_ORDER = os.getenv('ONNX_PROVIDER_ORDER', '')
     
     # API tokens (read from environment variables)
-    NOMIC_TOKEN = os.getenv('NOMIC_TOKEN', 'token here')  # replace with real token
+    NOMIC_TOKEN = os.getenv('NOMIC_TOKEN', '')
+    HF_TOKEN = os.getenv('HF_TOKEN', '')
     
     # Email settings
     GMAIL_IMAP_SERVER = "imap.gmail.com"
@@ -62,13 +78,13 @@ class Config:
         
     @classmethod
     def validate_tokens(cls):
-        """Validate tokens"""
+        """Validate optional external tokens"""
         issues = []
-        
-        if cls.NOMIC_TOKEN == 'your-token-here':
+
+        if not cls.NOMIC_TOKEN or cls.NOMIC_TOKEN in ('token here', 'your-token-here'):
             issues.append("NOMIC_TOKEN is not set.")
 
-        if cls.HF_TOKEN == 'your-hf-token-here':
+        if not cls.HF_TOKEN or cls.HF_TOKEN == 'your-hf-token-here':
             issues.append("HF_TOKEN is not set.")
-            
+
         return issues
