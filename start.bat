@@ -50,6 +50,7 @@ set "PYTHONUNBUFFERED=1"
 if exist "D:\hf-cache" set "HF_HOME=D:\hf-cache"
 if exist "D:\torch-cache" set "TORCH_HOME=D:\torch-cache"
 if exist "D:\easyocr-models" set "EASYOCR_MODULE_PATH=D:\easyocr-models"
+if exist "D:\onnx_models" set "ONNX_MODEL_DIR=D:\onnx_models"
 
 start "EM-Agent Backend (5001)" cmd /k "cd /d ""%ROOT_DIR%\backend"" && ""%PYTHON_EXE%"" -u -B -c ""import app; from db.database import db; from services.agent.agent_scheduler import AgentScheduler; a = app.create_app(); ctx = a.app_context(); ctx.push(); db.create_all(); AgentScheduler(a).start(); a.run(debug=False, use_reloader=False, host='127.0.0.1', port=5001)"""
 start "EM-Agent Frontend (5173)" cmd /k "cd /d ""%ROOT_DIR%\frontend\mailpilot-ai-dev"" && npm.cmd run dev -- --port 5173 --strictPort"

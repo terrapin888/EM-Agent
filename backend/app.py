@@ -45,8 +45,8 @@ def create_app():
     config = Config()
     app.config.from_object(config)
     
-    # Set SECRET_KEY for Flask sessions (important!)
-    app.secret_key = config.SECRET_KEY or 'dev-secret-key-for-sessions-2024'
+    # Set SECRET_KEY for Flask sessions (env-overridable; strong ephemeral fallback in Config)
+    app.secret_key = config.SECRET_KEY
 
     # Ensure parent folder exists for file-backed SQLite databases and enable WAL/busy_timeout
     db_uri = app.config.get("SQLALCHEMY_DATABASE_URI", "")
@@ -60,8 +60,8 @@ def create_app():
     with app.app_context():
         load_runtime_override_from_db()
     
-    # CORS setup
-    CORS(app, supports_credentials=True)
+    # CORS setup (explicit allowed origins via CORS_ORIGINS env)
+    CORS(app, supports_credentials=True, origins=config.CORS_ORIGINS)
     
     # Initialize models and services
     print("[🔧 Initializing models and services]")
