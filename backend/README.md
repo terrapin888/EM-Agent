@@ -39,7 +39,7 @@ backend/
 ├── utils/                   # mail_signals.py, text_utils.py, date_utils.py, file_utils.py, auth_utils.py
 ├── scripts/                 # Manual/dev scripts (run_with_encoding.py, test_onnx.py, test_settings_only.py)
 ├── benchmarks/              # 20-case local LLM benchmark runner & RESULTS.md
-└── tests/                   # pytest unit & integration tests (119 tests)
+└── tests/                   # pytest unit & integration tests (122 tests)
 ```
 
 ---
@@ -90,7 +90,7 @@ The server runs at `http://localhost:5001` by default.
 
 ### 5. Running Backend Tests
 ```bash
-pytest -v   # 119 passed
+pytest -v   # 122 passed
 ```
 
 ### 6. Frontend

@@ -120,12 +120,22 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
                 return jsonify({"error": "App password is required."}), 400
             
             try:
+                user_key = session_manager.get_user_key(email)
+                server_cfg = session_manager.user_sessions.get(user_key, {}).get('mail_server')
                 # Fetch sent mails (no AI processing)
-                sent_emails = email_service.fetch_sent_emails(
-                    email,  # use email directly
-                    app_password,  # use app password directly
-                    count=count
-                )
+                if server_cfg and server_cfg.get('provider') != 'gmail':
+                    sent_emails = email_service.fetch_sent_emails(
+                        email,
+                        app_password,
+                        count=count,
+                        server_cfg=server_cfg,
+                    )
+                else:
+                    sent_emails = email_service.fetch_sent_emails(
+                        email,
+                        app_password,
+                        count=count,
+                    )
                 
                 if sent_emails:
                     # Merge Gmail sent mails with existing DB mails
@@ -279,16 +289,30 @@ def create_email_routes(email_service, ai_models, session_manager, attachment_se
             else:
                 from_header = sender_email
             
-            # Send email (using Gmail account)
-            success = email_service.send_email(
-                sender_email,  # use Gmail account
-                app_password, 
-                to, 
-                subject, 
-                styled_body,
-                from_header=from_header,  # add sender header
-                is_html=True  # send as HTML
-            )
+            # Send email (using Gmail or configured corporate SMTP)
+            user_key = session_manager.get_user_key(sender_email)
+            server_cfg = session_manager.user_sessions.get(user_key, {}).get('mail_server')
+            if server_cfg and server_cfg.get('provider') != 'gmail':
+                success = email_service.send_email(
+                    sender_email,
+                    app_password,
+                    to,
+                    subject,
+                    styled_body,
+                    from_header=from_header,
+                    is_html=True,
+                    server_cfg=server_cfg,
+                )
+            else:
+                success = email_service.send_email(
+                    sender_email,  # use Gmail account
+                    app_password,
+                    to,
+                    subject,
+                    styled_body,
+                    from_header=from_header,  # add sender header
+                    is_html=True  # send as HTML
+                )
             
             if success:
                 return jsonify({"message": "✅ Mail sent successfully"}), 200

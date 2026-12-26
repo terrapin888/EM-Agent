@@ -37,6 +37,14 @@ describe("AgentDrawer", () => {
     expect(screen.getByText("important: 1")).toBeInTheDocument();
     expect(screen.getByText("Revised Quote #409")).toBeInTheDocument();
     expect(screen.getByText(/Context: Revised Quote #409/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /export csv/i })).toHaveAttribute(
+      "href",
+      expect.stringContaining("/api/agent/export?")
+    );
+    expect(screen.getByRole("link", { name: /export excel/i })).toHaveAttribute(
+      "href",
+      expect.stringContaining("format=xlsx")
+    );
   });
 
   it("adds, pauses, checks, and deletes watch/schedule rules", async () => {

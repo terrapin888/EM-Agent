@@ -27,8 +27,8 @@ const Root = () => {
     }
   }, []);
 
-  // ✅ Login handler (same logic as App.jsx)
-  const handleLogin = async (userEmail, userPassword) => {
+  // ✅ Login handler (supports Gmail, Outlook/M365, Naver, and custom corporate IMAP/SMTP)
+  const handleLogin = async (userEmail, userPassword, serverOptions = undefined) => {
     try {
       console.log(`[🔑 Main login] ${userEmail}`);
       
@@ -41,7 +41,8 @@ const Root = () => {
         credentials: "include", // include session cookie
         body: JSON.stringify({ 
           email: userEmail,
-          app_password: userPassword
+          app_password: userPassword,
+          ...(serverOptions || {}),
         }),
       });
 

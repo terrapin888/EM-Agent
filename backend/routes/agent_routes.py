@@ -1,8 +1,9 @@
 """REST API routes for proactive briefings, watch/schedule rules, and agent timeline messages."""
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, Response, jsonify, request
 
 from services.agent.agent_service import AgentService
+from services.agent.report_export_service import export_report_csv, export_report_xlsx
 from utils.auth_utils import require_user_session
 
 
@@ -124,5 +125,30 @@ def create_agent_routes(session_manager, agent_service=None):
         save_alerts = bool(data.get("save_alerts", False))
         alerts = service.evaluate_watch_rules(user_email, save_alerts=save_alerts)
         return jsonify({"success": True, "alerts": alerts, "count": len(alerts)}), 200
+
+    @agent_bp.route("/api/agent/export", methods=["GET"])
+    def export_operations_report():
+        """Export stored mail signals, summaries, and todos as CSV or Excel (.xlsx)."""
+        user_email = request.args.get("email")
+        err = _require_auth(user_email)
+        if err:
+            return err
+
+        fmt = (request.args.get("format") or "csv").strip().lower()
+        if fmt == "csv":
+            payload = export_report_csv(user_email)
+            return Response(
+                payload,
+                mimetype="text/csv; charset=utf-8",
+                headers={"Content-Disposition": 'attachment; filename="em-agent-report.csv"'},
+            )
+        if fmt == "xlsx":
+            payload = export_report_xlsx(user_email)
+            return Response(
+                payload,
+                mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                headers={"Content-Disposition": 'attachment; filename="em-agent-report.xlsx"'},
+            )
+        return jsonify({"success": False, "error": f"Unsupported export format: {fmt}"}), 400
 
     return agent_bp

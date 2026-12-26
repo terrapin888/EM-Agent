@@ -5,6 +5,11 @@ import { apiUrl } from "../api/client";
 const Login = ({ onLogin, setEmail, setAppPassword, setIsLoggedIn }) => {
   const [inputEmail, setInputEmail] = useState("");
   const [inputPassword, setInputPassword] = useState("");
+  const [mailProvider, setMailProvider] = useState("gmail");
+  const [imapHost, setImapHost] = useState("");
+  const [imapPort, setImapPort] = useState("993");
+  const [smtpHost, setSmtpHost] = useState("");
+  const [smtpPort, setSmtpPort] = useState("587");
   const [isLogging, setIsLogging] = useState(false);
   const [oauthConfigured, setOauthConfigured] = useState(false);
   const [oauthNotice, setOauthNotice] = useState("");
@@ -60,7 +65,25 @@ const Login = ({ onLogin, setEmail, setAppPassword, setIsLoggedIn }) => {
       // ✅ New approach (when onLogin exists)
       if (onLogin && typeof onLogin === "function") {
         console.log("[🆕 New approach] using onLogin function");
-        const success = await onLogin(inputEmail, inputPassword);
+        const serverOptions =
+          mailProvider === "gmail"
+            ? undefined
+            : {
+                mail_provider: mailProvider,
+                ...(mailProvider === "custom"
+                  ? {
+                      imap_host: imapHost.trim(),
+                      imap_port: Number(imapPort) || 993,
+                      smtp_host: smtpHost.trim(),
+                      smtp_port: Number(smtpPort) || 587,
+                      smtp_starttls: (Number(smtpPort) || 587) === 587,
+                    }
+                  : {}),
+              };
+        const success =
+          serverOptions !== undefined
+            ? await onLogin(inputEmail, inputPassword, serverOptions)
+            : await onLogin(inputEmail, inputPassword);
 
         if (success) {
           console.log("[✅ Login successful]");
@@ -99,6 +122,57 @@ const Login = ({ onLogin, setEmail, setAppPassword, setIsLoggedIn }) => {
       <h1 className="logo">📬 E.M.Pilot</h1>
 
       <form className="login-form" onSubmit={handleSubmit}>
+        <select
+          aria-label="Mail provider"
+          value={mailProvider}
+          onChange={(e) => setMailProvider(e.target.value)}
+          disabled={isLogging}
+          style={{
+            padding: "10px 12px",
+            borderRadius: "8px",
+            border: "1px solid #cbd5e1",
+            backgroundColor: "#ffffff",
+            fontSize: "14px",
+          }}
+        >
+          <option value="gmail">Gmail (Google)</option>
+          <option value="outlook">Outlook / Microsoft 365</option>
+          <option value="naver">Naver Mail / Naver Works</option>
+          <option value="daum">Daum / Kakao Mail</option>
+          <option value="custom">Custom Corporate IMAP / SMTP</option>
+        </select>
+        {mailProvider === "custom" && (
+          <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "6px" }}>
+            <input
+              type="text"
+              placeholder="IMAP host (e.g. mail.company.com)"
+              value={imapHost}
+              onChange={(e) => setImapHost(e.target.value)}
+              disabled={isLogging}
+            />
+            <input
+              type="number"
+              placeholder="IMAP port"
+              value={imapPort}
+              onChange={(e) => setImapPort(e.target.value)}
+              disabled={isLogging}
+            />
+            <input
+              type="text"
+              placeholder="SMTP host (e.g. smtp.company.com)"
+              value={smtpHost}
+              onChange={(e) => setSmtpHost(e.target.value)}
+              disabled={isLogging}
+            />
+            <input
+              type="number"
+              placeholder="SMTP port"
+              value={smtpPort}
+              onChange={(e) => setSmtpPort(e.target.value)}
+              disabled={isLogging}
+            />
+          </div>
+        )}
         <input
           type="email"
           placeholder="Email address"
