@@ -93,3 +93,18 @@ def test_resolve_onnx_model_path_fallback_chain(tmp_path, monkeypatch):
 
     canonical = resolve_onnx_model_path("missing/sub.onnx")
     assert canonical == str(DEFAULT_ONNX_MODEL_DIR / "missing/sub.onnx")
+
+
+def test_offline_onnx_ctc_decoder_decodes_without_easyocr_reader():
+    from ai.ocr import OcrMixin
+
+    mixin = OcrMixin()
+    # In english_g2 charset (index 0 = blank): '0'->1, '4'->5, '9'->10
+    # Sequence with repeats and blanks: [5, 5, 0, 1, 10, 10] -> "409"
+    def one_hot(idx, size=97):
+        v = [0.0] * size
+        v[idx] = 1.0
+        return v
+
+    logits = [[one_hot(i) for i in (5, 5, 0, 1, 10, 10)]]
+    assert mixin._decode_with_easyocr_converter(logits) == "409"

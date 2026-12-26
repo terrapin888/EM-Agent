@@ -923,51 +923,39 @@ class OcrMixin:
             return ""
 
     def _decode_with_easyocr_converter(self, output):
-        """Decode with the actual EasyOCR converter (method verified in testing)"""
+        """Decode EasyOCR english_g2 ONNX logits locally via greedy CTC (offline, no model download)."""
         try:
-            import torch
-            import torch.nn.functional as F
-            
-            # Get converter from EasyOCR Reader
-            if not hasattr(self, '_easyocr_reader'):
-                import easyocr
-                self._easyocr_reader = easyocr.Reader(['en'], gpu=False)
-                print(f"[🔍 EasyOCR] Reader initialized - charset: {len(self._easyocr_reader.character)} chars")
-            
-            # Convert output to a PyTorch Tensor
-            if isinstance(output, np.ndarray):
-                preds = torch.from_numpy(output).float()
-            else:
-                preds = output
-            
-            print(f"[🔍 CTC decoding] input shape: {preds.shape}")
-            
-            # Apply softmax
-            preds = F.softmax(preds, dim=2)
-            
-            # Greedy decoding (method verified in testing)
-            _, preds_index = preds.max(2)
-            
-            print(f"[🔍 CTC decoding] index shape: {preds_index.shape}")
-            
-            # Build length info
-            batch_size = preds.size(0)
-            preds_size = torch.IntTensor([preds.size(1)] * batch_size)
-            
-            # Decode with the actual EasyOCR converter
-            converter = self._easyocr_reader.converter
-            preds_str = converter.decode_greedy(
-                preds_index.view(-1).data.cpu().detach().numpy(), 
-                preds_size.data
+            en_chars = (
+                '0123456789!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~ €'
+                'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
             )
-            
-            decoded_text = preds_str[0] if preds_str else ""
-            
+            alphabet = [""] + list(en_chars)  # index 0 is CTC blank (97 classes total)
+
+            raw = output.detach().cpu().numpy() if hasattr(output, "detach") else output
+            if hasattr(raw, "ndim") and hasattr(raw, "tolist"):
+                if raw.ndim == 3:
+                    indices = np.argmax(raw[0], axis=-1).tolist()
+                elif raw.ndim == 2:
+                    indices = np.argmax(raw, axis=-1).tolist()
+                else:
+                    return ""
+            elif isinstance(raw, list) and raw:
+                rows = raw[0] if isinstance(raw[0], list) and raw[0] and isinstance(raw[0][0], list) else raw
+                indices = [max(range(len(step)), key=step.__getitem__) for step in rows]
+            else:
+                return ""
+
+            chars = []
+            prev = 0
+            for idx in indices:
+                if idx != 0 and idx != prev and idx < len(alphabet):
+                    chars.append(alphabet[idx])
+                prev = idx
+
+            decoded_text = "".join(chars).strip()
             print(f"[✅ CTC decoding] result: '{decoded_text}'")
             return decoded_text
-            
+
         except Exception as e:
             print(f"[⚠️ EasyOCR Converter] decoding failed: {e}")
-            import traceback
-            traceback.print_exc()
-            return "???"
+            return ""
