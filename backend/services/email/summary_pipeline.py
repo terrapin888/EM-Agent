@@ -45,7 +45,12 @@ def _iter_email_summary_events(
 
         print(f"[🔍 Debug] attempting Gmail connection...")
         try:
-            raw_emails = email_service.fetch_emails(username, app_password, count, after_dt)
+            user_key = session_manager.get_user_key(username)
+            server_cfg = session_manager.user_sessions.get(user_key, {}).get('mail_server')
+            if server_cfg and server_cfg.get('provider') != 'gmail':
+                raw_emails = email_service.fetch_emails(username, app_password, count, after_dt, server_cfg=server_cfg)
+            else:
+                raw_emails = email_service.fetch_emails(username, app_password, count, after_dt)
             print(f"[📥 Gmail] fetched {len(raw_emails)} raw mails")
         except Exception as gmail_error:
             print(f"[❗ Gmail connection failed] {str(gmail_error)}")

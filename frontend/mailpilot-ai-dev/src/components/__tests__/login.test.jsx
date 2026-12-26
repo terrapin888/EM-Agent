@@ -56,4 +56,26 @@ describe("Login", () => {
     await user.click(screen.getByRole("button", { name: /sign in with google/i }));
     expect(await screen.findByRole("status")).toHaveTextContent(/GOOGLE_OAUTH_CLIENT_ID/i);
   });
+
+  it("supports custom corporate IMAP/SMTP server login options", async () => {
+    const user = userEvent.setup();
+    const onLogin = vi.fn().mockResolvedValue(true);
+    render(<Login onLogin={onLogin} />);
+
+    await user.selectOptions(screen.getByLabelText("Mail provider"), "custom");
+    await user.type(screen.getByPlaceholderText(/IMAP host/i), "imap.corp.local");
+    await user.type(screen.getByPlaceholderText(/SMTP host/i), "smtp.corp.local");
+    await user.type(screen.getByPlaceholderText("Email address"), "buyer@corp.local");
+    await user.type(screen.getByPlaceholderText("App password"), "corp-pw");
+    await user.click(screen.getByRole("button", { name: /log in/i }));
+
+    expect(onLogin).toHaveBeenCalledWith("buyer@corp.local", "corp-pw", {
+      mail_provider: "custom",
+      imap_host: "imap.corp.local",
+      imap_port: 993,
+      smtp_host: "smtp.corp.local",
+      smtp_port: 587,
+      smtp_starttls: true,
+    });
+  });
 });

@@ -4,6 +4,10 @@ from db.tables import User
 from db.database import db
 
 from services.email.email_service import EmailService
+from services.email.mail_providers import (
+    list_mail_providers,
+    resolve_mail_server_config,
+)
 from services.auth.oauth_service import (
     OAUTH_TOKEN_PREFIX,
     build_google_auth_url,
@@ -52,6 +56,20 @@ def create_auth_routes(session_manager, ai_models=None):
             
             # Create or restore session
             result = session_manager.create_or_restore_session(email, session_id)
+
+            # Resolve & store mail server config (Gmail, Outlook/M365, Naver, or custom corporate IMAP/SMTP)
+            mail_server = resolve_mail_server_config(
+                provider=data.get('mail_provider'),
+                email=email,
+                imap_host=data.get('imap_host'),
+                imap_port=data.get('imap_port'),
+                smtp_host=data.get('smtp_host'),
+                smtp_port=data.get('smtp_port'),
+                smtp_starttls=data.get('smtp_starttls'),
+            )
+            user_key = session_manager.get_user_key(email)
+            if user_key in session_manager.user_sessions:
+                session_manager.user_sessions[user_key]['mail_server'] = mail_server
             
             # Also store in Flask session
             session['email'] = email
@@ -71,7 +89,8 @@ def create_auth_routes(session_manager, ai_models=None):
                 'success': True,
                 'message': result['message'],
                 'session_id': session_id,
-                'restored': result['restored']
+                'restored': result['restored'],
+                'mail_server': mail_server,
             })
             
         except Exception as e:
@@ -99,6 +118,11 @@ def create_auth_routes(session_manager, ai_models=None):
         except Exception as e:
             print(f"[❌ Logout] {str(e)}")
             return jsonify({'error': str(e)}), 500
+
+    @auth_bp.route('/api/mail-providers', methods=['GET'])
+    def mail_providers():
+        """List supported mail server presets (Gmail, Outlook/M365, Naver, Daum, Custom IMAP/SMTP)."""
+        return jsonify({'success': True, 'providers': list_mail_providers()}), 200
 
     @auth_bp.route('/api/auth/google/status', methods=['GET'])
     def google_oauth_status():

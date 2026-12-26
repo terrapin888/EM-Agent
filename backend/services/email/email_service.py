@@ -20,11 +20,13 @@ class EmailService:
         self.summarizer = summarizer
         self.ai_models = ai_models
     
-    def connect_imap(self, username, password):
-        """IMAP connection"""
+    def connect_imap(self, username, password, server_cfg=None):
+        """IMAP connection (supports Gmail, Outlook/M365, Naver, and custom corporate servers)"""
         try:
-            print(f"[🔍 Debug] connecting to IMAP server: {self.config.GMAIL_IMAP_SERVER}")
-            mail = imaplib.IMAP4_SSL(self.config.GMAIL_IMAP_SERVER)
+            host = (server_cfg or {}).get("imap_host") or self.config.GMAIL_IMAP_SERVER
+            port = int((server_cfg or {}).get("imap_port") or 993)
+            print(f"[🔍 Debug] connecting to IMAP server: {host}:{port}")
+            mail = imaplib.IMAP4_SSL(host, port) if port != 993 else imaplib.IMAP4_SSL(host)
             
             print(f"[🔍 Debug] attempting login: {username}")
             if is_oauth_credential(password):
@@ -42,10 +44,19 @@ class EmailService:
             print(f"[❗IMAP connection failed] {str(e)}")
             raise
     
-    def connect_smtp(self, username, password):
-        """SMTP connection (supports App Password and OAuth2 XOAUTH2)"""
+    def connect_smtp(self, username, password, server_cfg=None):
+        """SMTP connection (supports SSL 465, STARTTLS 587, App Password, and OAuth2 XOAUTH2)"""
         try:
-            server = smtplib.SMTP_SSL(self.config.GMAIL_SMTP_SERVER, self.config.SMTP_PORT)
+            host = (server_cfg or {}).get("smtp_host") or self.config.GMAIL_SMTP_SERVER
+            port = int((server_cfg or {}).get("smtp_port") or self.config.SMTP_PORT)
+            use_starttls = bool((server_cfg or {}).get("smtp_starttls", False))
+            if use_starttls:
+                server = smtplib.SMTP(host, port)
+                server.ehlo()
+                server.starttls()
+                server.ehlo()
+            else:
+                server = smtplib.SMTP_SSL(host, port)
             if is_oauth_credential(password):
                 server.ehlo()
                 auth_b64 = build_xoauth2_b64(username, extract_oauth_token(password))
@@ -59,10 +70,10 @@ class EmailService:
             print(f"[❗SMTP connection failed] {str(e)}")
             raise
     
-    def fetch_emails(self, username, password, count=5, after_date=None):
+    def fetch_emails(self, username, password, count=5, after_date=None, server_cfg=None):
         """Fetch inbox mails"""
         self.username = username
-        mail = self.connect_imap(username, password)
+        mail = self.connect_imap(username, password, server_cfg=server_cfg)
         
         try:
             mail.select("inbox")  # select inbox
@@ -82,13 +93,15 @@ class EmailService:
             mail.close()
             mail.logout()
     
-    def fetch_sent_emails(self, username, password, count=5, after_date=None):
+    def fetch_sent_emails(self, username, password, count=5, after_date=None, server_cfg=None):
         """Fetch sent mails (no AI processing)"""
         self.username = username
         
         try:
-            print(f"[🔍 Debug] connecting to IMAP server: {self.config.GMAIL_IMAP_SERVER}")
-            mail = imaplib.IMAP4_SSL(self.config.GMAIL_IMAP_SERVER)
+            host = (server_cfg or {}).get("imap_host") or self.config.GMAIL_IMAP_SERVER
+            port = int((server_cfg or {}).get("imap_port") or 993)
+            print(f"[🔍 Debug] connecting to IMAP server: {host}:{port}")
+            mail = imaplib.IMAP4_SSL(host, port) if port != 993 else imaplib.IMAP4_SSL(host)
             
             print(f"[🔍 Debug] attempting login: {username}")
             if is_oauth_credential(password):
@@ -97,7 +110,7 @@ class EmailService:
             else:
                 mail.login(username, password)
             
-            # Select sent folder (in Gmail, the Korean-locale sent folder or '[Gmail]/Sent Mail')
+            # Select sent folder (Gmail, Outlook/M365, Naver, standard IMAP)
             folder_selected = False
             
             # First check the available folder list
@@ -109,14 +122,16 @@ class EmailService:
             except Exception as e:
                 print(f"[⚠️ Failed to list folders] {str(e)}")
             
-            # Folder name attempt order (uses actual Gmail folder names)
+            # Folder name attempt order (Gmail, Outlook, corporate IMAP)
             folders_to_try = [
                 '"[Gmail]/&vPSwuNO4ycDVaA-"',  # Gmail sent folder (Korean locale)
+                '"Sent Items"',                # Outlook / Microsoft 365 / Exchange
                 'sent',
                 'SENT',
                 'Sent', 
                 '"[Gmail]/Sent Mail"',
-                'INBOX.Sent'
+                'INBOX.Sent',
+                '"Sent Messages"',
             ]
             
             for folder_name in folders_to_try:
@@ -269,9 +284,9 @@ class EmailService:
         except Exception:
             return ""
     
-    def send_email(self, username, password, to, subject, body, from_header=None, is_html=False):
+    def send_email(self, username, password, to, subject, body, from_header=None, is_html=False, server_cfg=None):
         """Send email"""
-        server = self.connect_smtp(username, password)
+        server = self.connect_smtp(username, password, server_cfg=server_cfg)
         
         try:
             # Build HTML or plain-text message

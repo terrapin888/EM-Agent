@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { apiUrl } from "../api/client";
 import { useAgent } from "../hooks/useAgent";
 import "./AgentDrawer.css";
 
@@ -154,6 +155,27 @@ const AgentDrawer = ({
               </li>
             ))}
           </ul>
+        )}
+
+        {email && (
+          <div className="agent-rule-actions" style={{ marginTop: "6px" }}>
+            <a
+              className="agent-action-chip"
+              href={apiUrl(`/api/agent/export?email=${encodeURIComponent(email)}&format=csv`)}
+              download="em-agent-report.csv"
+              style={{ textDecoration: "none" }}
+            >
+              📊 Export CSV
+            </a>
+            <a
+              className="agent-action-chip"
+              href={apiUrl(`/api/agent/export?email=${encodeURIComponent(email)}&format=xlsx`)}
+              download="em-agent-report.xlsx"
+              style={{ textDecoration: "none" }}
+            >
+              📑 Export Excel
+            </a>
+          </div>
         )}
       </section>
 
