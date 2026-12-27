@@ -40,7 +40,7 @@ EM-Agent/
 │   ├── utils/                   # Shared helpers (mail_signals, text_utils, date_utils, file_utils, auth_utils)
 │   ├── scripts/                 # Manual/dev scripts & hardware_verify/ (Windows, Colab CUDA, Qualcomm AI Hub)
 │   ├── benchmarks/              # 20-case local LLM benchmark suite & RESULTS.md
-│   └── tests/                   # pytest unit & integration tests (122 tests)
+│   └── tests/                   # pytest unit & integration tests (123 tests)
 └── frontend/mailpilot-ai-dev/
     ├── src/api/client.js        # Centralized API_BASE_URL (VITE_API_BASE_URL), apiUrl(), apiFetch()
     ├── src/hooks/useRuntimeConfig.js  # AI Runtime inspection, model discovery, test & apply hook
@@ -151,6 +151,12 @@ cp .env.example .env
 docker compose up --build
 ```
 
+### Windows Desktop Bundle & Product Landing Page
+
+- **Non-dev Windows setup**: run `.\install_windows.ps1` (installs Ollama, pulls `qwen3:8b`, creates Desktop shortcut).
+- **Standalone `.exe` build**: run `.\packaging\windows\build_desktop.ps1` (bundles Flask + React `dist/` into a single-process `EM-Agent.exe`; optional Inno Setup installer at `packaging/windows/em_agent_installer.iss`).
+- **Product Landing Page**: `docs/index.html` (ready to publish on GitHub Pages via **Settings → Pages → Deploy from `main` / `/docs`**).
+
 > Copy `.env.example` to `.env` to configure `SECRET_KEY`, `CORS_ORIGINS`, `ONNX_MODEL_DIR`, or optional Google OAuth2 credentials (`GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`).
 
 ### 1. Backend (Flask + SQLite)
@@ -201,7 +207,7 @@ backend/models/onnx_model/
 ## Running Tests
 
 ```bash
-# Backend unit & integration tests (122 tests)
+# Backend unit & integration tests (123 tests)
 cd backend
 pytest -v
 
