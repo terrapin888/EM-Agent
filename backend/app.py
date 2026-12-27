@@ -1,5 +1,6 @@
+import os
 from pathlib import Path
-from flask import Flask, jsonify
+from flask import Flask, jsonify, send_from_directory
 from flask_cors import CORS
 
 from db.database import db, configure_sqlite_pragmas  
@@ -103,10 +104,32 @@ def create_app():
     agent_routes = create_agent_routes(session_manager, AgentService())
     app.register_blueprint(agent_routes)
     
+    # Optional single-process desktop mode: serve built React dist/ when FRONTEND_DIST_DIR is set
+    frontend_dist_raw = (os.getenv("FRONTEND_DIST_DIR") or "").strip()
+    frontend_dist = Path(frontend_dist_raw) if frontend_dist_raw else None
+    has_frontend_dist = bool(frontend_dist and (frontend_dist / "index.html").is_file())
+
+    @app.route('/api/health', methods=['GET'])
+    def api_health_check():
+        return jsonify({"status": "ok", "desktop_ui": has_frontend_dist}), 200
+
     # Default route
     @app.route('/', methods=['GET'])
     def health_check():
+        if has_frontend_dist:
+            return send_from_directory(str(frontend_dist), "index.html")
         return "✅ Modular backend is running", 200
+
+    if has_frontend_dist:
+        @app.route('/<path:asset_path>', methods=['GET'])
+        def serve_desktop_asset(asset_path):
+            if asset_path.startswith("api/"):
+                return jsonify({"error": "Not found"}), 404
+            candidate = (frontend_dist / asset_path).resolve()
+            root_resolved = frontend_dist.resolve()
+            if str(candidate).startswith(str(root_resolved)) and candidate.is_file():
+                return send_from_directory(str(frontend_dist), asset_path)
+            return send_from_directory(str(frontend_dist), "index.html")
     
     @app.route('/api/session-info', methods=['GET'])
     def session_info():
